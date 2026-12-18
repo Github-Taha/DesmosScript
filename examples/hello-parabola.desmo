@@ -1,0 +1,10 @@
+# Hello, parabola!
+# Vertex form with sliders. Drag a, h, and k in Desmos to move the curve.
+let a = 1
+let h = 0
+let k = 0
+
+fn parabola(x) = a * (x - h)^2 + k
+
+plot y = parabola(x)
+plot (h, k)

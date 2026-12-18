@@ -1,0 +1,9 @@
+# Lists, comprehensions, filters, and two ways to write a sum.
+let squares = [n^2 for n in 1..10]
+let totalSquares = sum(squares)
+let formulaSum = sum(n^2, n, 1, 10)
+let bigSquares = squares[squares > 50]
+
+# Plot the points (n, n^2) and (n, 1 + 2 + ... + n).
+plot (n, n^2) for n in 1..10..1
+plot (n, sum(k, k, 1, n)) for n in 1..8..1

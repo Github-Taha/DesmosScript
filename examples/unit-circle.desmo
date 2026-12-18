@@ -1,0 +1,10 @@
+# A parametric unit circle, drawn with a continuous 'for' interval.
+let radius = 1.5
+let speed = 1
+
+fn circlePoint(t) = (radius * cos(speed * t), radius * sin(speed * t))
+
+plot circlePoint(t) for t in 0..2*pi
+plot y = radius
+plot y = -radius
+plot (radius, 0)

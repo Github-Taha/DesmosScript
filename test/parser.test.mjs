@@ -1,0 +1,276 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parse, tokenize, DesmoError } from '../src/index.js';
+
+function parseError(source) {
+  try {
+    parse(source);
+  } catch (err) {
+    assert.ok(err instanceof DesmoError, `expected DesmoError, got ${err}`);
+    return err;
+  }
+  assert.fail('expected a parse error');
+}
+
+function firstStmt(source) {
+  return parse(source).statements[0];
+}
+
+test('tokenize: numbers, ranges, comments, and logical aliases', () => {
+  const tokens = tokenize('let a = .5 + 6.02e23 # comment\nlet b = 0..2 && !false');
+  assert.deepEqual(
+    tokens.slice(0, 5).map((t) => t.type),
+    ['LET', 'IDENT', 'ASSIGN', 'NUMBER', 'PLUS'],
+  );
+  assert.deepEqual(
+    tokens.filter((t) => t.type === 'NUMBER').map((t) => t.value),
+    ['.5', '6.02e23', '0', '2'],
+  );
+  const types = tokens.map((t) => t.type);
+  assert.ok(types.includes('RANGE'));
+  assert.ok(types.includes('AND'));
+  assert.ok(types.includes('NOT'));
+  assert.ok(types.includes('FALSE'));
+  assert.ok(!tokens.some((t) => t.type === 'IDENT' && t.value === 'comment'));
+  const b = tokens.find((t) => t.type === 'IDENT' && t.value === 'b');
+  assert.deepEqual({ line: b.line, col: b.col }, { line: 2, col: 5 });
+});
+
+test('tokenize: // and /* */ comments are ignored', () => {
+  const stmts = parse('// hello\nlet a = 1 /* inline */ + 2\n/* multi\nline */\nlet b = a').statements;
+  assert.equal(stmts.length, 2);
+  assert.equal(stmts[0].value.right.value, 2);
+});
+
+test('parse: let bindings, bare assignment, and separators', () => {
+  const stmts = parse('let a = 1; let b = 2\n\nc = a + b').statements;
+  assert.equal(stmts.length, 3);
+  assert.deepEqual(stmts.map((s) => s.name), ['a', 'b', 'c']);
+  assert.equal(stmts[0].type, 'LetStmt');
+  assert.equal(stmts[2].value.type, 'Binary');
+  assert.equal(stmts[2].value.op, '+');
+});
+
+test('parse: arithmetic precedence and associativity', () => {
+  const mul = firstStmt('let a = 1 + 2 * 3').value;
+  assert.equal(mul.op, '+');
+  assert.equal(mul.right.op, '*');
+
+  const grouped = firstStmt('let a = (1 + 2) * 3').value;
+  assert.equal(grouped.op, '*');
+  assert.equal(grouped.left.op, '+');
+
+  const pow = firstStmt('fn f(x) = 2^3^2').body.expr;
+  assert.equal(pow.op, '^');
+  assert.equal(pow.left.value, 2);
+  assert.equal(pow.right.op, '^');
+  assert.equal(pow.right.right.value, 2);
+
+  const negPow = firstStmt('fn f(x) = -x^2').body.expr;
+  assert.equal(negPow.type, 'Unary');
+  assert.equal(negPow.op, '-');
+  assert.equal(negPow.operand.op, '^');
+
+  const negBase = firstStmt('fn f(x) = (-x)^2').body.expr;
+  assert.equal(negBase.op, '^');
+  assert.equal(negBase.left.type, 'Unary');
+
+  const sub = firstStmt('let a = 1 - 2 - 3').value;
+  assert.equal(sub.op, '-');
+  assert.equal(sub.left.op, '-');
+
+  const mod = firstStmt('let a = 7 % 3').value;
+  assert.equal(mod.op, '%');
+});
+
+test('parse: range binds looser than + and *', () => {
+  const r = firstStmt('let a = 0..2*3').value;
+  assert.equal(r.type, 'Range');
+  assert.equal(r.start.value, 0);
+  assert.equal(r.end.op, '*');
+  assert.equal(r.step, null);
+
+  const stepped = firstStmt('let a = 1..2+1..0.25').value;
+  assert.equal(stepped.type, 'Range');
+  assert.equal(stepped.end.op, '+');
+  assert.equal(stepped.step.value, 0.25);
+});
+
+test('parse: single bracket range is a Range, comma list is a ListLiteral', () => {
+  assert.equal(firstStmt('let a = [1..5]').value.type, 'Range');
+  const list = firstStmt('let a = [1, 2, 3]').value;
+  assert.equal(list.type, 'ListLiteral');
+  assert.equal(list.elements.length, 3);
+  const mixed = firstStmt('let a = [1..2, 3]').value;
+  assert.equal(mixed.type, 'ListLiteral');
+  assert.equal(mixed.elements[0].type, 'Range');
+});
+
+test('parse: list comprehension with multiple clauses', () => {
+  const comp = firstStmt('let a = [x * y for x in 1..5, y in [1, 2]]').value;
+  assert.equal(comp.type, 'ListComp');
+  assert.equal(comp.body.op, '*');
+  assert.deepEqual(comp.clauses.map((c) => c.name), ['x', 'y']);
+  assert.equal(comp.clauses[0].iterable.type, 'Range');
+  assert.equal(comp.clauses[1].iterable.type, 'ListLiteral');
+});
+
+test('parse: points, calls, indexing, and members', () => {
+  const point = firstStmt('let p = (1, 2)').value;
+  assert.equal(point.type, 'Point');
+  assert.equal(point.coords.length, 2);
+
+  const grouped = firstStmt('let a = (1 + 2)').value;
+  assert.equal(grouped.op, '+');
+
+  const call = firstStmt('let a = clamp(x + 1, 0, 1)').value;
+  assert.equal(call.type, 'Call');
+  assert.equal(call.callee.name, 'clamp');
+  assert.equal(call.args.length, 3);
+
+  const indexed = firstStmt('let a = xs[2].x').value;
+  assert.equal(indexed.type, 'Member');
+  assert.equal(indexed.property, 'x');
+  assert.equal(indexed.object.type, 'Index');
+
+  const slice = firstStmt('let a = xs[1..3]').value;
+  assert.equal(slice.type, 'Index');
+  assert.equal(slice.index.type, 'Range');
+});
+
+test('parse: chained comparisons', () => {
+  const chain = firstStmt('let a = 0 <= x < 1').value;
+  assert.equal(chain.type, 'CompareChain');
+  assert.deepEqual(chain.ops, ['<=', '<']);
+  assert.equal(chain.operands.length, 3);
+
+  const eq = firstStmt('let a = x == y').value;
+  assert.equal(eq.type, 'Compare');
+  assert.equal(eq.op, '==');
+
+  const neq = firstStmt('let a = x != y').value;
+  assert.equal(neq.op, '!=');
+});
+
+test('parse: chained equality and mixed directions are rejected', () => {
+  assert.match(parseError('let a = 1 == 1 == 1').message, /Equality cannot be chained/);
+  assert.match(parseError('let a = 0 <= 1 >= 2').message, /same direction/);
+  const descending = firstStmt('let a = 2 > 1 > 0').value;
+  assert.equal(descending.type, 'CompareChain');
+  assert.deepEqual(descending.ops, ['>', '>']);
+});
+
+test('parse: if/then/else nests in the else branch', () => {
+  const ifExpr = firstStmt('fn f(n) = if n < 0 then -1 else if n == 0 then 0 else 1').body.expr;
+  assert.equal(ifExpr.type, 'If');
+  assert.equal(ifExpr.cond.op, '<');
+  assert.equal(ifExpr.then.type, 'Unary');
+  assert.equal(ifExpr.then.operand.value, 1);
+  assert.equal(ifExpr.else.type, 'If');
+  assert.equal(ifExpr.else.cond.op, '==');
+});
+
+test('parse: logical operators and not', () => {
+  const expr = firstStmt('let a = not (x > 0) or y < 1 and z == 2').value;
+  assert.equal(expr.type, 'Logical');
+  assert.equal(expr.op, 'or');
+  assert.equal(expr.left.type, 'Unary');
+  assert.equal(expr.left.op, 'not');
+  assert.equal(expr.right.op, 'and');
+});
+
+test('parse: single-expression and block functions', () => {
+  const simple = firstStmt('fn square(x) = x^2');
+  assert.equal(simple.type, 'FnStmt');
+  assert.deepEqual(simple.params.map((p) => p.name), ['x']);
+  assert.equal(simple.body.kind, 'expr');
+
+  const block = firstStmt('fn f(x, y) { let a = x + y; let b = a * 2; return b }');
+  assert.equal(block.body.kind, 'block');
+  assert.deepEqual(block.params.map((p) => p.name), ['x', 'y']);
+  assert.deepEqual(block.body.bindings.map((b) => b.name), ['a', 'b']);
+  assert.equal(block.body.result.name, 'b');
+});
+
+test('parse: plot forms', () => {
+  const eq = firstStmt('plot y = x^2');
+  assert.equal(eq.type, 'PlotStmt');
+  assert.equal(eq.primary.type, 'Equation');
+  assert.equal(eq.primary.right.op, '^');
+  assert.equal(eq.where, null);
+  assert.equal(eq.fors.length, 0);
+
+  const equality = firstStmt('plot y == x^2');
+  assert.equal(equality.primary.type, 'Compare');
+  assert.equal(equality.primary.op, '==');
+
+  const inequality = firstStmt('plot x^2 + y^2 <= 25');
+  assert.equal(inequality.primary.type, 'Compare');
+  assert.equal(inequality.primary.op, '<=');
+
+  const restricted = firstStmt('plot y = sin(x) where 0 <= x <= 2*pi');
+  assert.equal(restricted.primary.type, 'Equation');
+  assert.equal(restricted.where.type, 'CompareChain');
+
+  const param = firstStmt('plot (cos(t), sin(t)) for t in 0..2*pi');
+  assert.equal(param.primary.type, 'Point');
+  assert.equal(param.fors.length, 1);
+  assert.equal(param.fors[0].name, 't');
+  assert.equal(param.fors[0].iterable.type, 'Range');
+
+  const grid = firstStmt('plot (x, y) for x in 1..3..1, y in 1..3..1');
+  assert.deepEqual(grid.fors.map((f) => f.name), ['x', 'y']);
+  assert.equal(grid.fors[0].iterable.step.value, 1);
+});
+
+test('parse: multiline expressions and calls', () => {
+  const src = `let a = 1 +
+  2 * 3
+let b = clamp(
+  1,
+  2,
+  3
+)
+let c = if a > 0
+  then 1
+  else 2`;
+  const stmts = parse(src).statements;
+  assert.equal(stmts.length, 3);
+  assert.equal(stmts[0].value.op, '+');
+  assert.equal(stmts[1].value.args.length, 3);
+  assert.equal(stmts[2].value.type, 'If');
+});
+
+test('parse: syntax errors carry helpful messages and locations', () => {
+  const cases = [
+    ['return 5', /'return' can only be used inside a function block/],
+    ['let a = "hi"', /Strings are not part of Desmoscript/],
+    ['let a = []', /Empty lists are not supported/],
+    ['let a = ()', /Empty parentheses/],
+    ['let a = 1 @ 2', /Unexpected character '@'/],
+    ['let a = 1 & 2', /Unexpected '&'/],
+    ['/* never closed', /Unterminated block comment/],
+    ['let a = sin(1,)', /Expected an argument after ','/],
+    ['let a = [1, 2,]', /Expected a list element after ','/],
+    ['fn f(x) = if x > 0 then 1', /Every 'if' needs an 'else' value/],
+    ['fn f(x) { let a = x }', /needs a 'return' statement/],
+    ['fn f(x) { return x; return x }', /Only one return statement/],
+    ['fn f(x) { return x; let a = 1 }', /Nothing can follow 'return'/],
+    ['fn f(x) {\n let a = x\n return a', /Unclosed block for function 'f'/],
+    ['plot y = x where x > 0 for t in 0..1', /cannot use both 'where' and 'for'/],
+    ['a == 1', /use 'let name = value'/],
+    ['let a = 1 2', /Expected a newline or ';'/],
+  ];
+  for (const [source, pattern] of cases) {
+    const err = parseError(source);
+    assert.ok(err.code === 'E_PARSE' || err.code === 'E_LEX', `${source}: ${err.code}`);
+    assert.match(err.message, pattern, source);
+    assert.ok(err.line >= 1 && err.col >= 1, source);
+  }
+});
+
+test('parse: lexical errors use E_LEX', () => {
+  assert.equal(parseError('let a = "hi"').code, 'E_LEX');
+  assert.equal(parseError('let a = 1 @ 2').code, 'E_LEX');
+  assert.equal(parseError('/* never closed').code, 'E_LEX');
+});

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Desmoscript — a friendly programming language that compiles to Desmos equations and graphs them live in your browser." />
+    <title>Desmoscript · Write math, get Desmos equations</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1c17'/%3E%3Cpath d='M10 44c8-22 16-28 22-18s14 8 22-12' fill='none' stroke='%235eead4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Desmoscript home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="9" fill="#0e1c17" />
+            <path d="M5 25c4.5-12.5 9-16 12.5-10.5S24 19 31 7.5" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" />
+            <circle cx="11" cy="25" r="2.2" fill="#f4b860" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Desmoscript</span>
+          <span class="brand-tag">write math · get Desmos</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a class="btn btn-ghost" href="./docs.html">Docs</a>
+        <button class="btn btn-ghost" id="guideBtn" type="button">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12.5H5.5A1.5 1.5 0 0 0 4 17V4.5Z"/><path d="M4 15.5A1.5 1.5 0 0 1 5.5 14H16"/><path d="M7 6.5h5.5M7 9.5h4"/></svg>
+          Guide
+        </button>
+        <a class="btn btn-dark" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">
+          Open Desmos
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <main class="workspace">
+      <!-- ────────────────────────────────────────────── editor -->
+      <section class="pane editor-pane" aria-label="Desmoscript editor">
+        <div class="pane-head editor-head">
+          <div class="example-picker">
+            <label for="exampleSelect">Example</label>
+            <div class="select-shell">
+              <select id="exampleSelect" aria-label="Choose an example"></select>
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>
+            </div>
+          </div>
+          <div class="pane-actions">
+            <button class="btn btn-editor" id="resetBtn" type="button" title="Restore this example's original source">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8.2A6 6 0 1 1 4 12"/><path d="M4.5 3.5v4.7h4.7"/></svg>
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div class="editor-shell">
+          <div class="gutter" id="gutter" aria-hidden="true"></div>
+          <textarea
+            id="editor"
+            class="editor-input"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+            wrap="off"
+            aria-label="Desmoscript source code"
+          ></textarea>
+        </div>
+
+        <div class="pane-foot editor-foot">
+          <span id="cursorPos">Ln 1, Col 1</span>
+          <span class="editor-hint">Tab inserts spaces · Ctrl/⌘ + Enter compiles</span>
+        </div>
+      </section>
+
+      <!-- ────────────────────────────────────────────── output -->
+      <section class="pane output-pane" aria-label="Desmos output">
+        <div class="pane-head output-head">
+          <div class="status-wrap">
+            <div class="status status-ok" id="status" role="status" aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="statusText">Ready</span>
+            </div>
+            <span class="status-sub" id="statusSub"></span>
+          </div>
+          <div class="pane-actions">
+            <button class="btn btn-primary" id="copyAllBtn" type="button">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M13 7V5.8A1.8 1.8 0 0 0 11.2 4H5.8A1.8 1.8 0 0 0 4 5.8v5.4A1.8 1.8 0 0 0 5.8 13H7"/></svg>
+              <span id="copyAllLabel">Copy all equations</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="output-scroll" id="outputScroll">
+          <div class="error-panel" id="errorPanel" hidden></div>
+          <div class="empty-state" id="emptyState">
+            <div class="empty-glyph" aria-hidden="true">ƒ(x)</div>
+            <h2 id="emptyTitle">Your Desmos equations appear here</h2>
+            <p id="emptyText">Write a program on the left. Every line on the right is one expression you can paste into Desmos.</p>
+          </div>
+          <ol class="output-list" id="outputList" aria-label="Generated Desmos expressions"></ol>
+        </div>
+
+        <div class="pane-foot output-foot">
+          <span class="foot-note">
+            <strong>How to run:</strong> watch the graph or copy &amp; paste into Desmos.
+          </span>
+          <span class="line-count" id="lineCount"></span>
+        </div>
+      </section>
+
+      <!-- ────────────────────────────────────────────── graph -->
+      <section class="pane graph-pane" aria-label="Live Desmos graph">
+        <div class="pane-head graph-head">
+          <div class="graph-title">
+            <span class="graph-dot" id="graphDot" aria-hidden="true"></span>
+            <span class="graph-name">Live graph</span>
+            <span class="graph-status" id="graphStatusText">Loading…</span>
+          </div>
+          <div class="pane-actions">
+            <button class="btn btn-graph" id="graphResetBtn" type="button" title="Reset the graph's zoom and pan" aria-label="Reset the graph's zoom and pan" disabled>
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8.2A6 6 0 1 1 4 12"/><path d="M4.5 3.5v4.7h4.7"/></svg>
+              <span class="btn-label">Reset view</span>
+            </button>
+            <button class="btn btn-graph" id="graphFullBtn" type="button" title="Fullscreen graph" aria-label="Fullscreen graph" aria-pressed="false">
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path class="icon-expand" d="M12.5 3.5h4v4M16.5 3.5l-5 5M7.5 16.5h-4v-4M3.5 16.5l5-5"/>
+                <path class="icon-compress" d="M16.5 8.5h-4v-4M12.5 8.5l5-5M3.5 11.5h4v4M7.5 11.5l-5 5"/>
+              </svg>
+              <span class="btn-label" id="graphFullLabel">Fullscreen</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="graph-shell" id="graphShell">
+          <div class="desmos-graph" id="desmosGraph" aria-label="Live Desmos graph"></div>
+          <div class="graph-overlay" id="graphLoading">
+            <div class="graph-spinner" aria-hidden="true"></div>
+            <p>Loading the live Desmos graph…</p>
+          </div>
+          <div class="graph-overlay graph-overlay-error" id="graphError" hidden>
+            <div class="graph-error-mark" aria-hidden="true">!</div>
+            <h3>Live graph unavailable</h3>
+            <p id="graphErrorText">The Desmos graph couldn't load. You can still copy the equations and paste them into Desmos.</p>
+            <button class="btn btn-graph-retry" id="graphRetryBtn" type="button">Try again</button>
+          </div>
+        </div>
+
+        <div class="pane-foot graph-foot">
+          <span class="foot-note">
+            Drag to pan · +/− to zoom · powered by the
+            <a href="https://www.desmos.com/api" target="_blank" rel="noopener">Desmos API</a>
+          </span>
+        </div>
+      </section>
+    </main>
+
+    <!-- ────────────────────────────────────────────── guide drawer -->
+    <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+    <aside class="drawer" id="guideDrawer" aria-label="Language guide" aria-hidden="true">
+      <div class="drawer-head">
+        <div>
+          <span class="eyebrow">Language guide</span>
+          <h2>Desmoscript in two minutes</h2>
+        </div>
+        <button class="icon-btn" id="guideCloseBtn" type="button" aria-label="Close guide">
+          <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <section class="guide-section">
+          <h3><span class="step-num">1</span> Write</h3>
+          <p>Use familiar programming ideas. Top-level lines are either a binding, a function, or a plot.</p>
+          <pre class="code-card"><code><span class="tok-k">let</span> a = 1
+<span class="tok-k">fn</span> parabola(x) = a * x^2
+<span class="tok-k">plot</span> y = parabola(x) <span class="tok-k">where</span> -3 &lt;= x &lt;= 3</code></pre>
+        </section>
+
+        <section class="guide-section">
+          <h3><span class="step-num">2</span> Watch it graph</h3>
+          <p>
+            Your program is drawn in the <strong>live Desmos graph</strong> on the right as you type. Drag to pan, use +/− to zoom, or press <strong>Fullscreen</strong> for a bigger view.
+            To take it further, press <strong>Copy all equations</strong>, open
+            <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">desmos.com/calculator</a>, and paste into the expression list.
+            Each generated row is a complete Desmos expression. If your browser only pastes the first row, use the copy icon on each row.
+          </p>
+          <div class="callout">
+            <strong>Sliders for free.</strong> A top-level <code>let radius = 1.5</code> becomes <code>r<sub>radius</sub> = 1.5</code> in Desmos. In the full calculator, click the line to turn it into a draggable slider.
+          </div>
+        </section>
+
+        <section class="guide-section">
+          <h3>Bindings &amp; functions</h3>
+          <pre class="code-card"><code><span class="tok-k">let</span> speed = 2              <span class="tok-c"># top-level value (constant or slider)</span>
+<span class="tok-k">fn</span> area(r) = pi * r^2      <span class="tok-c"># one-expression function</span>
+
+<span class="tok-k">fn</span> smoothstep(x) {          <span class="tok-c"># block function with local lets</span>
+  <span class="tok-k">let</span> t = clamp(x, 0, 1)
+  <span class="tok-k">return</span> t * t * (3 - 2 * t)
+}</code></pre>
+          <p>Functions are pure expressions. Recursion and <code>while</code> loops are not supported by Desmos — use comprehensions or <code>sum</code> instead. Locals used more than once are automatically lifted into helper functions.</p>
+        </section>
+
+        <section class="guide-section">
+          <h3>Booleans &amp; piecewise</h3>
+          <pre class="code-card"><code><span class="tok-k">fn</span> classify(n) =
+  <span class="tok-k">if</span> n &lt; 0 <span class="tok-k">then</span> -1
+  <span class="tok-k">else if</span> n == 0 <span class="tok-k">then</span> 0
+  <span class="tok-k">else</span> 1
+
+<span class="tok-k">let</span> ok = (x0 &gt; 0) <span class="tok-k">and</span> (x0 &lt; 3) <span class="tok-k">or</span> <span class="tok-k">not</span> flag</code></pre>
+          <p>Comparisons: <code>== != &lt; &lt;= &gt; &gt;=</code>. Logic: <code>and or not</code> (or <code>&amp;&amp; || !</code>). Use <code>else</code> — every <code>if</code> is an expression and needs both branches. As values, booleans are 1 or 0.</p>
+        </section>
+
+        <section class="guide-section">
+          <h3>Lists, ranges &amp; comprehensions</h3>
+          <pre class="code-card"><code><span class="tok-k">let</span> xs = [1, 2, 3, 4, 5]
+<span class="tok-k">let</span> ints = 1..10              <span class="tok-c"># [1...10]</span>
+<span class="tok-k">let</span> steps = 0..1..0.25        <span class="tok-c"># [0, 0.25 ... 1]</span>
+<span class="tok-k">let</span> squares = [n^2 <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..10]
+<span class="tok-k">let</span> big = squares[squares &gt; 50]  <span class="tok-c"># filter</span>
+<span class="tok-k">let</span> first3 = squares[1..3]      <span class="tok-c"># slice (1-based)</span>
+<span class="tok-k">let</span> total = sum(squares)        <span class="tok-c"># sum of a list</span>
+<span class="tok-k">let</span> sigma = sum(n^2, n, 1, 10)  <span class="tok-c"># sigma notation</span>
+<span class="tok-k">let</span> fact5 = prod(k, k, 1, 5)</code></pre>
+          <p>Lists are flat and 1-indexed, just like Desmos. Iterate over several lists with <code>[x + y for x in a, y in b]</code>. Lists of points work too: <code>[(n, n^2) for n in 1..5]</code>.</p>
+        </section>
+
+        <section class="guide-section">
+          <h3>Plotting</h3>
+          <pre class="code-card"><code><span class="tok-k">plot</span> y = sin(x)                 <span class="tok-c"># equation</span>
+<span class="tok-k">plot</span> y = sin(x) <span class="tok-k">where</span> 0 &lt;= x &lt;= 2*pi
+<span class="tok-k">plot</span> x^2 + y^2 &lt;= 25            <span class="tok-c"># inequality</span>
+<span class="tok-k">plot</span> (3, 4)                    <span class="tok-c"># a point</span>
+<span class="tok-k">plot</span> (cos(t), sin(t)) <span class="tok-k">for</span> t <span class="tok-k">in</span> 0..2*pi  <span class="tok-c"># parametric curve</span>
+<span class="tok-k">plot</span> (n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..10..1       <span class="tok-c"># discrete points</span></code></pre>
+          <p><code>for v in a..b</code> (no step) is a continuous interval; adding a step or giving a list makes it discrete. <code>plot expr</code> can show any Desmos expression, including points and lists of points. Inside plots, <code>x</code>, <code>y</code>, and an undeclared <code>t</code> are the graph variables.</p>
+        </section>
+
+        <section class="guide-section">
+          <h3>Built-in functions</h3>
+          <table class="builtin-table">
+            <tbody>
+              <tr><th>Math</th><td><code>sin cos tan csc sec cot arcsin arccos arctan</code>, <code>sinh cosh tanh</code>, <code>sqrt nthroot ln log log2 log10</code>, <code>abs sign floor ceil round mod gcd lcm hypot min max clamp</code></td></tr>
+              <tr><th>Lists</th><td><code>length mean median sum total sort unique shuffle join repeat stdev stdevp mad var cov corr quantile quartile</code></td></tr>
+              <tr><th>Constants</th><td><code>pi</code>, <code>tau</code>, <code>e</code>, <code>true</code>, <code>false</code></td></tr>
+              <tr><th>Operators</th><td><code>+ - * / ^</code>, <code>%</code> (modulo), <code>p.x p.y</code> (point parts), <code>=</code> only in <code>let</code> / <code>plot</code></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="guide-section">
+          <h3>Names in Desmos</h3>
+          <p>Desmos only has single-letter names (with optional subscripts). Desmoscript handles the translation automatically:</p>
+          <div class="name-map">
+            <span><code>radius</code> → <code>r<sub>radius</sub></code></span>
+            <span><code>square(x)</code> → <code>s<sub>square</sub>(x)</code></span>
+            <span><code>max_speed</code> → <code>m<sub>maxSpeed</sub></code></span>
+          </div>
+          <p class="guide-small">Reserved: <code>x</code> and <code>y</code> (graph axes), built-in function and constant names. Use <code>#</code>, <code>//</code>, or <code>/* ... */</code> for comments. Statements end at a newline or <code>;</code>.</p>
+        </section>
+
+        <section class="guide-section">
+          <h3>Good to know</h3>
+          <ul class="guide-list">
+            <li><strong>No recursion.</strong> Desmos evaluates functions without self-reference. Comprehensions and <code>sum</code>/<code>prod</code> cover most loops.</li>
+            <li><strong>One continuous parameter.</strong> A 2D plot can have one <code>a..b</code> interval. For grids, use steps: <code>for x in 1..3..1, y in 1..3..1</code>.</li>
+            <li><strong>Flat lists only.</strong> Use a list of points instead of a list of lists.</li>
+            <li><strong>Not-equal filters.</strong> Desmos cannot filter with <code>!=</code> or <code>not</code> directly inside <code>[ ]</code>; rewrite as an allowed comparison or filter a mapped list.</li>
+            <li><strong>Every row is pasteable.</strong> Generated lines use canonical Desmos LaTeX, including <code>\operatorname{for}</code>, <code>\left\{...\right\}</code>, and <code>\operatorname{and}</code>.</li>
+          </ul>
+          <p class="guide-more">
+            <a href="./docs.html">Read the full documentation
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M10.5 4.5 16 10l-5.5 5.5"/></svg>
+            </a>
+          </p>
+        </section>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

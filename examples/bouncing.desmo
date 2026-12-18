@@ -1,0 +1,11 @@
+# A bouncing ball: periodic parabolic arcs made with mod().
+let width = 2
+let bounces = 4
+
+fn bounce(x) {
+  let u = mod(x, width) / width
+  return 4 * u * (1 - u)
+}
+
+plot y = bounce(x) where 0 <= x <= width * bounces
+plot y = 0 where 0 <= x <= width * bounces

@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Desmoscript language documentation: everything the language supports, from variables and functions to plots, lists, sums, built-ins, and limitations." />
+    <title>Documentation · Desmoscript</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1c17'/%3E%3Cpath d='M10 44c8-22 16-28 22-18s14 8 22-12' fill='none' stroke='%235eead4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body class="docs-page">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Desmoscript playground">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="9" fill="#0e1c17" />
+            <path d="M5 25c4.5-12.5 9-16 12.5-10.5S24 19 31 7.5" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" />
+            <circle cx="11" cy="25" r="2.2" fill="#f4b860" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Desmoscript</span>
+          <span class="brand-tag">write math · get Desmos</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a class="btn btn-ghost" href="./">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5 10 4l6 11.5M6.4 11.5h7.2"/></svg>
+          Playground
+        </a>
+        <a class="btn btn-dark" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">
+          Open Desmos
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <div class="docs-layout">
+      <!-- ────────────────────────────────────────────── table of contents -->
+      <aside class="docs-sidebar" aria-label="On this page">
+        <div class="docs-side-card">
+          <span class="docs-side-title">On this page</span>
+          <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#overview">Overview</a>
+            <a href="#programs">Programs</a>
+            <a href="#values">Values &amp; types</a>
+            <a href="#functions">Variables &amp; functions</a>
+            <a href="#operators">Operators</a>
+            <a href="#conditionals">Conditionals</a>
+            <a href="#lists">Lists &amp; ranges</a>
+            <a href="#sums">Sums &amp; products</a>
+            <a href="#plots">Plots</a>
+            <a href="#builtins">Built-ins</a>
+            <a href="#names">Names in Desmos</a>
+            <a href="#errors">Errors</a>
+            <a href="#limitations">Limitations</a>
+            <a href="#playground">Playground tips</a>
+          </nav>
+          <div class="docs-side-foot">
+            <span>Desmoscript v0.1.0</span>
+            <a href="../docs/language.md">Reference as Markdown</a>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ────────────────────────────────────────────── article -->
+      <main class="docs-main">
+        <header class="docs-hero" id="overview">
+          <span class="eyebrow">Language reference</span>
+          <h1>Everything Desmoscript supports</h1>
+          <p class="docs-lead">
+            Desmoscript is a friendly programming language that compiles straight to plain Desmos LaTeX.
+            This page is the full tour of what the language can do: variables, functions, logic, lists,
+            sums, plots, built-ins, and the few things Desmos itself can't express.
+          </p>
+          <div class="docs-hero-actions">
+            <a class="btn btn-primary" href="./">Open the playground</a>
+            <a class="btn btn-outline" href="#limitations">See limitations</a>
+          </div>
+          <div class="docs-glance">
+            <a href="#functions">
+              <span class="glance-num">01</span>
+              <strong>Values &amp; functions</strong>
+              <span>let, fn, blocks, if/else, and operators</span>
+            </a>
+            <a href="#lists">
+              <span class="glance-num">02</span>
+              <strong>Lists &amp; sums</strong>
+              <span>Ranges, comprehensions, filters, sum &amp; prod</span>
+            </a>
+            <a href="#plots">
+              <span class="glance-num">03</span>
+              <strong>Plots</strong>
+              <span>Equations, inequalities, where, for</span>
+            </a>
+            <a href="#builtins">
+              <span class="glance-num">04</span>
+              <strong>Built-ins</strong>
+              <span>Math, trig, statistics, and constants</span>
+            </a>
+          </div>
+        </header>
+
+        <!-- ────────────────────────────────────────────── 1. programs -->
+        <section class="docs-section" id="programs">
+          <span class="section-kicker">01 · Programs</span>
+          <h2>Programs</h2>
+          <p>
+            A Desmoscript program is a sequence of top-level statements. Each top-level statement compiles to
+            <strong>one Desmos expression</strong>, and the generated expressions keep the same order as the
+            source. A block function may also emit helper functions immediately before itself.
+          </p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Statement</th><th>Syntax</th><th>Example</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Variable</td><td><code>let name = expr</code> or <code>name = expr</code></td><td><code>let radius = 2</code></td></tr>
+                <tr><td>Function</td><td><code>fn name(params) = expr</code> or a block body</td><td><code>fn square(x) = x^2</code></td></tr>
+                <tr><td>Plot</td><td><code>plot ...</code></td><td><code>plot y = x^2</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <pre class="docs-code"><code><span class="tok-k">let</span> a = 1; <span class="tok-k">let</span> b = 2
+<span class="tok-k">let</span> c = clamp(
+  a + b,
+  0,
+  10
+)
+
+<span class="tok-k">fn</span> choose(n) = <span class="tok-k">if</span> n &gt; 0
+  <span class="tok-k">then</span> 1
+  <span class="tok-k">else</span> <span class="tok-k">if</span> n &lt; 0
+    <span class="tok-k">then</span> -1
+    <span class="tok-k">else</span> 0</code></pre>
+          <p>
+            Statements end at a newline or a semicolon (<code>;</code>). An expression can continue across lines
+            inside parentheses or brackets, after a binary operator, or around <code>if</code>, <code>then</code>,
+            and <code>else</code>.
+          </p>
+
+          <h3>Comments</h3>
+          <pre class="docs-code"><code><span class="tok-c"># Hash comments run to the end of the line.</span>
+<span class="tok-c">// Double-slash comments work too.</span>
+<span class="tok-c">/* Block comments
+   span lines. */</span></code></pre>
+          <p>Comments are ignored and never appear in the generated output.</p>
+
+          <h3>Identifiers and keywords</h3>
+          <p>
+            Names start with an ASCII letter and may contain letters, digits, and underscores
+            (<code>totalDistance</code>, <code>max_speed</code>, <code>x1</code>). Names are case-sensitive.
+            These keywords cannot be used as names:
+          </p>
+          <div class="docs-tags">
+            <span class="docs-tag">let</span>
+            <span class="docs-tag">fn</span>
+            <span class="docs-tag">plot</span>
+            <span class="docs-tag">where</span>
+            <span class="docs-tag">for</span>
+            <span class="docs-tag">in</span>
+            <span class="docs-tag">if</span>
+            <span class="docs-tag">then</span>
+            <span class="docs-tag">else</span>
+            <span class="docs-tag">and</span>
+            <span class="docs-tag">or</span>
+            <span class="docs-tag">not</span>
+            <span class="docs-tag">true</span>
+            <span class="docs-tag">false</span>
+            <span class="docs-tag">return</span>
+          </div>
+          <ul class="docs-list">
+            <li><strong>Define before use.</strong> Top-level names must exist on an earlier line; there is no forward referencing.</li>
+            <li><strong>Unique top-level names.</strong> A top-level <code>let</code> or <code>fn</code> may only be defined once.</li>
+            <li><strong>Reserved names.</strong> <code>x</code> and <code>y</code> are reserved for the graph axes, and built-in function and constant names cannot be reused.</li>
+          </ul>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 2. values -->
+        <section class="docs-section" id="values">
+          <span class="section-kicker">02 · Values</span>
+          <h2>Values &amp; types</h2>
+          <p>Desmoscript has a small set of value kinds, chosen to map directly onto what Desmos supports.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Kind</th><th>Examples</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Number</td><td><code>3</code>, <code>-2.5</code>, <code>.5</code>, <code>6.02e23</code>, <code>pi</code>, <code>e</code></td><td>Double-precision numbers. Literals too large for Desmos are rejected.</td></tr>
+                <tr><td>Boolean</td><td><code>true</code>, <code>false</code>, comparisons, logic</td><td>Compiled to <code>1</code> or <code>0</code> when used as a value.</td></tr>
+                <tr><td>List</td><td><code>[1, 2, 3]</code>, <code>0..1..0.25</code>, <code>[n^2 for n in 1..5]</code></td><td>Flat lists of numbers or points. Indexed from 1.</td></tr>
+                <tr><td>Point</td><td><code>(3, 4)</code></td><td>2D points. Read coordinates with <code>.x</code> and <code>.y</code>.</td></tr>
+                <tr><td>Function</td><td><code>fn f(x) = ...</code></td><td>Always named; functions are not first-class values.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="docs-callout">
+            <strong>No strings, no nested lists, no implicit multiplication.</strong>
+            Values are numbers, booleans, flat lists, and 2D points. Write <code>2 * x</code>, never <code>2x</code>.
+          </div>
+
+          <h3>Numbers</h3>
+          <p>
+            Numbers accept decimals (including a leading dot, like <code>.5</code>) and scientific notation
+            (<code>1.5e21</code>, <code>1e-7</code>, <code>6.02E23</code>). Scientific notation is emitted as clean
+            LaTeX powers of ten.
+          </p>
+          <div class="docs-table-wrap">
+            <table class="docs-table is-compact">
+              <thead>
+                <tr><th>Source</th><th>Generated LaTeX</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>1.5e21</code></td><td><code>1.5\cdot 10^{21}</code></td><td>scientific notation</td></tr>
+                <tr><td><code>1e-7</code></td><td><code>10^{-7}</code></td><td>small numbers</td></tr>
+                <tr><td><code>0.50</code></td><td><code>0.5</code></td><td>trailing zeros normalized</td></tr>
+                <tr><td><code>1e400</code></td><td>compile error</td><td><code>E_NUMBER</code> — too large for Desmos</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <pre class="docs-code"><code><span class="tok-k">let</span> big = 6.02e23
+<span class="tok-k">let</span> tiny = 1e-7
+<span class="tok-k">let</span> half = .5</code></pre>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 3. variables & functions -->
+        <section class="docs-section" id="functions">
+          <span class="section-kicker">03 · Variables &amp; functions</span>
+          <h2>Variables &amp; functions</h2>
+
+          <h3>Variables</h3>
+          <pre class="docs-code"><code><span class="tok-k">let</span> radius = 2
+<span class="tok-k">let</span> area = pi * radius^2
+
+speed = 5          <span class="tok-c"># same as: let speed = 5</span></code></pre>
+          <p>
+            Top-level variables can be used anywhere later in the program, including inside functions and plots.
+            In Desmos they become values or sliders, so you can drag them in the full calculator.
+          </p>
+
+          <h3>Expression functions</h3>
+          <pre class="docs-code"><code><span class="tok-k">let</span> a = 1
+<span class="tok-k">let</span> h = 0
+<span class="tok-k">let</span> k = 0
+
+<span class="tok-k">fn</span> square(x) = x^2
+<span class="tok-k">fn</span> distance(x1, y1, x2, y2) = sqrt((x2 - x1)^2 + (y2 - y1)^2)
+<span class="tok-k">fn</span> parabola(x) = a * (x - h)^2 + k</code></pre>
+          <ul class="docs-list">
+            <li>A function needs <strong>at least one parameter</strong> (Desmos has no zero-argument functions).</li>
+            <li>Call functions with parentheses: <code>square(3)</code>. Arguments are positional and the count is checked.</li>
+            <li>The body may use built-ins, functions defined earlier, and top-level variables.</li>
+            <li><strong>Recursion is rejected</strong> with <code>E_RECURSION</code>, because Desmos functions cannot call themselves.</li>
+          </ul>
+          <pre class="docs-code is-error"><code><span class="tok-k">fn</span> fact(n) = <span class="tok-k">if</span> n &lt;= 1 <span class="tok-k">then</span> 1 <span class="tok-k">else</span> n * fact(n - 1)   <span class="tok-c"># E_RECURSION</span></code></pre>
+          <p>Use <code>sum</code>, <code>prod</code>, or a list comprehension instead:</p>
+          <pre class="docs-code"><code><span class="tok-k">fn</span> factorial(n) = prod(k, k, 1, n)
+<span class="tok-k">fn</span> triangle(n) = sum(k, k, 1, n)</code></pre>
+
+          <h3>Block functions</h3>
+          <p>For multi-step calculations, use a block body with local <code>let</code> bindings and a single <code>return</code>.</p>
+          <pre class="docs-code"><code><span class="tok-k">fn</span> smoothstep(x) {
+  <span class="tok-k">let</span> t = clamp(x, 0, 1)
+  <span class="tok-k">return</span> t * t * (3 - 2 * t)
+}</code></pre>
+          <ul class="docs-list">
+            <li>The body contains zero or more <code>let name = expression</code> lines followed by exactly one <code>return expression</code>. Nothing may follow the return.</li>
+            <li>Locals may shadow a parameter or a global; the right-hand side of <code>let x = ...</code> still sees the outer <code>x</code>.</li>
+            <li>Nested <code>fn</code> declarations are not allowed, and locals cannot be called as functions.</li>
+            <li>Only parameters and locals are in scope inside a function body — graph variables <code>x</code> and <code>y</code> are not implicitly available.</li>
+          </ul>
+          <p>
+            Desmos functions must be a single expression, so Desmoscript inlines the block: unused locals disappear,
+            single-use locals are substituted, and reused non-atomic locals are <strong>lifted</strong> into helper
+            functions emitted just before the function.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">fn</span> f(x) {
+  <span class="tok-k">let</span> a = x + 1
+  <span class="tok-k">let</span> b = a * a
+  <span class="tok-k">let</span> c = b + b
+  <span class="tok-k">return</span> c * c
+}</code></pre>
+          <p>compiles to:</p>
+          <pre class="docs-code is-output"><code>h_{fA}\left(x\right)=x+1
+h_{fB}\left(x\right)=h_{fA}\left(x\right)\cdot h_{fA}\left(x\right)
+h_{fC}\left(x\right)=h_{fB}\left(x\right)+h_{fB}\left(x\right)
+f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
+          <p>
+            Helpers are named <code>h_{&lt;Function&gt;&lt;Local&gt;}</code>. They appear in the output and in the
+            playground's numbered rows, but not in the public <code>symbols</code> table. When a parameter shadows
+            a top-level name, the local gets a suffixed Desmos name such as <code>s_{speed2}</code> so the global
+            stays untouched.
+          </p>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 4. operators -->
+        <section class="docs-section" id="operators">
+          <span class="section-kicker">04 · Expressions</span>
+          <h2>Operators &amp; precedence</h2>
+
+          <h3>Arithmetic</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Syntax</th><th>Meaning</th><th>Example</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>a + b</code>, <code>a - b</code></td><td>addition, subtraction</td><td><code>x + 1</code></td></tr>
+                <tr><td><code>a * b</code>, <code>a / b</code></td><td>multiplication, division</td><td><code>2 * x</code>, <code>x / 2</code></td></tr>
+                <tr><td><code>a % b</code></td><td>remainder, compiles to <code>mod(a, b)</code></td><td><code>x % 2</code></td></tr>
+                <tr><td><code>a ^ b</code></td><td>exponentiation, right-associative</td><td><code>2^3^2</code> means <code>2^(3^2)</code></td></tr>
+                <tr><td><code>-a</code>, <code>+a</code></td><td>unary negation / identity</td><td><code>-x^2</code> means <code>-(x^2)</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>^</code> binds tighter than unary minus, so <code>-x^2</code> is <code>-(x^2)</code> while
+            <code>(-x)^2</code> squares the negation. The exponent may be unary (<code>2^-x</code>), and powers
+            associate right-to-left. Multiplication must always be written with <code>*</code>.
+          </p>
+
+          <h3>Comparisons and logic</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Syntax</th><th>Meaning</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>a == b</code></td><td>equal</td></tr>
+                <tr><td><code>a != b</code></td><td>not equal</td></tr>
+                <tr><td><code>a &lt; b</code>, <code>a &lt;= b</code>, <code>a &gt; b</code>, <code>a &gt;= b</code></td><td>ordering</td></tr>
+                <tr><td><code>not a</code>, <code>!a</code></td><td>logical negation</td></tr>
+                <tr><td><code>a and b</code>, <code>a &amp;&amp; b</code></td><td>logical and</td></tr>
+                <tr><td><code>a or b</code>, <code>a || b</code></td><td>logical or</td></tr>
+                <tr><td><code>lo &lt;= x &lt;= hi</code></td><td>chained comparison</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="docs-list">
+            <li>Chained comparisons must point the same way: <code>0 &lt;= x &lt; 1</code> and <code>2 &gt; x &gt; 0</code> are fine; <code>0 &lt;= x &gt;= 1</code> is an error.</li>
+            <li>Equality cannot be chained: write <code>a == b and b == c</code>, not <code>a == b == c</code>.</li>
+            <li>As a value, a comparison or logical expression is <code>1</code> when true and <code>0</code> when false. For example, <code>let g = 3 &gt; 2</code> becomes <code>g=\left\{3&gt;2: 1, 0\right\}</code> and <code>let k = true</code> becomes <code>k=1</code>.</li>
+          </ul>
+          <pre class="docs-code"><code><span class="tok-k">let</span> g = 3 &gt; 2
+<span class="tok-k">let</span> k = true
+<span class="tok-k">fn</span> insideBand(x) = 0 &lt;= x &lt;= 1</code></pre>
+
+          <h3>Precedence</h3>
+          <p>From highest to lowest:</p>
+          <ol class="docs-list">
+            <li>Primary expressions: literals, names, calls, parentheses, points, lists, <code>if</code> expressions</li>
+            <li>Postfix: indexing/slicing/filtering <code>a[i]</code>, member access <code>p.x</code></li>
+            <li>Exponentiation <code>^</code> (right-associative)</li>
+            <li>Unary <code>-</code>, <code>+</code></li>
+            <li>Multiplicative <code>*</code>, <code>/</code>, <code>%</code> (left-associative)</li>
+            <li>Additive <code>+</code>, <code>-</code> (left-associative)</li>
+            <li>Ranges <code>a..b</code>, <code>a..b..step</code></li>
+            <li>Comparisons <code>== != &lt; &lt;= &gt; &gt;=</code>, including chained comparisons</li>
+            <li><code>not</code></li>
+            <li><code>and</code></li>
+            <li><code>or</code></li>
+          </ol>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 5. conditionals -->
+        <section class="docs-section" id="conditionals">
+          <span class="section-kicker">05 · Logic</span>
+          <h2>Conditionals</h2>
+          <p>
+            <code>if</code> is an expression, so it can appear anywhere a value is expected. Every <code>if</code>
+            needs both <code>then</code> and <code>else</code>.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">fn</span> step(x) = <span class="tok-k">if</span> x &lt; 0 <span class="tok-k">then</span> 0 <span class="tok-k">else</span> <span class="tok-k">if</span> x &lt; 1 <span class="tok-k">then</span> x <span class="tok-k">else</span> 1
+
+<span class="tok-k">fn</span> label(v) = <span class="tok-k">if</span> v &gt; 10 <span class="tok-k">then</span> 1 <span class="tok-k">else</span> 0
+<span class="tok-k">plot</span> y = <span class="tok-k">if</span> x &gt; 0 <span class="tok-k">then</span> x <span class="tok-k">else</span> -x</code></pre>
+          <p>An <code>if</code> compiles to a Desmos piecewise expression. Desmoscript rewrites conditions into forms Desmos accepts:</p>
+          <ul class="docs-list">
+            <li><code>x != 0</code> becomes a branch flip: <code>x=0 ? else : then</code>.</li>
+            <li><code>not</code> is pushed inward with De Morgan's laws and branch flipping.</li>
+            <li>A bare non-boolean value <code>v</code> is truthy when <code>v != 0</code>, emitted as <code>\left\{v=0: else, then\right\}</code>.</li>
+            <li>Conditions mixing <code>!=</code> or <code>not</code> with <code>and</code> / <code>or</code> are split into nested piecewise expressions so the logic stays correct.</li>
+          </ul>
+          <pre class="docs-code"><code><span class="tok-k">fn</span> fa(x) = <span class="tok-k">if</span> x == 0 <span class="tok-k">then</span> 1 <span class="tok-k">else</span> 2
+<span class="tok-k">fn</span> fb(x) = <span class="tok-k">if</span> x != 0 <span class="tok-k">then</span> 1 <span class="tok-k">else</span> 2
+<span class="tok-k">fn</span> fc(x) = <span class="tok-k">if</span> x &gt; 0 <span class="tok-k">and</span> x &lt; 1 <span class="tok-k">then</span> 1 <span class="tok-k">else</span> 0
+<span class="tok-k">fn</span> fd(x) = <span class="tok-k">if</span> <span class="tok-k">not</span> (x &gt; 0 <span class="tok-k">and</span> x &lt; 1) <span class="tok-k">then</span> 1 <span class="tok-k">else</span> 0</code></pre>
+          <div class="docs-callout">
+            <strong>Conditions vs. values.</strong> In a condition slot, comparisons, <code>and</code>, <code>or</code>,
+            and <code>not</code> are compiled directly to Desmos conditions. Outside a condition slot, boolean
+            expressions become <code>\left\{condition: 1, 0\right\}</code>.
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 6. lists -->
+        <section class="docs-section" id="lists">
+          <span class="section-kicker">06 · Lists</span>
+          <h2>Lists &amp; ranges</h2>
+
+          <h3>List literals and ranges</h3>
+          <pre class="docs-code"><code><span class="tok-k">let</span> xs = [1, 2, 3]
+<span class="tok-k">let</span> ys = [10, 20, 30, 40]
+<span class="tok-k">let</span> evens = 0..10..2        <span class="tok-c"># 0, 2, 4, 6, 8, 10</span>
+<span class="tok-k">let</span> base = 1..5             <span class="tok-c"># 1, 2, 3, 4, 5</span>
+<span class="tok-k">let</span> countdown = 5..1..-1    <span class="tok-c"># 5, 4, 3, 2, 1</span></code></pre>
+          <ul class="docs-list">
+            <li><code>[a, b, c]</code> is a list literal. Empty lists and nested lists are not supported.</li>
+            <li><code>start..end</code> is a range with an implicit step of <code>1</code>.</li>
+            <li><code>start..end..step</code> is a stepped range. A literal step of <code>0</code> is an error (<code>E_RANGE</code>). Negative steps count down; the step controls direction, not the endpoints.</li>
+            <li><code>[1..5]</code> (a single range inside brackets) is also parsed as a range.</li>
+            <li>A literal step of <code>1</code> emits <code>\left[a...b\right]</code>; other steps emit <code>\left[a,(a+step)...b\right]</code>.</li>
+          </ul>
+
+          <h3>List comprehensions</h3>
+          <pre class="docs-code"><code><span class="tok-k">let</span> squares = [n^2 <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..10]
+<span class="tok-k">let</span> grid = [x * y <span class="tok-k">for</span> x <span class="tok-k">in</span> 1..3, y <span class="tok-k">in</span> 10..20..10]
+<span class="tok-k">let</span> points = [(n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..5]</code></pre>
+          <ul class="docs-list">
+            <li>Syntax: <code>[expression for name in iterable, name in iterable, ...]</code>.</li>
+            <li>An iterable may be a list, a range, or any expression producing a list.</li>
+            <li>Multiple clauses form a Cartesian product.</li>
+            <li>Each iterable is evaluated in the scope outside the comprehension; the body sees all loop variables.</li>
+            <li>Loop-variable names must be unique within one comprehension. They are lexically scoped to the body and may shadow outer names safely.</li>
+            <li>The body must produce a number or a point, not another list.</li>
+          </ul>
+
+          <h3>Indexing, slicing, filtering, and points</h3>
+          <pre class="docs-code"><code><span class="tok-k">let</span> xs = [10, 20, 30, 40, 50]
+<span class="tok-k">let</span> second = xs[2]                    <span class="tok-c"># 20</span>
+<span class="tok-k">let</span> middle = xs[2..4]                 <span class="tok-c"># [20, 30, 40]</span>
+<span class="tok-k">let</span> big = xs[xs &gt; 25]                 <span class="tok-c"># [30, 40, 50]</span>
+<span class="tok-k">let</span> bigAndSmall = xs[xs &lt;= 10 <span class="tok-k">or</span> xs &gt;= 40]
+
+<span class="tok-k">let</span> p = (3, 4)
+<span class="tok-k">let</span> px = p.x                          <span class="tok-c"># 3</span>
+<span class="tok-k">let</span> py = p.y                          <span class="tok-c"># 4</span></code></pre>
+          <ul class="docs-list">
+            <li>Desmos lists are <strong>1-based</strong>: <code>xs[1]</code> is the first element.</li>
+            <li><code>list[index]</code> selects one element using an ordinary expression as the index.</li>
+            <li><code>list[start..end]</code> is a slice. Slices cannot include a step (<code>xs[1..5..2]</code> is an error).</li>
+            <li><code>list[condition]</code> filters. The condition uses comparisons and <code>and</code>/<code>or</code>; Desmoscript recognizes it automatically.</li>
+            <li><strong>Filter limitation:</strong> list filters cannot use <code>!=</code> or <code>not</code> (<code>E_FILTER</code>). Rewrite the condition with an equivalent comparison, such as <code>xs &lt; 3 or xs &gt; 3</code> instead of <code>xs != 3</code>. Conditions directly inside <code>if</code> do not have this limitation.</li>
+            <li>Points support <code>.x</code> and <code>.y</code> only, and cannot be numerically indexed.</li>
+          </ul>
+
+          <h3>Lists of points</h3>
+          <pre class="docs-code"><code><span class="tok-k">let</span> path = [(n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..5]
+<span class="tok-k">let</span> start = path[1]
+<span class="tok-k">let</span> sx = start.x</code></pre>
+          <p>A list literal or comprehension may contain points. Lists cannot contain lists.</p>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 7. sums -->
+        <section class="docs-section" id="sums">
+          <span class="section-kicker">07 · Sums</span>
+          <h2>Sums &amp; products</h2>
+          <p>
+            <code>sum</code> and <code>prod</code> have a special loop form in addition to the ordinary list total.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> s = sum([1, 2, 3])          <span class="tok-c"># \operatorname{total}\left(\left[1,2,3\right]\right)</span>
+<span class="tok-k">let</span> s2 = sum(k^2, k, 1, 5)      <span class="tok-c"># \sum_{k=1}^{5}\left(k^{2}\right)</span>
+<span class="tok-k">let</span> s3 = sum(k, k, 1, 2*3)      <span class="tok-c"># upper bound can be any expression</span>
+<span class="tok-k">let</span> p = prod(k, k, 1, 5)        <span class="tok-c"># \prod_{k=1}^{5}\left(k\right)</span></code></pre>
+          <ul class="docs-list">
+            <li><code>sum(list)</code> takes exactly one list and compiles to <code>\operatorname{total}(...)</code>.</li>
+            <li><code>sum(expression, variable, start, end)</code> and <code>prod(expression, variable, start, end)</code> take exactly four arguments and compile to <code>\sum</code> and <code>\prod</code> notation.</li>
+            <li>The second argument must be a bare variable name — the loop index, scoped to <code>expression</code>.</li>
+            <li>The index may reuse an outer variable's name; the compiler renames it internally so the outer binding stays untouched.</li>
+            <li><code>prod(list)</code> does not exist in Desmos and is reported as an arity error.</li>
+          </ul>
+          <pre class="docs-code"><code><span class="tok-k">let</span> k = 10
+<span class="tok-k">fn</span> sigma(n) = sum(k, k, 1, n)
+
+<span class="tok-k">plot</span> (n, sum(k, k, 1, n)) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..8..1</code></pre>
+          <p>Sums and products can be nested inside functions, comprehensions, and plots.</p>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 8. plots -->
+        <section class="docs-section" id="plots">
+          <span class="section-kicker">08 · Plotting</span>
+          <h2>Plots</h2>
+          <p>
+            A <code>plot</code> statement produces expressions on the Desmos graph. Inside plots — and only inside
+            plots — <code>x</code> and <code>y</code> refer to the graph axes. An undeclared <code>t</code> is also
+            allowed as a free graph variable.
+          </p>
+
+          <h3>Forms</h3>
+          <pre class="docs-code"><code><span class="tok-k">plot</span> y = x^2                       <span class="tok-c"># equation</span>
+<span class="tok-k">plot</span> y == x^2                      <span class="tok-c"># same equation (== works too)</span>
+<span class="tok-k">plot</span> x^2 + y^2 &lt;= 25               <span class="tok-c"># inequality (&lt;, &gt;=, &gt; also work)</span>
+<span class="tok-k">plot</span> (3, 4)                        <span class="tok-c"># a point</span>
+<span class="tok-k">plot</span> x^2 + y^2 = 25                <span class="tok-c"># any implicit equation</span>
+<span class="tok-k">plot</span> y = <span class="tok-k">if</span> x &gt; 0 <span class="tok-k">then</span> x <span class="tok-k">else</span> -x   <span class="tok-c"># piecewise</span></code></pre>
+          <ul class="docs-list">
+            <li><code>plot left = right</code> or <code>plot left == right</code> — an equation.</li>
+            <li><code>plot left &lt;= right</code> (and <code>&lt;</code>, <code>&gt;=</code>, <code>&gt;</code>) — an inequality.</li>
+            <li><code>plot expression</code> — a function of <code>x</code>, a point, a list of points, or a parametric expression followed by <code>for</code>.</li>
+            <li>A chained comparison such as <code>plot 0 &lt;= x &lt;= 1</code> is allowed as a condition.</li>
+            <li><code>plot</code> with <code>!=</code> is an error: Desmos cannot graph not-equal.</li>
+          </ul>
+
+          <h3><code>where</code> domain restrictions</h3>
+          <pre class="docs-code"><code><span class="tok-k">plot</span> y = sin(x) <span class="tok-k">where</span> 0 &lt;= x &lt;= 2*pi
+<span class="tok-k">plot</span> y = x^3 <span class="tok-k">where</span> x &gt; 0 <span class="tok-k">and</span> x &lt; 2
+<span class="tok-k">plot</span> y = x^2 <span class="tok-k">where</span> x != 0
+<span class="tok-k">plot</span> (x, x^2) <span class="tok-k">where</span> true</code></pre>
+          <ul class="docs-list">
+            <li>Only one <code>where</code> clause is allowed, and <code>where</code> cannot be combined with <code>for</code>.</li>
+            <li>Simple conditions Desmos supports natively become <code>\left\{condition\right\}</code> directly, e.g. <code>y=\sin\left(x\right)\left\{0\le x\le 2\cdot \pi\right\}</code>.</li>
+            <li>Conditions with <code>!=</code>, <code>not</code>, bare values, or complex logic use a reliable indicator fallback. For example, <code>plot y = x^3 where x != 0</code> compiles to <code>y=x^{3}\left\{\left\{x=0: 0, 1\right\}=1\right\}</code>.</li>
+            <li><code>where true</code> compiles to <code>\left\{1=1\right\}</code>.</li>
+          </ul>
+
+          <h3><code>for</code> clauses</h3>
+          <pre class="docs-code"><code><span class="tok-k">fn</span> circlePoint(t) = (cos(t), sin(t))
+
+<span class="tok-k">plot</span> (cos(t), sin(t)) <span class="tok-k">for</span> t <span class="tok-k">in</span> 0..2*pi            <span class="tok-c"># continuous parametric curve</span>
+<span class="tok-k">plot</span> (n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..10..1                   <span class="tok-c"># discrete points</span>
+<span class="tok-k">plot</span> (n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> [1, 3, 5]                  <span class="tok-c"># iterate an explicit list</span>
+<span class="tok-k">plot</span> (x, y) <span class="tok-k">for</span> x <span class="tok-k">in</span> 1..3..1, y <span class="tok-k">in</span> 1..3..1        <span class="tok-c"># grid of points</span>
+<span class="tok-k">plot</span> circlePoint(t) <span class="tok-k">for</span> t <span class="tok-k">in</span> 0..2*pi              <span class="tok-c"># call a user function of t</span></code></pre>
+          <ul class="docs-list">
+            <li>A <code>for</code> clause can follow any plot expression that is not an equation or inequality. <code>plot y = x for t in 0..1</code> is an error.</li>
+            <li>A range <strong>without</strong> a step (<code>a..b</code>) is a <strong>continuous interval</strong> and draws a parametric curve.</li>
+            <li>A range <strong>with</strong> a step (<code>a..b..step</code>) or a list is a <strong>discrete</strong> iterable.</li>
+            <li><strong>At most one continuous interval per plot.</strong> Desmos can only parameterize a 2D plot by one continuous parameter. For grids, give each range a step.</li>
+            <li>Multiple <code>for</code> clauses must use distinct loop variable names. Loop variables are scoped to the plot body and may reuse a global name (the plot's variable gets a distinct Desmos name).</li>
+            <li>A continuous interval cannot be combined with an equation or inequality — use <code>where</code> for restricted equations.</li>
+          </ul>
+          <pre class="docs-code is-error"><code><span class="tok-k">plot</span> (x, y) <span class="tok-k">for</span> x <span class="tok-k">in</span> 0..1, y <span class="tok-k">in</span> 0..1      <span class="tok-c"># error: two continuous intervals</span>
+<span class="tok-k">plot</span> (x, y) <span class="tok-k">for</span> x <span class="tok-k">in</span> 0..1..0.1, y <span class="tok-k">in</span> 0..1..0.1   <span class="tok-c"># works: grid</span></code></pre>
+          <p>Generated forms:</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table is-compact">
+              <thead>
+                <tr><th>Source</th><th>Generated LaTeX</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>plot (cos(t), sin(t)) for t in 0..2*pi</code></td><td><code>\left(\cos\left(t\right),\sin\left(t\right)\right)\operatorname{for}0\le t\le \left(2\cdot \pi\right)</code></td></tr>
+                <tr><td><code>plot (n, n^2) for n in 1..10..1</code></td><td><code>\left(n,n^{2}\right)\operatorname{for}n=\left[1...10\right]</code></td></tr>
+                <tr><td><code>plot (x, y) for x in 1..3..1, y in 1..3..1</code></td><td><code>\left(x,y\right)\operatorname{for}x=\left[1...3\right],y=\left[1...3\right]</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="docs-callout">
+            <strong>Graph variables.</strong> Inside plots, <code>x</code> and <code>y</code> are always the graph axes,
+            and a free <code>t</code> is allowed even without a loop or global. Outside plots, <code>x</code> and
+            <code>y</code> are reserved at top level, but may be used as function, parameter, or local names.
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 9. builtins -->
+        <section class="docs-section" id="builtins">
+          <span class="section-kicker">09 · Library</span>
+          <h2>Built-in functions &amp; constants</h2>
+          <p>
+            Built-ins cannot be redefined as variables, functions, or parameters. Aliases are listed next to their
+            canonical name.
+          </p>
+
+          <h3>Trigonometry</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Function</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>sin</code>, <code>cos</code>, <code>tan</code>, <code>csc</code>, <code>sec</code>, <code>cot</code></td><td>1 argument</td></tr>
+                <tr><td><code>arcsin</code> / <code>asin</code>, <code>arccos</code> / <code>acos</code>, <code>arctan</code> / <code>atan</code></td><td>inverse trig, 1 argument</td></tr>
+                <tr><td><code>arccsc</code> / <code>acsc</code>, <code>arcsec</code> / <code>asec</code>, <code>arccot</code> / <code>acot</code></td><td>inverse reciprocal trig, 1 argument</td></tr>
+                <tr><td><code>sinh</code>, <code>cosh</code>, <code>tanh</code>, <code>csch</code>, <code>sech</code>, <code>coth</code></td><td>hyperbolic functions, 1 argument</td></tr>
+                <tr><td><code>arcsinh</code> / <code>asinh</code>, <code>arccosh</code> / <code>acosh</code>, <code>arctanh</code> / <code>atanh</code></td><td>inverse hyperbolic, 1 argument</td></tr>
+                <tr><td><code>nthroot(x, n)</code></td><td>the <code>n</code>-th root of <code>x</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Powers, logs, rounding, and number theory</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Function</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>sqrt(x)</code></td><td>square root, emitted as <code>\sqrt{x}</code></td></tr>
+                <tr><td><code>exp(x)</code></td><td>exponential, emitted as <code>\exp\left(x\right)</code></td></tr>
+                <tr><td><code>ln(x)</code></td><td>natural log</td></tr>
+                <tr><td><code>log(x)</code>, <code>log(x, base)</code></td><td>base-10 log with 1 argument; with 2 arguments emitted as <code>\frac{\ln(x)}{\ln(base)}</code></td></tr>
+                <tr><td><code>log2(x)</code>, <code>log10(x)</code></td><td>base-2 and base-10 logs</td></tr>
+                <tr><td><code>abs(x)</code></td><td>absolute value, emitted as <code>\left|x\right|</code></td></tr>
+                <tr><td><code>floor(x)</code>, <code>ceil(x)</code></td><td>round down / up</td></tr>
+                <tr><td><code>round(x)</code>, <code>round(x, digits)</code></td><td>1 or 2 arguments</td></tr>
+                <tr><td><code>sign(x)</code></td><td>sign of <code>x</code></td></tr>
+                <tr><td><code>mod(a, b)</code></td><td>remainder (same as <code>a % b</code>)</td></tr>
+                <tr><td><code>gcd(a, b)</code>, <code>lcm(a, b)</code></td><td>greatest common divisor / least common multiple</td></tr>
+                <tr><td><code>hypot(a, b)</code></td><td><code>sqrt(a^2 + b^2)</code></td></tr>
+                <tr><td><code>min(a, b, ...)</code>, <code>max(a, b, ...)</code></td><td>at least 1 argument, variadic</td></tr>
+                <tr><td><code>clamp(x, lo, hi)</code></td><td><code>min(max(lo, x), hi)</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Lists, statistics, and probability</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Function</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>length(list)</code> / <code>len(list)</code></td><td>number of elements</td></tr>
+                <tr><td><code>mean(list)</code>, <code>median(list)</code>, <code>total(list)</code></td><td>averages and sum</td></tr>
+                <tr><td><code>sort(list)</code>, <code>unique(list)</code>, <code>shuffle(list)</code></td><td>ordering and list operations</td></tr>
+                <tr><td><code>repeat(value, times)</code></td><td>repeat a value a number of times</td></tr>
+                <tr><td><code>join(list1, list2, ...)</code></td><td>concatenate two or more lists</td></tr>
+                <tr><td><code>stdev(list)</code>, <code>stdevp(list)</code>, <code>mad(list)</code></td><td>spread measures</td></tr>
+                <tr><td><code>var(list)</code> / <code>variance(list)</code></td><td>variance</td></tr>
+                <tr><td><code>cov(list1, list2)</code>, <code>corr(list1, list2)</code></td><td>covariance / correlation</td></tr>
+                <tr><td><code>quantile(list, p)</code>, <code>quartile(list, q)</code></td><td>quantiles / quartiles</td></tr>
+                <tr><td><code>random()</code></td><td>a random number between 0 and 1</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Special forms</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Form</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>sum(list)</code></td><td>total of a list; compiles to <code>\operatorname{total}(...)</code></td></tr>
+                <tr><td><code>sum(expr, i, lo, hi)</code></td><td>sigma notation, 4 arguments</td></tr>
+                <tr><td><code>prod(expr, i, lo, hi)</code></td><td>product notation, 4 arguments only</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Constants</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Name</th><th>LaTeX</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>pi</code></td><td><code>\pi</code></td><td>circle constant</td></tr>
+                <tr><td><code>tau</code></td><td><code>\tau</code></td><td>2π</td></tr>
+                <tr><td><code>e</code></td><td><code>e</code></td><td>Euler's number</td></tr>
+                <tr><td><code>inf</code>, <code>infinity</code></td><td><code>\infty</code></td><td>infinity</td></tr>
+                <tr><td><code>true</code>, <code>false</code></td><td><code>1</code>, <code>0</code></td><td>boolean literals</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 10. names -->
+        <section class="docs-section" id="names">
+          <span class="section-kicker">10 · Naming</span>
+          <h2>How names become Desmos identifiers</h2>
+          <p>
+            Desmos only accepts function names that are a single letter optionally followed by an alphanumeric
+            subscript. Desmoscript translates readable names automatically:
+          </p>
+          <div class="name-map">
+            <span><code>radius</code> → <code>r<sub>radius</sub></code></span>
+            <span><code>a</code> → <code>a</code></span>
+            <span><code>totalDistance</code> → <code>t<sub>totalDistance</sub></code></span>
+            <span><code>max_speed</code> → <code>m<sub>maxSpeed</sub></code></span>
+            <span><code>my_fn(x)</code> → <code>m<sub>myFn</sub>(x)</code></span>
+          </div>
+          <ul class="docs-list">
+            <li><strong>Single-letter names</strong> are kept as-is: <code>a</code> → <code>a</code>, <code>f(x)</code> → <code>f\left(x\right)</code>.</li>
+            <li><strong>Multi-letter names</strong> become their first letter plus a subscript built from the name with underscores converted to camelCase: <code>radius</code> → <code>r_{radius}</code>, <code>max_speed</code> → <code>m_{maxSpeed}</code>. Subscripts contain only letters and digits.</li>
+            <li><strong>Collisions</strong> get a numeric suffix inside the subscript: <code>m_{maxSpeed}</code> then <code>m_{maxSpeed2}</code>.</li>
+            <li>Parameters, locals, comprehension/loop variables, and sum indices are allocated in the same namespace so they never collide with top-level names. A parameter shadowing a global gets a fresh name such as <code>s_{speed2}</code>.</li>
+            <li>Generated helpers use the pattern <code>h_{&lt;Function&gt;&lt;Local&gt;}</code>, e.g. <code>h_{smoothstepT}(x)</code>.</li>
+          </ul>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 11. errors -->
+        <section class="docs-section" id="errors">
+          <span class="section-kicker">11 · Diagnostics</span>
+          <h2>Errors</h2>
+          <p>
+            Compile errors point at the exact source location. In the playground they appear in the output pane
+            with the source line, a caret, and a clickable line number; the CLI prints the same message. The
+            library API returns them as objects with <code>message</code>, <code>code</code>, <code>line</code>,
+            and <code>col</code>.
+          </p>
+          <pre class="docs-code is-output"><code>demo.desmo:2:12: I don't know what 'radiuss' means here. Did you mean 'radius'?
+
+    2 | let area = radiuss * 2
+      |            ^</code></pre>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Code</th><th>Meaning</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>E_LEX</code></td><td>Invalid character, unterminated comment, string literal, or malformed number.</td></tr>
+                <tr><td><code>E_PARSE</code></td><td>Syntax error: missing <code>then</code>/<code>else</code>, unclosed block, trailing comma, etc.</td></tr>
+                <tr><td><code>E_NAME</code></td><td>Invalid or reserved name, duplicate definition, repeated parameter, <code>x</code>/<code>y</code> misuse.</td></tr>
+                <tr><td><code>E_UNDEFINED</code></td><td>Unknown variable or function, with “Did you mean …?” suggestions.</td></tr>
+                <tr><td><code>E_ARITY</code></td><td>Wrong number of arguments, zero-parameter function, bad <code>sum</code>/<code>prod</code> shape.</td></tr>
+                <tr><td><code>E_CALL</code></td><td>Calling a non-function, or using a function without calling it.</td></tr>
+                <tr><td><code>E_RECURSION</code></td><td>A function calls itself.</td></tr>
+                <tr><td><code>E_ARG</code></td><td>Invalid argument, e.g. <code>sum</code>'s index is not a variable name.</td></tr>
+                <tr><td><code>E_NUMBER</code></td><td>Number too large for Desmos.</td></tr>
+                <tr><td><code>E_RANGE</code></td><td>Range with a zero step.</td></tr>
+                <tr><td><code>E_POINT</code>, <code>E_LIST</code>, <code>E_INDEX</code>, <code>E_MEMBER</code>, <code>E_FILTER</code></td><td>Point, list, index, member, or filter restrictions.</td></tr>
+                <tr><td><code>E_PLOT</code></td><td>Invalid plot form: graphing <code>!=</code>, invalid <code>for</code> placement, or too many continuous intervals.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 12. limitations -->
+        <section class="docs-section" id="limitations">
+          <span class="section-kicker">12 · Boundaries</span>
+          <h2>Limitations &amp; unsupported features</h2>
+          <p>
+            Desmoscript targets 2D Desmos and stays within what Desmos expressions can express. If something isn't
+            possible in Desmos, it gets a clear error instead of broken output.
+          </p>
+          <div class="docs-two-col">
+            <div class="docs-card is-bad">
+              <h3>Not supported</h3>
+              <ul>
+                <li><strong>Recursion</strong> — Desmos functions cannot reference themselves. Use <code>sum</code>, <code>prod</code>, or a comprehension.</li>
+                <li><strong>Strings, objects, nested lists, functions as values</strong> — values are numbers, booleans, flat lists, and 2D points.</li>
+                <li><strong>Loops or local functions</strong> — blocks contain only <code>let</code> and one <code>return</code>. There is no <code>while</code> or nested <code>fn</code>.</li>
+                <li><strong>Implicit multiplication</strong> — write <code>2 * x</code>; <code>2x</code> is a syntax error.</li>
+                <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once.</li>
+                <li><strong>Zero-argument functions</strong> — every function needs at least one parameter.</li>
+                <li><strong>Empty lists</strong>, slice steps like <code>xs[1..5..2]</code>, and numerical indexing of points.</li>
+                <li><strong><code>!=</code> or <code>not</code> in list filters</strong> — rewrite with an equivalent comparison.</li>
+                <li><strong>More than one continuous <code>for</code> interval</strong> per plot — use stepped ranges for grids.</li>
+                <li><strong><code>where</code> together with <code>for</code></strong>, or <code>for</code> after an equation or inequality.</li>
+                <li><strong>Graphing <code>!=</code></strong>, and <strong><code>prod(list)</code></strong> (use the 4-argument form).</li>
+              </ul>
+            </div>
+            <div class="docs-card is-good">
+              <h3>Handled for you</h3>
+              <ul>
+                <li><strong>Readable names</strong> become valid single-letter Desmos identifiers with alphanumeric subscripts.</li>
+                <li><strong>Canonical LaTeX</strong> — <code>\left(...\right)</code>, <code>\cdot</code>, <code>\operatorname{...}</code>, and exact spacing that Desmos accepts.</li>
+                <li><strong>Piecewise logic</strong> — <code>if</code>/<code>else</code>, <code>!=</code>, and <code>not</code> are normalized into Desmos-compatible conditions.</li>
+                <li><strong>Block functions</strong> — locals are inlined or lifted into helper functions automatically.</li>
+                <li><strong><code>where</code> restrictions</strong> — native Desmos domain windows when possible, with a reliable indicator fallback otherwise.</li>
+                <li><strong>Lists and loops</strong> — ranges, slices, filters, comprehensions, <code>\sum</code>, and <code>\prod</code>.</li>
+                <li><strong>Friendly errors</strong> with exact columns, source excerpts, and spelling suggestions.</li>
+              </ul>
+            </div>
+          </div>
+          <h3>Worth remembering</h3>
+          <ul class="docs-list">
+            <li>Lists are <strong>1-based</strong> in Desmos and in Desmoscript.</li>
+            <li>Booleans are <code>1</code> and <code>0</code> when used as values.</li>
+            <li><code>x</code> and <code>y</code> are reserved at top level, but can be function, parameter, or local names. Inside plots they are always the graph axes. <code>t</code> is not reserved.</li>
+            <li>Output is validated against the current Desmos Graphing Calculator. If a future Desmos release changes its syntax, re-validate generated expressions.</li>
+          </ul>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 13. playground -->
+        <section class="docs-section" id="playground">
+          <span class="section-kicker">13 · Using it</span>
+          <h2>Playground &amp; live graph tips</h2>
+          <p>
+            The <a href="./">playground</a> compiles as you type and shows three panes: the editor, the generated
+            LaTeX rows, and a real embedded Desmos graph. Editing shortcuts: <strong>Ctrl/⌘ + Enter</strong> compiles
+            immediately, <strong>Tab</strong> / <strong>Shift + Tab</strong> indents or outdents, and <strong>Enter</strong>
+            keeps the current indentation.
+          </p>
+          <div class="docs-two-col">
+            <div class="docs-card">
+              <h3>Live graph</h3>
+              <ul>
+                <li>Every <code>plot</code> statement is drawn in the embedded Desmos calculator as soon as the program compiles.</li>
+                <li><code>let</code>, <code>fn</code>, and helper rows are loaded so plots can use them, but only <code>plot</code> rows are drawn. Copying still gives you every row.</li>
+                <li>Use <strong>Reset view</strong> to restore the example's framing, and <strong>Fullscreen</strong> to expand the graph to the whole window.</li>
+                <li>Drag to pan and use the +/− buttons to zoom.</li>
+              </ul>
+            </div>
+            <div class="docs-card">
+              <h3>Copy &amp; paste</h3>
+              <ul>
+                <li><strong>Copy all equations</strong> puts the complete program on your clipboard; the copy icon on each row copies just that expression.</li>
+                <li>Paste into <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">desmos.com/calculator</a>. Each row becomes one Desmos expression.</li>
+                <li>In the full calculator, click a value row's color dot to turn a <code>let</code> binding into a draggable slider.</li>
+                <li>Every expression is plain LaTeX in canonical Desmos form, so nothing needs editing after pasting.</li>
+              </ul>
+            </div>
+          </div>
+          <pre class="docs-code"><code><span class="tok-k">let</span> amplitude = 2
+<span class="tok-k">fn</span> wave(x) = amplitude * sin(x)
+<span class="tok-k">plot</span> y = wave(x) <span class="tok-k">where</span> 0 &lt;= x &lt;= 4 * pi</code></pre>
+          <div class="docs-callout">
+            <strong>If the live graph is unavailable</strong> (offline, blocked, or rejected API key), the graph pane
+            shows a <strong>Try again</strong> button, and compiling and copying keep working normally.
+            The Desmos API key and version live in <code>web/config.js</code>; you can override the key with
+            <code>?apiKey=YOUR_KEY</code> in the page URL. The bundled key is a Desmos trial key, which can show a
+            dismissible “Desmos Trial Key” notice inside the graph.
+          </div>
+        </section>
+
+        <footer class="docs-footer">
+          <span>Desmoscript v0.1.0 · MIT License</span>
+          <span><a href="./">← Back to the playground</a> · <a href="../docs/language.md">Markdown reference</a></span>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="./docs.js"></script>
+  </body>
+</html>

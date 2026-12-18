@@ -1,0 +1,9 @@
+# Two waves: a damped sine and a plain cosine, shown in a window.
+let amplitude = 2
+let frequency = 1.5
+let damping = 0.15
+
+fn wave(x) = amplitude * e^(-damping * x) * sin(frequency * x)
+
+plot y = wave(x) where 0 <= x <= 4 * pi
+plot y = amplitude * cos(frequency * x) where 0 <= x <= 4 * pi

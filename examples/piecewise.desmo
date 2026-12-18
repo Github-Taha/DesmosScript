@@ -1,0 +1,22 @@
+# Piecewise functions, if/else, and block-bodied functions with local helpers.
+fn clampTo(x, lo, hi) {
+  let lower = max(x, lo)
+  return min(lower, hi)
+}
+
+fn smoothstep(x) {
+  let t = clampTo(x, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+fn bump(x) {
+  let rising = smoothstep(x + 1)
+  let falling = smoothstep(x)
+  return rising - falling
+}
+
+fn step(x) = if x < 0 then 0 else if x < 1 then x else 1
+
+plot y = bump(x * 2) where -1 <= x <= 2
+plot y = 2 * smoothstep(x) where -1 <= x <= 2
+plot y = -1 + 2 * step(x + 0.5) where -2 <= x <= 2

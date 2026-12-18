@@ -1,0 +1,88 @@
+{
+  "examples": [
+    {
+      "id": "hello-parabola",
+      "file": "hello-parabola.desmo",
+      "title": "Hello, parabola",
+      "blurb": "A vertex-form parabola with sliders and its vertex point.",
+      "view": {
+        "left": -4.3,
+        "right": 4.3,
+        "bottom": -2,
+        "top": 8
+      }
+    },
+    {
+      "id": "unit-circle",
+      "file": "unit-circle.desmo",
+      "title": "Parametric circle",
+      "blurb": "A continuous parametric curve drawn with a 'for' interval.",
+      "view": {
+        "left": -2.2,
+        "right": 2.2,
+        "bottom": -2.6,
+        "top": 2.6
+      }
+    },
+    {
+      "id": "lists",
+      "file": "lists.desmo",
+      "title": "Lists & sums",
+      "blurb": "Comprehensions, filters, sigma notation, and plotted points.",
+      "view": {
+        "left": 0,
+        "right": 10.8,
+        "bottom": -4,
+        "top": 108
+      }
+    },
+    {
+      "id": "wave",
+      "file": "wave.desmo",
+      "title": "Damped waves",
+      "blurb": "Function definitions plus 'where' domain windows.",
+      "view": {
+        "left": -0.5,
+        "right": 13.2,
+        "bottom": -2.8,
+        "top": 2.8
+      }
+    },
+    {
+      "id": "piecewise",
+      "file": "piecewise.desmo",
+      "title": "Piecewise & helpers",
+      "blurb": "if/else expressions and block functions that lift local helpers.",
+      "view": {
+        "left": -2.3,
+        "right": 2.3,
+        "bottom": -1.3,
+        "top": 2.4
+      }
+    },
+    {
+      "id": "bouncing",
+      "file": "bouncing.desmo",
+      "title": "Bouncing ball",
+      "blurb": "Periodic arcs built from mod() and a local helper.",
+      "view": {
+        "left": -0.4,
+        "right": 8.4,
+        "bottom": -0.25,
+        "top": 1.3
+      }
+    },
+    {
+      "id": "heart",
+      "file": "heart.desmo",
+      "title": "Heart",
+      "blurb": "A filled implicit inequality and a parametric outline.",
+      "view": {
+        "left": -1.25,
+        "right": 1.25,
+        "bottom": -1.15,
+        "top": 1.35
+      }
+    }
+  ]
+}

@@ -81,6 +81,24 @@ test('cli: --json prints structured output', () => {
   assert.equal(payload.symbols.squares.kind, 'let');
 });
 
+test('cli: ticker programs print LaTeX and expose ticker metadata in --json', () => {
+  const source = 'let a = 0\ntick auto every 100 ms { a = a + 1 }\n';
+  const plain = runCli(['-'], { input: source });
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(plain.stdout, 'a=0\n');
+  assert.match(plain.stderr, /Ticker: starts automatically, every 100 ms\./);
+
+  const json = runCli(['-', '--json'], { input: source });
+  assert.equal(json.status, 0, json.stderr);
+  const payload = JSON.parse(json.stdout);
+  assert.equal(payload.ok, true);
+  assert.equal(payload.text, 'a=0');
+  assert.equal(payload.ticker.handlerLatex, 'a\\to a+1');
+  assert.equal(payload.ticker.minStepLatex, '100');
+  assert.equal(payload.ticker.playing, true);
+  assert.equal(payload.ticker.loops[0].name, 'tick1');
+});
+
 test('cli: --json reports compile errors as JSON and exits 1', () => {
   const result = runCli(['-', '--json'], { input: 'let radius = 2\nlet area = radiuss * 2\n' });
   assert.equal(result.status, 1);

@@ -51,6 +51,7 @@
             <a href="#lists">Lists &amp; ranges</a>
             <a href="#sums">Sums &amp; products</a>
             <a href="#plots">Plots</a>
+            <a href="#tickers">Tickers</a>
             <a href="#builtins">Built-ins</a>
             <a href="#names">Names in Desmos</a>
             <a href="#errors">Errors</a>
@@ -107,9 +108,10 @@
           <span class="section-kicker">01 · Programs</span>
           <h2>Programs</h2>
           <p>
-            A Desmoscript program is a sequence of top-level statements. Each top-level statement compiles to
-            <strong>one Desmos expression</strong>, and the generated expressions keep the same order as the
-            source. A block function may also emit helper functions immediately before itself.
+            A Desmoscript program is a sequence of top-level statements. Each <code>let</code>, function, or plot
+            compiles to <strong>one Desmos expression</strong>, and the generated expressions keep the same order as the
+            source. A block function may also emit helper functions immediately before itself. A <code>tick</code> loop
+            adds update rules to the Desmos ticker and may add timer rows to the output.
           </p>
           <div class="docs-table-wrap">
             <table class="docs-table">
@@ -120,6 +122,7 @@
                 <tr><td>Variable</td><td><code>let name = expr</code> or <code>name = expr</code></td><td><code>let radius = 2</code></td></tr>
                 <tr><td>Function</td><td><code>fn name(params) = expr</code> or a block body</td><td><code>fn square(x) = x^2</code></td></tr>
                 <tr><td>Plot</td><td><code>plot ...</code></td><td><code>plot y = x^2</code></td></tr>
+                <tr><td>Ticker</td><td><code>tick [name] [options] { updates }</code></td><td><code>tick auto { a = a + 1 }</code></td></tr>
               </tbody>
             </table>
           </div>
@@ -158,6 +161,7 @@
             <span class="docs-tag">let</span>
             <span class="docs-tag">fn</span>
             <span class="docs-tag">plot</span>
+            <span class="docs-tag">tick</span>
             <span class="docs-tag">where</span>
             <span class="docs-tag">for</span>
             <span class="docs-tag">in</span>
@@ -553,9 +557,57 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </div>
         </section>
 
-        <!-- ────────────────────────────────────────────── 9. builtins -->
+        <!-- ────────────────────────────────────────────── 9. tickers -->
+        <section class="docs-section" id="tickers">
+          <span class="section-kicker">09 · Tickers</span>
+          <h2>Ticker loops &amp; live variables</h2>
+          <p>
+            Desmos' <strong>ticker</strong> can run actions repeatedly. Desmoscript exposes it as
+            <code>tick</code> statements: event loops that reassign existing variables on every tick.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> angle = 0
+<span class="tok-k">let</span> pulse = 0
+
+<span class="tok-k">tick</span> orbit <span class="tok-k">auto</span> <span class="tok-k">every</span> 50 ms {
+  angle = angle + dt / 1000 * 2
+}
+
+<span class="tok-k">tick</span> slow <span class="tok-k">delay</span> 1000 ms {
+  pulse = pulse + 0.05
+}
+
+<span class="tok-k">plot</span> (2 * cos(angle), 2 * sin(angle))
+<span class="tok-k">plot</span> (1.2 * cos(pulse), 1.2 * sin(pulse))</code></pre>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Option</th><th>Meaning</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>auto</code></td><td>Start the Desmos ticker automatically when the graph loads. Otherwise start it with the ticker's Run button.</td></tr>
+                <tr><td><code>every &lt;time&gt;</code></td><td>Run this loop at most once every <code>&lt;time&gt;</code>, using <code>ms</code> (default) or <code>s</code>.</td></tr>
+                <tr><td><code>delay &lt;time&gt;</code></td><td>Wait <code>&lt;time&gt;</code> after the ticker starts before this loop runs.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="docs-list">
+            <li>A loop body updates top-level <code>let</code> variables that were defined earlier, and may use local <code>let</code> temporaries.</li>
+            <li>Assignments in one loop run in order. The compiler folds them into simultaneous Desmos update actions such as <code>a\to a+1</code>.</li>
+            <li>A variable can be updated by only one tick loop. Updating an undefined variable, or using <code>dt</code> outside a tick loop, reports an error.</li>
+            <li><code>dt</code> is the time in milliseconds since the last tick.</li>
+            <li>Desmos has one ticker per graph. Multiple loops share it; the interval is the shortest <code>every</code> (or every frame when omitted), and longer intervals or delays use generated timer variables like <code>s<sub>slowDelayClock</sub> = 0</code>.</li>
+            <li>The compiled result exposes <code>ticker</code> with <code>handlerLatex</code>, <code>minStepLatex</code>, and <code>playing</code>. The playground configures the live Desmos ticker from it automatically.</li>
+          </ul>
+          <div class="docs-callout">
+            <strong>Start values matter.</strong> The <code>let</code> line is the value the variable starts from. For example,
+            <code>let angle = 0</code> becomes <code>a<sub>angle</sub> = 0</code>, and the loop updates it with
+            <code>a<sub>angle</sub> \to a<sub>angle</sub> + ...</code>.
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 10. builtins -->
         <section class="docs-section" id="builtins">
-          <span class="section-kicker">09 · Library</span>
+          <span class="section-kicker">10 · Library</span>
           <h2>Built-in functions &amp; constants</h2>
           <p>
             Built-ins cannot be redefined as variables, functions, or parameters. Aliases are listed next to their
@@ -656,9 +708,9 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </div>
         </section>
 
-        <!-- ────────────────────────────────────────────── 10. names -->
+        <!-- ────────────────────────────────────────────── 11. names -->
         <section class="docs-section" id="names">
-          <span class="section-kicker">10 · Naming</span>
+          <span class="section-kicker">11 · Naming</span>
           <h2>How names become Desmos identifiers</h2>
           <p>
             Desmos only accepts function names that are a single letter optionally followed by an alphanumeric
@@ -680,9 +732,9 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </ul>
         </section>
 
-        <!-- ────────────────────────────────────────────── 11. errors -->
+        <!-- ────────────────────────────────────────────── 12. errors -->
         <section class="docs-section" id="errors">
-          <span class="section-kicker">11 · Diagnostics</span>
+          <span class="section-kicker">12 · Diagnostics</span>
           <h2>Errors</h2>
           <p>
             Compile errors point at the exact source location. In the playground they appear in the output pane
@@ -712,14 +764,15 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <tr><td><code>E_RANGE</code></td><td>Range with a zero step.</td></tr>
                 <tr><td><code>E_POINT</code>, <code>E_LIST</code>, <code>E_INDEX</code>, <code>E_MEMBER</code>, <code>E_FILTER</code></td><td>Point, list, index, member, or filter restrictions.</td></tr>
                 <tr><td><code>E_PLOT</code></td><td>Invalid plot form: graphing <code>!=</code>, invalid <code>for</code> placement, or too many continuous intervals.</td></tr>
+                <tr><td><code>E_TICK</code></td><td>Invalid tick loop: no assignments, or a variable updated by more than one tick loop.</td></tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- ────────────────────────────────────────────── 12. limitations -->
+        <!-- ────────────────────────────────────────────── 13. limitations -->
         <section class="docs-section" id="limitations">
-          <span class="section-kicker">12 · Boundaries</span>
+          <span class="section-kicker">13 · Boundaries</span>
           <h2>Limitations &amp; unsupported features</h2>
           <p>
             Desmoscript targets 2D Desmos and stays within what Desmos expressions can express. If something isn't
@@ -731,9 +784,9 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
               <ul>
                 <li><strong>Recursion</strong> — Desmos functions cannot reference themselves. Use <code>sum</code>, <code>prod</code>, or a comprehension.</li>
                 <li><strong>Strings, objects, nested lists, functions as values</strong> — values are numbers, booleans, flat lists, and 2D points.</li>
-                <li><strong>Loops or local functions</strong> — blocks contain only <code>let</code> and one <code>return</code>. There is no <code>while</code> or nested <code>fn</code>.</li>
+                <li><strong><code>while</code> loops or local functions</strong> — function blocks contain only <code>let</code> and one <code>return</code>. There is no <code>while</code> or nested <code>fn</code>; use <code>tick</code> loops for live updates.</li>
                 <li><strong>Implicit multiplication</strong> — write <code>2 * x</code>; <code>2x</code> is a syntax error.</li>
-                <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once.</li>
+                <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once. Use a <code>tick</code> loop to change a variable over time.</li>
                 <li><strong>Zero-argument functions</strong> — every function needs at least one parameter.</li>
                 <li><strong>Empty lists</strong>, slice steps like <code>xs[1..5..2]</code>, and numerical indexing of points.</li>
                 <li><strong><code>!=</code> or <code>not</code> in list filters</strong> — rewrite with an equivalent comparison.</li>
@@ -751,6 +804,7 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <li><strong>Block functions</strong> — locals are inlined or lifted into helper functions automatically.</li>
                 <li><strong><code>where</code> restrictions</strong> — native Desmos domain windows when possible, with a reliable indicator fallback otherwise.</li>
                 <li><strong>Lists and loops</strong> — ranges, slices, filters, comprehensions, <code>\sum</code>, and <code>\prod</code>.</li>
+                <li><strong>Ticker loops</strong> — live variable updates with automatic start, per-loop intervals, and delayed starts.</li>
                 <li><strong>Friendly errors</strong> with exact columns, source excerpts, and spelling suggestions.</li>
               </ul>
             </div>
@@ -764,9 +818,9 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </ul>
         </section>
 
-        <!-- ────────────────────────────────────────────── 13. playground -->
+        <!-- ────────────────────────────────────────────── 14. playground -->
         <section class="docs-section" id="playground">
-          <span class="section-kicker">13 · Using it</span>
+          <span class="section-kicker">14 · Using it</span>
           <h2>Playground &amp; live graph tips</h2>
           <p>
             The <a href="./">playground</a> compiles as you type and shows three panes: the editor, the generated
@@ -779,6 +833,7 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
               <h3>Live graph</h3>
               <ul>
                 <li>Every <code>plot</code> statement is drawn in the embedded Desmos calculator as soon as the program compiles.</li>
+                <li>Ticker loops run in the live graph; <code>auto</code> starts the ticker when the program compiles. If a loop is not automatic, use the <strong>Run ticker</strong> button in the graph header to start or pause it.</li>
                 <li><code>let</code>, <code>fn</code>, and helper rows are loaded so plots can use them, but only <code>plot</code> rows are drawn. Copying still gives you every row.</li>
                 <li>Use <strong>Reset view</strong> to restore the example's framing, and <strong>Fullscreen</strong> to expand the graph to the whole window.</li>
                 <li>Drag to pan and use the +/− buttons to zoom.</li>

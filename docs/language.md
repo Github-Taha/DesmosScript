@@ -2,6 +2,8 @@
 
 This is the complete reference for Desmoscript 0.1.0. For a quick tour and setup instructions, see the [README](../README.md).
 
+Desmoscript 0.1.0 includes ticker loops (`tick`) for variables that update live on every tick; see [section 10](#10-ticker-loops-and-live-variables).
+
 ## 1. Programs
 
 A Desmoscript program is a sequence of top-level statements:
@@ -9,8 +11,9 @@ A Desmoscript program is a sequence of top-level statements:
 - **Variables**: `let name = expression`, or the shorthand `name = expression`.
 - **Functions**: `fn name(parameters) = expression` or a block-bodied form with `let` and `return`.
 - **Plots**: `plot ...` statements that become Desmos expressions.
+- **Tickers**: `tick ... { ... }` event loops that reassign variables on each tick.
 
-Each top-level `let`, function, and `plot` compiles to **one Desmos expression**, except that a block function may emit additional helper expressions immediately before itself. The order of generated expressions matches the order of the source.
+Each top-level `let`, function, and `plot` compiles to **one Desmos expression**, except that a block function may emit additional helper expressions immediately before itself. A `tick` loop adds update rules to the Desmos ticker and may add timer variable rows. The order of generated expressions matches the order of the source.
 
 Statements are separated by newlines or semicolons (`;`). Expressions may span multiple lines inside parentheses, brackets, or after a binary operator; `if`, `then`, and `else` may also be placed on separate lines.
 
@@ -42,7 +45,7 @@ Comments are ignored by the compiler and never appear in the output.
 
 ### Identifiers and keywords
 
-Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `plot`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names.
+Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `plot`, `tick`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names. The ticker value `dt` is reserved too.
 
 Top-level names must be defined **before** they are used; there is no forward referencing. `x` and `y` are reserved for graph axes (see [Plots](#9-plots)). Built-in function and constant names are reserved too.
 
@@ -82,7 +85,7 @@ speed = 5          # same as: let speed = 5
 
 Top-level variables can be re-used anywhere later in the program, including inside function bodies and plots. In Desmos they appear as sliders/values, so you can drag them.
 
-A top-level name may only be defined once. Redefining it reports an error with the line of the first definition.
+A top-level name may only be defined once. Redefining it reports an error with the line of the first definition. To change a variable's value over time, define it once and update it in a `tick` loop (see [section 10](#10-ticker-loops-and-live-variables)).
 
 ## 4. Functions
 
@@ -427,7 +430,78 @@ Generated forms:
 
 `=` binds an equation in a plot; `==` is a synonym there. Outside plots, `=` is assignment (with `let`), and `==` compares values. `plot` inequalities compile to native Desmos conditions such as `x^{2}+y^{2}\le 25`.
 
-## 10. Built-in functions and constants
+## 10. Ticker loops and live variables
+
+Desmos has a **ticker** that runs actions repeatedly. Desmoscript uses it to reassign variables on every tick, like an event loop. Each `tick` statement defines one loop:
+
+```desmos
+let angle = 0
+let pulse = 0
+
+tick orbit auto every 50 ms {
+  angle = angle + dt / 1000 * 2
+}
+
+tick follow delay 1000 ms {
+  pulse = pulse + 0.05
+}
+
+plot (2 * cos(angle), 2 * sin(angle))
+plot (1.2 * cos(pulse), 1.2 * sin(pulse))
+```
+
+### Syntax
+
+```desmos
+tick [name] [options] {
+  let temporary = expression     # optional local helper
+  variable = expression          # update a top-level variable
+}
+```
+
+Options can be written in any order before the `{`:
+
+| Option | Meaning |
+| --- | --- |
+| `auto` | Start the Desmos ticker automatically when the graph loads. If any loop uses `auto`, the whole ticker starts automatically; otherwise start it with the ticker's Run button. |
+| `every <time>` | Run this loop at most once every `<time>`. `<time>` is a number with an optional unit `ms` (default) or `s`, for example `every 100 ms` or `every 2 s`. |
+| `delay <time>` | Wait `<time>` after the ticker starts before this loop runs. |
+
+The loop name is optional. Named loops give clearer errors and timer names; unnamed loops are called `tick1`, `tick2`, and so on. Inside the tick header, `auto`, `every`, and `delay` are option words, so they cannot be used as the loop name.
+
+### Update rules
+
+- Every updated variable must be a top-level `let` variable defined **earlier** in the program. Its `let` line is the initial value (for example `angle = 0`, which becomes `a_{angle}=0`).
+- Assignments in one loop body run **in order**. `a = a + 1` followed by `b = a * 2` updates `b` with the new value of `a`. Desmos applies all ticker actions from the pre-tick values at the same time, so the compiler folds the sequence into final update actions, for example `a\to a+1` and `b\to \left(a+1\right)\cdot 2`.
+- A variable can be updated by only **one** tick loop. Two loops that update the same variable report `E_TICK`.
+- `let` inside a tick body creates a temporary used only by the rest of that loop body. Temporaries are inlined and are not exported to Desmos.
+- `dt` is available inside tick loops. It is the time in milliseconds since the last tick (a Desmos ticker variable). It is not available outside a tick loop.
+
+### Multiple loops and generated output
+
+Desmos has one ticker per graph. Desmoscript combines all `tick` loops into that single ticker:
+
+- The ticker interval (`minStepLatex`) is the shortest `every` interval in the program, or `0` (every frame) when no loop sets `every`.
+- A loop whose `every` is longer than the ticker interval, or that has a `delay`, gets a generated timer variable such as `s_{slowDelayClock}=0`. Timer variables appear as output rows with a `ticker timer` note.
+- Loops with no `every` run on every ticker tick.
+- Ticker actions read `dt` and the current variables, and Desmos applies all updates together.
+
+The compiled result also includes a `ticker` object:
+
+```js
+result.ticker = {
+  handlerLatex: 'a_{angle}\\to a_{angle}+\\frac{\\operatorname{dt}}{1000}\\cdot 2,...',
+  minStepLatex: '50',
+  playing: true,
+  loops: [
+    { name: 'orbit', sourceLine: 5, auto: true, every: 50, delay: null, updates: ['angle'] },
+  ],
+};
+```
+
+`compile()` returns `ticker: null` when there is no `tick` statement. The playground configures the live Desmos ticker from this object automatically; when a loop is not `auto`, the graph header shows a Run ticker button to start or pause it. In the CLI, `--json` includes `ticker`; plain output prints the expressions plus a one-line ticker hint on stderr. In the full Desmos calculator, add a ticker, paste `handlerLatex` into its Run field, set its interval to `minStepLatex` ms (or `0` for every frame), and start it automatically if `playing` is true.
+
+## 11. Built-in functions and constants
 
 Built-ins cannot be redefined as variables, functions, or parameters. Aliases are listed next to their canonical name.
 
@@ -498,7 +572,7 @@ Most of these accept a list as their argument.
 | `e` | `e` |
 | `inf`, `infinity` | `\infty` |
 
-## 11. How names become Desmos identifiers
+## 12. How names become Desmos identifiers
 
 Desmos only accepts function names that are a single letter optionally followed by an alphanumeric subscript. Desmoscript maps readable names automatically:
 
@@ -513,7 +587,7 @@ Desmos only accepts function names that are a single letter optionally followed 
 - Parameters, locals, comprehension/loop variables, and sum indices are allocated in the same global namespace so they never collide with top-level names. A parameter that shadows a global gets a fresh name such as `s_{speed2}`.
 - Generated helper functions use the pattern `h_{<Function><Local>}`, e.g. `h_{smoothstepT}\left(x\right)`.
 
-## 12. Errors
+## 13. Errors
 
 Errors are friendly and point to source locations. The API exposes `errors` as objects with `message`, `code`, `line`, `col`; the CLI and playground show the source line with a caret:
 
@@ -540,18 +614,20 @@ Error codes include:
 | `E_RANGE` | Range with a zero step. |
 | `E_POINT`, `E_LIST`, `E_INDEX`, `E_MEMBER`, `E_FILTER` | Point/list/index/member/filter restrictions. |
 | `E_PLOT` | Invalid plot form (graphing `!=`, invalid `for` placement, too many continuous intervals). |
+| `E_TICK` | Invalid tick loop (no assignments, or a variable updated by more than one tick loop). |
 
-## 13. Limitations and Desmos notes
+## 14. Limitations and Desmos notes
 
 Desmoscript intentionally targets **2D Desmos** and stays within what Desmos expressions can express:
 
 - **No recursion.** Desmos functions cannot reference themselves. Use `sum`, `prod`, list comprehensions, or explicit formulas.
 - **No strings, objects, nested lists, or functions as values.** Functions are named and called directly. Only 2D points are supported.
 - **No user-defined local functions.** Blocks contain only `let` and a single `return`; reusable pieces should be top-level `fn`s.
+- **Ticker loops need an initial value.** A variable must be defined with `let` before a `tick` loop can update it, and only one tick loop may update a given variable. Desmos has one ticker per graph, so multiple loops share one ticker and longer intervals are timed with generated timer variables.
 - **No implicit multiplication.** Write `2 * x`, `a * b`, etc. `2x` is a syntax error.
 - **`x` and `y` are reserved** for graph axes at top level. Inside functions and blocks, use them as parameter/local names if you like; inside plots they always refer to the graph axes. `t` is not reserved.
 - **No forward references.** Define variables and functions before using them.
-- **Top-level names are unique.** You cannot redefine `a` on a later line.
+- **Top-level names are unique.** You cannot redefine `a` on a later line. Update it inside a `tick` loop instead.
 - **List filters** cannot use `!=` or `not`; rewrite them with equivalent comparisons.
 - **At most one continuous `for` interval per plot** (a range written without a step). Use stepped ranges or lists for discrete loops and grids.
 - **`where` and `for` are mutually exclusive** on one plot, and there is at most one `where` clause.

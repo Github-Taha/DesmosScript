@@ -74,6 +74,7 @@ function main(argv) {
           lines: result.lines,
           symbols: result.symbols,
           text: result.text,
+          ticker: result.ticker,
         }
       : {
           ok: false,
@@ -90,7 +91,15 @@ function main(argv) {
     return 1;
   }
 
-  if (!check) process.stdout.write(`${result.text}\n`);
+  if (!check) {
+    process.stdout.write(`${result.text}\n`);
+    if (result.ticker) {
+      const ticker = result.ticker;
+      const every = ticker.minStepLatex === '0' ? 'every frame' : `every ${ticker.minStepLatex} ms`;
+      const start = ticker.playing ? 'starts automatically' : 'start it with the ticker Run button';
+      process.stderr.write(`Ticker: ${start}, ${every}. Use --json for the handler LaTeX.\n`);
+    }
+  }
   return 0;
 }
 

@@ -1,0 +1,14 @@
+# Ticker loops: live variables that update on every tick.
+let angle = 0
+let pulse = 0
+
+tick orbit auto every 50 ms {
+  angle = angle + dt / 1000 * 2
+}
+
+tick slow delay 1000 ms {
+  pulse = pulse + 0.05
+}
+
+plot (2 * cos(angle), 2 * sin(angle))
+plot (1.2 * cos(pulse), 1.2 * sin(pulse))

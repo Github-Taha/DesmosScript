@@ -17,6 +17,7 @@ export const KEYWORDS = new Map([
   ['true', 'TRUE'],
   ['false', 'FALSE'],
   ['return', 'RETURN'],
+  ['tick', 'TICK'],
 ]);
 
 export const KEYWORD_LIST = [...KEYWORDS.keys()];

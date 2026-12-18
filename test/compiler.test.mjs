@@ -496,6 +496,20 @@ plot (x, x^2) where true
 
 // ------------------------------------------------------------------ metadata
 
+test('tick: local temporaries can be updated inside one tick body', () => {
+  const r = program(String.raw`
+let a = 0
+
+tick {
+  let acc = 0
+  acc = acc + 2
+  a = a + acc
+}
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.ticker.handlerLatex, String.raw`a\to a+\left(0+2\right)`);
+});
+
 test('metadata: line kinds, notes, and source lines point back to the source', () => {
   const r = compile(String.raw`fn clampTo(x, lo, hi) {
   let lower = max(x, lo)
@@ -556,6 +570,126 @@ test('compileOrThrow returns the result or throws the first DesmoError', () => {
   const ok = compileOrThrow('let a = 1');
   assert.equal(ok.lines[0].latex, 'a=1');
   assert.throws(() => compileOrThrow('let a = nope'), (err) => err.name === 'DesmoError' && err.code === 'E_UNDEFINED');
+});
+
+// ------------------------------------------------------------------- tickers
+
+test('tick: updates variables and records ticker metadata', () => {
+  const r = program(String.raw`
+let a = 0
+
+tick auto {
+  a = a + 1
+}
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.lines.map((l) => l.latex), ['a=0']);
+  assert.deepEqual(r.ticker, {
+    handlerLatex: String.raw`a\to a+1`,
+    minStepLatex: '0',
+    playing: true,
+    loops: [
+      {
+        name: 'tick1',
+        sourceLine: 4,
+        auto: true,
+        every: null,
+        delay: null,
+        updates: ['a'],
+      },
+    ],
+  });
+  assert.equal(compile('let a = 0').ticker, null);
+});
+
+test('tick: updates in one body run in order and can use locals and dt', () => {
+  const r = program(String.raw`
+let a = 0
+let b = 0
+
+tick {
+  let inc = dt / 1000
+  a = a + inc
+  b = a * 2
+  a = a + 1
+}
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(
+    r.ticker.handlerLatex,
+    String.raw`a\to a+\frac{\operatorname{dt}}{1000}+1,b\to \left(a+\frac{\operatorname{dt}}{1000}\right)\cdot 2`,
+  );
+  assert.equal(r.ticker.playing, false);
+  assert.deepEqual(r.ticker.loops[0].updates, ['a', 'b']);
+});
+
+test('tick: multiple loops merge into one ticker with intervals and delays', () => {
+  const r = program(String.raw`
+let a = 0
+let b = 0
+
+tick fast auto every 100 ms {
+  a = a + 1
+}
+
+tick slow every 250 ms delay 1 s {
+  b = b + 1
+}
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(
+    r.lines.map((l) => l.latex),
+    ['a=0', 'b=0', String.raw`s_{slowDelayClock}=0`, String.raw`s_{slowEveryClock}=0`],
+  );
+  assert.equal(r.lines[2].note, "ticker timer for loop 'slow'");
+  assert.equal(r.ticker.minStepLatex, '100');
+  assert.equal(r.ticker.playing, true);
+  assert.deepEqual(
+    r.ticker.loops.map((loop) => ({
+      name: loop.name,
+      auto: loop.auto,
+      every: loop.every,
+      delay: loop.delay,
+      updates: loop.updates,
+    })),
+    [
+      { name: 'fast', auto: true, every: 100, delay: null, updates: ['a'] },
+      { name: 'slow', auto: false, every: 250, delay: 1000, updates: ['b'] },
+    ],
+  );
+  const handler = r.ticker.handlerLatex;
+  assert.ok(handler.startsWith(String.raw`a\to a+1,`), handler);
+  assert.ok(
+    handler.includes(String.raw`s_{slowDelayClock}\to \min\left(s_{slowDelayClock}+\operatorname{dt},1000\right)`),
+    handler,
+  );
+  assert.ok(
+    handler.includes(String.raw`\operatorname{mod}\left(s_{slowEveryClock}+\operatorname{dt},250\right)`),
+    handler,
+  );
+  assert.ok(handler.includes(String.raw`\operatorname{and}`), handler);
+  assert.ok(handler.includes(String.raw`b\to b+1, b\to b`), handler);
+});
+
+test('tick: errors for bad update targets and conflicting loops', () => {
+  const cases = [
+    ['tick { a = a + 1 }', 'E_UNDEFINED', /Cannot update 'a' because it is not a top-level variable/],
+    ['let a = 0\ntick { }', 'E_TICK', /needs at least one variable assignment/],
+    ['let a = 0\ntick { let x = 1 }', 'E_TICK', /needs at least one variable assignment/],
+    ['let a = 0\ntick { a = a + 1 }\ntick { a = a + 2 }', 'E_TICK', /already updated by tick loop 'tick1'/],
+    ['fn f(x) = x\nlet a = 0\ntick { f = 1 }', 'E_NAME', /'f' is a function, not a variable/],
+    ['let a = 0\ntick { pi = 1 }', 'E_NAME', /'pi' is built-in, so it cannot be updated/],
+    ['let a = 0\nlet b = 0\ntick spin { a = a + 1 }\ntick spin { b = b + 1 }', 'E_NAME', /Tick loop 'spin' is already defined/],
+    ['let a = 0\ntick { let a = 1; a = a + 1 }', 'E_NAME', /'a' is already a top-level name/],
+    ['let dt = 1', 'E_NAME', /'dt' is a ticker value/],
+    ['let a = 0\ntick { a = a + 1 }\nlet b = dt', 'E_NAME', /'dt' is only available inside a tick loop/],
+  ];
+  for (const [source, code, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, code, source);
+    assert.match(err.message, pattern, source);
+    assert.ok(err.line >= 1 && err.col >= 1, source);
+  }
 });
 
 // -------------------------------------------------------------------- errors

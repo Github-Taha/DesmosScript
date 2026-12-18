@@ -2,7 +2,7 @@
 
 **Write math, get Desmos equations.**
 
-Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the [Desmos Graphing Calculator](https://www.desmos.com/calculator). Write readable programs with named variables, functions, pieces, lists, and loops — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.
+Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the [Desmos Graphing Calculator](https://www.desmos.com/calculator). Write readable programs with named variables, functions, pieces, lists, loops, and ticker-driven live variables — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.
 
 No runtime, no libraries, no dependencies. The compiler is plain JavaScript (ES modules) and runs in Node.js and in the browser.
 
@@ -109,9 +109,27 @@ plot y = smoothstep(x) where -1 <= x <= 2
 plot y = step(x)
 ```
 
+```desmos
+# Ticker loops reassign variables on every tick.
+let angle = 0
+let pulse = 0
+
+tick orbit auto every 50 ms {
+  angle = angle + dt / 1000 * 2
+}
+
+tick slow delay 1000 ms {
+  pulse = pulse + 0.05
+}
+
+plot (2 * cos(angle), 2 * sin(angle))
+plot (1.2 * cos(pulse), 1.2 * sin(pulse))
+```
+
 Desmoscript takes care of Desmos' quirks for you:
 
 - **Readable names** become valid Desmos identifiers: `radius` → `r_{radius}`, `max_speed` → `m_{maxSpeed}`. Collisions get a numeric suffix.
+- **Ticker loops** (`tick`) reassign variables through the Desmos ticker, with optional `every` intervals, `delay` starts, and automatic start.
 - **`if`/`else`** becomes Desmos piecewise expressions, including `!=`, `not`, and combined conditions.
 - **Block functions** with local `let`s are inlined or automatically lifted into helper functions, because Desmos functions can't have statements.
 - **`where` domain windows** become native Desmos restrictions when possible, and a reliable fallback otherwise.
@@ -131,6 +149,7 @@ All examples live in `examples/` and are also available in the playground's exam
 | `piecewise.desmo` | `if`/`else`, block functions, and automatically lifted helpers. |
 | `bouncing.desmo` | Periodic arcs built from `mod()`. |
 | `heart.desmo` | A filled implicit inequality and a parametric outline. |
+| `ticker.desmo` | Two ticker loops updating live variables, with an interval and a delayed start. |
 
 Every example is compiled and checked in the test suite, and the generated output has been validated against the live Desmos calculator (each expression is accepted and parses without errors, multi-line output pastes into separate Desmos expressions, and each example draws cleanly in the playground's embedded graph). Each manifest entry also carries a `view` rectangle that the playground uses as the graph's initial zoom and pan.
 
@@ -138,7 +157,7 @@ Every example is compiled and checked in the test suite, and the generated outpu
 
 The full reference is in [docs/language.md](docs/language.md). Here is the short version:
 
-- **Top-level statements**: `let name = expr` (or just `name = expr`), `fn name(params) = expr`, block functions, and `plot ...`.
+- **Top-level statements**: `let name = expr` (or just `name = expr`), `fn name(params) = expr`, block functions, `plot ...`, and `tick` loops.
 - **Expressions**: numbers (including `1.5e21`), arithmetic (`+ - * / % ^`), comparisons (`== != < <= > >=`, chains like `0 <= x <= 1`), logic (`and or not`, plus `&& || !`), `if cond then a else b`, lists `[a, b, c]`, ranges `a..b` and `a..b..step`, list comprehensions, indexing/slices/filters, points `(x, y)` with `.x`/`.y`, and `sum`/`prod`.
 - **Plots**:
   - `plot y = x^2`, `plot y == x^2`, `plot x^2 + y^2 <= 5`
@@ -146,11 +165,13 @@ The full reference is in [docs/language.md](docs/language.md). Here is the short
   - `plot (cos(t), sin(t)) for t in 0..2*pi` (continuous interval)
   - `plot (n, n^2) for n in 1..10..1` (discrete values)
   - `plot (x, y) for x in 1..3..1, y in 1..3..1` (grids)
+- **Ticker loops**: `tick [name] [auto] [every 100 ms] [delay 500 ms] { a = a + 1 }` reassign existing top-level variables on every Desmos ticker tick. Use `dt` for milliseconds since the last tick. Multiple loops share one ticker, and `auto` starts it automatically. See [section 10 of the reference](docs/language.md#10-ticker-loops-and-live-variables).
 - **Built-ins**: trig/hyperbolic/inverse functions, `sqrt`, `nthroot`, `exp`, `ln`, `log`, `log2`, `log10`, `abs`, `floor`, `ceil`, `round`, `sign`, `mod`, `gcd`, `lcm`, `hypot`, `min`, `max`, `clamp`, list/statistics helpers (`length`, `mean`, `median`, `total`, `sort`, `unique`, `shuffle`, `stdev`, `stdevp`, `mad`, `var`, `repeat`, `join`, `cov`, `corr`, `quantile`, `quartile`, `random`), and constants `pi`, `tau`, `e`, `inf`, `infinity`.
 
 ### Limitations worth knowing
 
 - **No recursion.** Desmos functions can't call themselves. Desmoscript reports a helpful error; use a list comprehension, `sum`, or `prod` instead.
+- **Ticker loops need an initial value.** Define a variable with `let` before a `tick` loop updates it. Each variable can be updated by one tick loop, and multiple loops share Desmos' single ticker.
 - **No strings, nested lists, or user-defined closures.** Values are numbers, booleans, lists of numbers/points, and 2D points.
 - **`x` and `y` are reserved** for the graph axes. Use them only in plots, or as function/parameter/local names. `t` is free to use, including as a plot variable.
 - **Conditions in list filters** (`xs[xs > 0]`) cannot use `!=` or `not`; rewrite them with an equivalent comparison.
@@ -193,6 +214,7 @@ if (result.ok) {
   console.log(result.text);        // LaTeX, one expression per line
   console.log(result.lines);       // [{ latex, kind, sourceLine, note }, ...]
   console.log(result.symbols);     // { radius: { kind: 'let', desmos: 'r_{radius}' } }
+  console.log(result.ticker);      // ticker settings for `tick` loops, or null
 } else {
   console.error(result.error);     // formatted, with source line and caret
   console.error(result.errors);    // DesmoError[]
@@ -204,7 +226,7 @@ if (result.ok) {
 ## Testing
 
 ```bash
-npm test               # 79 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples)
+npm test               # 87 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples)
 npm run check:examples # compile every example and summarize generated expressions
 ```
 
@@ -219,7 +241,8 @@ Desmoscript parses your program into an AST, resolves every name and scope, and 
 - `if`/`else` compiles to `\left\{condition: then, else\right\}`; `!=` and `not` are normalized by flipping branches and applying De Morgan's laws, since Desmos conditions don't support `\ne` or `\operatorname{not}`.
 - List filters and `where` restrictions use native Desmos conditions when possible and a safe indicator fallback otherwise.
 - Block-function locals that are reused and expensive to inline become helper functions `h_{...}` emitted immediately before the function that uses them.
-- In the browser playground, each compiled row is synchronised into an embedded Desmos calculator through the Desmos API. The same rows are what the copy buttons put on your clipboard.
+- `tick` loops become Desmos ticker update rules (`a\to a+1`), with generated timer variables for longer intervals or delayed starts. The compiled `ticker` object carries `handlerLatex`, `minStepLatex`, and `playing`.
+- In the browser playground, each compiled row is synchronised into an embedded Desmos calculator through the Desmos API, and the Desmos ticker is configured from the `ticker` object. The same rows are what the copy buttons put on your clipboard.
 
 ## License
 

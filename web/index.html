@@ -120,6 +120,13 @@
             <span class="graph-status" id="graphStatusText">Loading…</span>
           </div>
           <div class="pane-actions">
+            <button class="btn btn-graph" id="graphTickerBtn" type="button" title="Run ticker" aria-label="Run ticker" aria-pressed="false" hidden>
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path class="icon-play" d="M6.5 4.5v11l9-5.5-9-5.5Z"/>
+                <path class="icon-pause" d="M6.5 4.5v11M13.5 4.5v11"/>
+              </svg>
+              <span class="btn-label" id="graphTickerLabel">Run ticker</span>
+            </button>
             <button class="btn btn-graph" id="graphResetBtn" type="button" title="Reset the graph's zoom and pan" aria-label="Reset the graph's zoom and pan" disabled>
               <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8.2A6 6 0 1 1 4 12"/><path d="M4.5 3.5v4.7h4.7"/></svg>
               <span class="btn-label">Reset view</span>
@@ -172,7 +179,7 @@
       <div class="drawer-body">
         <section class="guide-section">
           <h3><span class="step-num">1</span> Write</h3>
-          <p>Use familiar programming ideas. Top-level lines are either a binding, a function, or a plot.</p>
+          <p>Use familiar programming ideas. Top-level lines are a binding, a function, a plot, or a ticker loop.</p>
           <pre class="code-card"><code><span class="tok-k">let</span> a = 1
 <span class="tok-k">fn</span> parabola(x) = a * x^2
 <span class="tok-k">plot</span> y = parabola(x) <span class="tok-k">where</span> -3 &lt;= x &lt;= 3</code></pre>
@@ -240,6 +247,16 @@
         </section>
 
         <section class="guide-section">
+          <h3>Ticker loops</h3>
+          <pre class="code-card"><code><span class="tok-k">let</span> angle = 0
+<span class="tok-k">tick</span> spin <span class="tok-k">auto</span> <span class="tok-k">every</span> 50 ms {
+  angle = angle + dt / 1000
+}
+<span class="tok-k">plot</span> (cos(angle), sin(angle))</code></pre>
+          <p><code>tick</code> loops reassign existing variables on every Desmos ticker tick. Options: <code>auto</code> starts the ticker automatically, <code>every 100 ms</code> sets the interval, and <code>delay 1 s</code> waits before the loop starts. Multiple loops share one ticker. Use <code>dt</code> (milliseconds since the last tick) for time-based motion.</p>
+        </section>
+
+        <section class="guide-section">
           <h3>Built-in functions</h3>
           <table class="builtin-table">
             <tbody>
@@ -259,7 +276,7 @@
             <span><code>square(x)</code> → <code>s<sub>square</sub>(x)</code></span>
             <span><code>max_speed</code> → <code>m<sub>maxSpeed</sub></code></span>
           </div>
-          <p class="guide-small">Reserved: <code>x</code> and <code>y</code> (graph axes), built-in function and constant names. Use <code>#</code>, <code>//</code>, or <code>/* ... */</code> for comments. Statements end at a newline or <code>;</code>.</p>
+          <p class="guide-small">Reserved: <code>x</code> and <code>y</code> (graph axes), <code>dt</code> (ticker time), keywords such as <code>tick</code>, and built-in function and constant names. Use <code>#</code>, <code>//</code>, or <code>/* ... */</code> for comments. Statements end at a newline or <code>;</code>.</p>
         </section>
 
         <section class="guide-section">
@@ -270,6 +287,7 @@
             <li><strong>Flat lists only.</strong> Use a list of points instead of a list of lists.</li>
             <li><strong>Not-equal filters.</strong> Desmos cannot filter with <code>!=</code> or <code>not</code> directly inside <code>[ ]</code>; rewrite as an allowed comparison or filter a mapped list.</li>
             <li><strong>Every row is pasteable.</strong> Generated lines use canonical Desmos LaTeX, including <code>\operatorname{for}</code>, <code>\left\{...\right\}</code>, and <code>\operatorname{and}</code>.</li>
+            <li><strong>Tickers.</strong> Ticker loops update existing <code>let</code> variables in the live graph; each variable can belong to one loop, and multiple loops share Desmos' single ticker.</li>
           </ul>
           <p class="guide-more">
             <a href="./docs.html">Read the full documentation

@@ -878,8 +878,24 @@ a {
   transform: none;
 }
 
+.btn-graph[hidden] {
+  display: none;
+}
+
 .btn-graph .icon-compress {
   display: none;
+}
+
+.btn-graph .icon-pause {
+  display: none;
+}
+
+.btn-graph.is-playing .icon-play {
+  display: none;
+}
+
+.btn-graph.is-playing .icon-pause {
+  display: block;
 }
 
 .btn-graph.is-fullscreen .icon-expand {

@@ -19,7 +19,8 @@ export const VERSION = '0.1.0';
  *   errors: DesmoError[],
  *   error: string | null,
  *   symbols: Record<string, {kind: string, desmos: string, arity?: number, internal?: boolean}>,
- *   desmosNames: Map<string, string>
+ *   desmosNames: Map<string, string>,
+ *   ticker: {handlerLatex: string, minStepLatex: string, playing: boolean, loops: Array<object>} | null
  * }}
  */
 export function compile(source) {
@@ -47,6 +48,7 @@ export function compile(source) {
       error: null,
       symbols,
       desmosNames,
+      ticker: compiler.ticker,
     };
   } catch (err) {
     if (err instanceof DesmoError) {
@@ -58,6 +60,7 @@ export function compile(source) {
         error: formatError(err, src, 'program'),
         symbols: {},
         desmosNames: new Map(),
+        ticker: null,
       };
     }
     throw err;

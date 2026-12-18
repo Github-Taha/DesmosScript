@@ -99,6 +99,10 @@ export class Parser {
       this.consume();
       return this.parsePlot(tok);
     }
+    if (tok.type === 'TICK') {
+      this.consume();
+      return this.parseTick(tok);
+    }
     if (tok.type === 'RETURN') {
       this.error(tok, "'return' can only be used inside a function block.");
     }
@@ -109,9 +113,9 @@ export class Parser {
       this.error(tok, "'==' compares values. To bind a value at the top level, use 'let name = value' or 'name = value'.");
     }
     if (tok.type === 'IDENT') {
-      this.error(tok, `Expected 'let', 'fn', 'plot', or '=' after '${tok.value}'.`);
+      this.error(tok, `Expected 'let', 'fn', 'plot', 'tick', or '=' after '${tok.value}'.`);
     }
-    this.error(tok, `Expected a statement ('let', 'fn', or 'plot'), found ${describeToken(tok)}.`);
+    this.error(tok, `Expected a statement ('let', 'fn', 'plot', or 'tick'), found ${describeToken(tok)}.`);
   }
 
   parseLet(startTok) {
@@ -214,6 +218,118 @@ export class Parser {
 
     const tok = this.peek();
     this.error(tok, `Expected '=' or '{' after the parameters of '${nameTok.value}', found ${describeToken(tok)}.`);
+  }
+
+  parseTick(startTok) {
+    // Header: tick [name] [auto] [every <time>] [delay <time>] { ... }
+    const OPTION_WORDS = new Set(['auto', 'every', 'delay']);
+    let name = null;
+    let nameLoc = null;
+    if (this.at('IDENT') && !OPTION_WORDS.has(this.peek().value)) {
+      const nameTok = this.consume();
+      name = nameTok.value;
+      nameLoc = locOf(nameTok);
+    }
+
+    let auto = false;
+    let autoLoc = null;
+    let every = null;
+    let delay = null;
+    for (;;) {
+      const opt = this.peek();
+      if (opt.type !== 'IDENT' || !OPTION_WORDS.has(opt.value)) break;
+      this.consume();
+      if (opt.value === 'auto') {
+        if (auto) this.error(opt, "'auto' is already set on this tick loop.");
+        auto = true;
+        autoLoc = locOf(opt);
+        continue;
+      }
+      const optionName = opt.value;
+      const time = this.parseTimeOption(optionName);
+      if (optionName === 'every') {
+        if (every) this.error(opt, "'every' is already set on this tick loop.");
+        every = time;
+      } else {
+        if (delay) this.error(opt, "'delay' is already set on this tick loop.");
+        delay = time;
+      }
+    }
+
+    this.skipNL();
+    this.expect('LBRACE', `Expected '{' after the tick loop header.`);
+    const body = [];
+    this.skipSeparators();
+    while (!this.at('RBRACE')) {
+      if (this.at('EOF')) {
+        this.error(startTok, "Unclosed tick loop. Expected '}'.");
+      }
+      if (this.at('LET')) {
+        const letTok = this.consume();
+        body.push(this.parseLet(letTok));
+      } else if (this.at('IDENT') && this.peek(1).type === 'ASSIGN') {
+        const target = this.consume();
+        this.consume();
+        this.skipNL();
+        const value = this.parseExpr();
+        body.push({
+          type: 'UpdateStmt',
+          name: target.value,
+          nameLoc: locOf(target),
+          value,
+          loc: locOf(target),
+        });
+      } else if (this.at('IDENT') && this.peek(1).type === 'EQ') {
+        this.error(this.peek(), "'==' compares values. Use '=' to update a variable.");
+      } else if (this.at('RETURN')) {
+        this.error(this.peek(), "'return' can only be used inside a function block.");
+      } else {
+        this.error(
+          this.peek(),
+          "Inside a tick loop, use 'name = value' to update a variable or 'let name = value' for a temporary.",
+        );
+      }
+      if (!this.at('NEWLINE') && !this.at('SEMI') && !this.at('RBRACE') && !this.at('EOF')) {
+        this.error(
+          this.peek(),
+          `Expected a newline, ';', or '}' after the tick statement, found ${describeToken(this.peek())}.`,
+        );
+      }
+      this.skipSeparators();
+    }
+    this.expect('RBRACE', "Expected '}' to close the tick loop.");
+    return {
+      type: 'TickStmt',
+      name,
+      nameLoc,
+      auto,
+      autoLoc,
+      every,
+      delay,
+      body,
+      loc: locOf(startTok),
+    };
+  }
+
+  parseTimeOption(optionName) {
+    const tok = this.peek();
+    if (tok.type !== 'NUMBER') {
+      this.error(tok, `Expected a time after '${optionName}', like ${optionName} 100 ms.`);
+    }
+    this.consume();
+    let ms = Number(tok.value);
+    const unitTok = this.peek();
+    if (unitTok.type === 'IDENT' && (unitTok.value === 'ms' || unitTok.value === 's')) {
+      this.consume();
+      if (unitTok.value === 's') ms *= 1000;
+    }
+    if (!Number.isFinite(ms)) {
+      throw new DesmoError(`The time '${tok.value}' is too large for Desmos.`, locOf(tok), 'E_NUMBER');
+    }
+    if (ms < 0) {
+      this.error(tok, `'${optionName}' needs a time of zero or more milliseconds.`);
+    }
+    return { ms, loc: locOf(tok) };
   }
 
   parsePlot(startTok) {

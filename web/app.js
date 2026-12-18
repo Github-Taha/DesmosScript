@@ -29,6 +29,8 @@ const els = {
   graphPane: document.querySelector('.graph-pane'),
   graphStatusText: $('graphStatusText'),
   graphResetBtn: $('graphResetBtn'),
+  graphTickerBtn: $('graphTickerBtn'),
+  graphTickerLabel: $('graphTickerLabel'),
   graphFullBtn: $('graphFullBtn'),
   graphFullLabel: $('graphFullLabel'),
   desmosGraph: $('desmosGraph'),
@@ -68,6 +70,8 @@ let graphInitToken = 0;
 let plottedCount = 0;
 let plottedPlotCount = 0;
 let lastPlottedText = null;
+let graphTickerApplied = false;
+let graphTickerActive = false;
 let pseudoFullscreen = false;
 
 // ------------------------------------------------------------------- utils
@@ -442,6 +446,42 @@ function setGraphUi(state, text) {
   els.graphResetBtn.disabled = !graphReady;
 }
 
+function isTickerPlaying() {
+  return Boolean(
+    graph &&
+      graphReady &&
+      graph.controller &&
+      typeof graph.controller.getTickerPlaying === 'function' &&
+      graph.controller.getTickerPlaying(),
+  );
+}
+
+function updateTickerButton() {
+  const visible = Boolean(graphTickerActive && graph && graphReady);
+  els.graphTickerBtn.hidden = !visible;
+  els.graphTickerBtn.disabled = !visible;
+  const playing = visible && isTickerPlaying();
+  els.graphTickerBtn.classList.toggle('is-playing', playing);
+  els.graphTickerBtn.setAttribute('aria-pressed', String(playing));
+  const label = playing ? 'Pause ticker' : 'Run ticker';
+  els.graphTickerBtn.title = label;
+  els.graphTickerBtn.setAttribute('aria-label', label);
+  els.graphTickerLabel.textContent = label;
+}
+
+function toggleGraphTicker() {
+  if (!graph || !graphReady || !graphTickerActive) return;
+  const controller = graph.controller;
+  if (!controller || typeof controller.dispatch !== 'function') return;
+  try {
+    controller.dispatch({ type: 'toggle-ticker' });
+  } catch (err) {
+    console.warn('Desmoscript: could not toggle the ticker', err);
+  }
+  updateTickerButton();
+  refreshGraphStatus();
+}
+
 function refreshGraphStatus() {
   if (graphFailed) {
     setGraphUi('error', 'Graph unavailable');
@@ -452,11 +492,13 @@ function refreshGraphStatus() {
     return;
   }
   if (lastResult && lastResult.ok) {
+    const ticker = lastResult.ticker;
+    const tickerText = ticker ? ` · ticker ${isTickerPlaying() ? 'running' : 'paused'}` : '';
     setGraphUi(
       'ready',
-      plottedPlotCount > 0
+      (plottedPlotCount > 0
         ? `${plottedPlotCount} plot${plottedPlotCount === 1 ? '' : 's'} drawn`
-        : 'Nothing to plot yet',
+        : 'Nothing to plot yet') + tickerText,
     );
     return;
   }
@@ -614,6 +656,7 @@ function showGraphError() {
   els.graphResetBtn.disabled = true;
   els.graphPane.classList.remove('is-ready');
   els.graphPane.classList.add('is-error');
+  updateTickerButton();
 }
 
 async function initGraph() {
@@ -636,6 +679,7 @@ async function initGraph() {
         zoomButtons: true,
         graphpaper: true,
         border: false,
+        actions: true,
       });
       // Handy for debugging in the browser console.
       els.desmosGraph._calculator = graph;
@@ -647,6 +691,8 @@ async function initGraph() {
     plottedCount = 0;
     plottedPlotCount = 0;
     lastPlottedText = null;
+    graphTickerApplied = false;
+    graphTickerActive = false;
     fitDefaultView();
     if (lastResult && lastResult.ok) syncGraph(lastResult);
     refreshGraphStatus();
@@ -670,13 +716,54 @@ function removeGraphExpression(index) {
   }
 }
 
+function applyTicker(result) {
+  if (!graph || !graphReady) return;
+  const ticker = result && result.ok ? result.ticker : null;
+  let state;
+  try {
+    state = graph.getState();
+  } catch (err) {
+    console.warn('Desmoscript: could not read graph state for the ticker', err);
+    return;
+  }
+  if (!state || !state.expressions) return;
+
+  if (ticker) {
+    state.expressions.ticker = {
+      handlerLatex: ticker.handlerLatex,
+      minStepLatex: ticker.minStepLatex,
+      playing: Boolean(ticker.playing),
+      open: false,
+    };
+    try {
+      graph.setState(state);
+      graphTickerApplied = true;
+      graphTickerActive = true;
+    } catch (err) {
+      console.warn('Desmoscript: could not update the ticker', err);
+    }
+  } else if (graphTickerApplied || state.expressions.ticker) {
+    delete state.expressions.ticker;
+    try {
+      graph.setState(state);
+      graphTickerApplied = false;
+      graphTickerActive = false;
+    } catch (err) {
+      console.warn('Desmoscript: could not clear the ticker', err);
+    }
+  }
+  updateTickerButton();
+}
+
 function syncGraph(result) {
   if (!graph || !graphReady) return;
   if (!result || !result.ok) {
     refreshGraphStatus();
     return;
   }
-  if (result.text === lastPlottedText) {
+  const tickerPart = result.ticker ? JSON.stringify(result.ticker) : '';
+  const signature = `${result.text}\n---ticker---\n${tickerPart}`;
+  if (signature === lastPlottedText) {
     refreshGraphStatus();
     return;
   }
@@ -698,10 +785,11 @@ function syncGraph(result) {
     }
     plottedCount = lines.length;
     plottedPlotCount = lines.filter((line) => line.kind === 'plot').length;
-    lastPlottedText = result.text;
+    lastPlottedText = signature;
   } catch (err) {
     console.warn('Desmoscript: could not update graph', err);
   }
+  applyTicker(result);
   refreshGraphStatus();
 }
 
@@ -933,6 +1021,7 @@ function wireEvents() {
   els.resetBtn.addEventListener('click', resetExample);
   els.copyAllBtn.addEventListener('click', copyAll);
   els.graphResetBtn.addEventListener('click', fitDefaultView);
+  els.graphTickerBtn.addEventListener('click', toggleGraphTicker);
   els.graphFullBtn.addEventListener('click', toggleGraphFullscreen);
   els.graphRetryBtn.addEventListener('click', initGraph);
   document.addEventListener('fullscreenchange', updateFullscreenUi);

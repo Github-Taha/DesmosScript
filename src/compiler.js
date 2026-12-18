@@ -115,6 +115,13 @@ export class Compiler {
     this.lines = [];
     this.currentFunction = null;
     this.localId = 0;
+    /** Tick loops collected from `tick` statements, finalized after all statements. */
+    this.tickLoops = [];
+    this.tickLoopNames = new Map();
+    this.tickLoopCounter = 0;
+    this.updatedByTick = new Map();
+    /** Public ticker description for the compiled result, or null when there is none. */
+    this.ticker = null;
   }
 
   // -------------------------------------------------------------- names/IDs
@@ -172,6 +179,9 @@ export class Compiler {
   }
 
   checkNotReserved(name, loc, what = 'name') {
+    if (name === 'dt') {
+      this.error("'dt' is a ticker value, so it cannot be used as a name.", loc, 'E_NAME');
+    }
     if (BUILTIN_CONSTANTS.has(name)) {
       this.error(`'${name}' is built-in, so it cannot be used as a ${what}.`, loc, 'E_NAME');
     }
@@ -203,8 +213,10 @@ export class Compiler {
       if (stmt.type === 'LetStmt') this.compileTopLet(stmt);
       else if (stmt.type === 'FnStmt') this.compileFn(stmt);
       else if (stmt.type === 'PlotStmt') this.compilePlot(stmt);
+      else if (stmt.type === 'TickStmt') this.compileTick(stmt);
       else this.error(`Unknown statement '${stmt.type}'.`, stmt.loc);
     }
+    this.finalizeTicker();
     return this.lines;
   }
 
@@ -381,6 +393,211 @@ export class Compiler {
       out[key] = this.replaceLocals(value, replacements);
     }
     return out;
+  }
+
+  compileTick(stmt) {
+    let name = stmt.name;
+    if (name) {
+      this.checkNameFormat(name, stmt.nameLoc, 'tick loop name');
+      this.checkNotReserved(name, stmt.nameLoc, 'tick loop name');
+      if (this.tickLoopNames.has(name)) {
+        const prev = this.tickLoopNames.get(name);
+        this.error(`Tick loop '${name}' is already defined on line ${prev}. Choose a different name.`, stmt.nameLoc, 'E_NAME');
+      }
+    } else {
+      do {
+        this.tickLoopCounter++;
+        name = `tick${this.tickLoopCounter}`;
+      } while (this.tickLoopNames.has(name));
+    }
+    this.tickLoopNames.set(name, stmt.loc.line);
+
+    const tickCtx = {
+      env: null,
+      allowGraphVars: false,
+      inFunction: false,
+      inTick: true,
+      tickLocals: new Map(),
+      tickState: new Map(),
+    };
+    const touched = [];
+    const seenTouched = new Set();
+
+    for (const inner of stmt.body) {
+      if (inner.type === 'LetStmt') {
+        this.checkNameFormat(inner.name, inner.nameLoc, 'local variable name');
+        this.checkNotReserved(inner.name, inner.nameLoc, 'local variable name');
+        if (this.globals.has(inner.name)) {
+          this.error(
+            `'${inner.name}' is already a top-level name. Use '${inner.name} = ...' to update it, or choose a different local name.`,
+            inner.nameLoc,
+            'E_NAME',
+          );
+        }
+        if (tickCtx.tickLocals.has(inner.name)) {
+          this.error(`Local '${inner.name}' is already defined in this tick loop.`, inner.nameLoc, 'E_NAME');
+        }
+        const value = this.resolveExpr(inner.value, tickCtx);
+        tickCtx.tickLocals.set(inner.name, value);
+        continue;
+      }
+
+      if (inner.type !== 'UpdateStmt') {
+        this.error(`Unknown statement '${inner.type}' inside a tick loop.`, inner.loc);
+      }
+
+      this.checkNameFormat(inner.name, inner.nameLoc, 'variable name');
+      if (inner.name === 'dt') {
+        this.error("'dt' is a ticker value, so it cannot be used as a name.", inner.nameLoc, 'E_NAME');
+      }
+      if (BUILTIN_CONSTANTS.has(inner.name) || RESERVED_BUILTIN_NAMES.has(inner.name)) {
+        this.error(`'${inner.name}' is built-in, so it cannot be updated.`, inner.nameLoc, 'E_NAME');
+      }
+
+      // Updating a local temporary only changes the rest of this tick body.
+      if (tickCtx.tickLocals.has(inner.name)) {
+        const value = this.resolveExpr(inner.value, tickCtx);
+        tickCtx.tickLocals.set(inner.name, value);
+        continue;
+      }
+
+      const symbol = this.globals.get(inner.name);
+      if (!symbol) {
+        this.error(
+          `Cannot update '${inner.name}' because it is not a top-level variable. Define it first with 'let ${inner.name} = ...'.`,
+          inner.nameLoc,
+          'E_UNDEFINED',
+        );
+      }
+      if (symbol.kind !== 'let') {
+        this.error(`'${inner.name}' is a function, not a variable, so it cannot be updated.`, inner.nameLoc, 'E_NAME');
+      }
+      if (this.updatedByTick.has(inner.name)) {
+        const other = this.updatedByTick.get(inner.name);
+        this.error(
+          `Variable '${inner.name}' is already updated by tick loop '${other}'. Each variable can be updated by only one tick loop.`,
+          inner.nameLoc,
+          'E_TICK',
+        );
+      }
+
+      const value = this.resolveExpr(inner.value, tickCtx);
+      tickCtx.tickState.set(inner.name, value);
+      if (!seenTouched.has(inner.name)) {
+        seenTouched.add(inner.name);
+        touched.push(inner.name);
+      }
+    }
+
+    if (touched.length === 0) {
+      this.error(
+        `Tick loop '${name}' needs at least one variable assignment, like 'a = a + 1'.`,
+        stmt.loc,
+        'E_TICK',
+      );
+    }
+
+    for (const varName of touched) this.updatedByTick.set(varName, name);
+    this.tickLoops.push({
+      name,
+      sourceLine: stmt.loc.line,
+      loc: stmt.loc,
+      auto: stmt.auto,
+      every: stmt.every ? stmt.every.ms : null,
+      delay: stmt.delay ? stmt.delay.ms : null,
+      updates: touched.map((varName) => ({
+        name: varName,
+        desmos: this.globals.get(varName).desmos,
+        expr: tickCtx.tickState.get(varName),
+      })),
+    });
+  }
+
+  finalizeTicker() {
+    if (this.tickLoops.length === 0) return;
+    const intervals = this.tickLoops.map((loop) => loop.every).filter((value) => value !== null);
+    const minStep = intervals.length > 0 ? Math.min(...intervals) : 0;
+    const handlerActions = [];
+
+    for (const loop of this.tickLoops) {
+      const gates = [];
+      if (loop.delay !== null && loop.delay > 0) {
+        const clock = this.makeTickTimer(loop, 'DelayClock', loop.delay);
+        const clockUpdate = this.emitTickClockUpdate(clock, loop, 'min', loop.delay);
+        handlerActions.push(clockUpdate);
+        gates.push(this.tickTimerCondition(clock, loop.delay));
+      }
+      if (loop.every !== null && loop.every > minStep) {
+        const clock = this.makeTickTimer(loop, 'EveryClock', loop.every);
+        const clockUpdate = this.emitTickClockUpdate(clock, loop, 'mod', loop.every);
+        handlerActions.push(clockUpdate);
+        gates.push(this.tickTimerCondition(clock, loop.every));
+      }
+
+      let gate = null;
+      if (gates.length === 1) gate = gates[0];
+      else if (gates.length > 1) {
+        gate = gates
+          .map((g) => `\\left(${g}\\right)`)
+          .join('\\operatorname{and}');
+      }
+
+      for (const update of loop.updates) {
+        const action = `${update.desmos}\\to ${this.emit(update.expr)}`;
+        if (gate) {
+          handlerActions.push(
+            `\\left\\{${gate}: ${action}, ${update.desmos}\\to ${update.desmos}\\right\\}`,
+          );
+        } else {
+          handlerActions.push(action);
+        }
+      }
+    }
+
+    this.ticker = {
+      handlerLatex: handlerActions.join(','),
+      minStepLatex: formatNumber(String(minStep), minStep),
+      playing: this.tickLoops.some((loop) => loop.auto),
+      loops: this.tickLoops.map((loop) => ({
+        name: loop.name,
+        sourceLine: loop.sourceLine,
+        auto: loop.auto,
+        every: loop.every,
+        delay: loop.delay,
+        updates: loop.updates.map((update) => update.name),
+      })),
+    };
+  }
+
+  makeTickTimer(loop, suffix, amount) {
+    const preferred = this.preferredName(`${loop.name}${suffix}`);
+    const clock = this.allocateGlobal(preferred);
+    this.lines.push({
+      latex: `${clock}=0`,
+      kind: 'let',
+      sourceLine: loop.sourceLine,
+      note: `ticker timer for loop '${loop.name}'`,
+    });
+    void amount;
+    return clock;
+  }
+
+  emitTickClockUpdate(clock, loop, mode, threshold) {
+    const loc = loop.loc;
+    const dt = { type: 'Const', desmos: '\\operatorname{dt}', name: 'dt', loc };
+    const clockVar = { type: 'Var', desmos: clock, name: clock, loc };
+    const sum = { type: 'Binary', op: '+', left: clockVar, right: dt, loc };
+    const limit = { type: 'Num', raw: String(threshold), value: threshold, loc };
+    const rhs =
+      mode === 'min'
+        ? { type: 'BuiltinCall', name: 'min', args: [sum, limit], loc }
+        : { type: 'BuiltinCall', name: 'mod', args: [sum, limit], loc };
+    return `${clock}\\to ${this.emit(rhs)}`;
+  }
+
+  tickTimerCondition(clock, threshold) {
+    const limit = formatNumber(String(threshold), threshold);
+    return `\\left(${clock}+\\operatorname{dt}\\right)\\ge ${limit}`;
   }
 
   compilePlot(stmt) {
@@ -683,6 +900,21 @@ export class Compiler {
         return { type: 'LocalRef', id: binding.id, name, loc: node.loc };
       }
       return { type: 'Var', desmos: binding.desmos, name, loc: node.loc };
+    }
+
+    if (ctx.inTick) {
+      if (ctx.tickLocals.has(name)) return ctx.tickLocals.get(name);
+      if (ctx.tickState.has(name)) return ctx.tickState.get(name);
+      if (name === 'dt') {
+        return { type: 'Const', desmos: '\\operatorname{dt}', name: 'dt', loc: node.loc };
+      }
+    }
+    if (name === 'dt') {
+      this.error(
+        "'dt' is only available inside a tick loop. It is the time in milliseconds since the last tick.",
+        node.loc,
+        'E_NAME',
+      );
     }
 
     if (BUILTIN_CONSTANTS.has(name)) {

@@ -83,6 +83,18 @@
         "bottom": -1.15,
         "top": 1.35
       }
+    },
+    {
+      "id": "ticker",
+      "file": "ticker.desmo",
+      "title": "Ticker loops",
+      "blurb": "Live variables updated by two ticker loops, one started after a delay.",
+      "view": {
+        "left": -2.5,
+        "right": 2.5,
+        "bottom": -2.3,
+        "top": 2.3
+      }
     }
   ]
 }

@@ -105,6 +105,7 @@ test('examples cover the main language features', () => {
     'piecewise.desmo': [R`h_{smoothstepT}\left(x\right)=c_{clampTo}\left(x,0,1\right)`, R`\left\{x<0: 0, \left\{x<1: x, 1\right\}\right\}`],
     'bouncing.desmo': [R`h_{bounceU}\left(x\right)=\frac{\operatorname{mod}\left(x,w_{width}\right)}{w_{width}}`, R`0\le x\le w_{width}\cdot b_{bounces}`],
     'heart.desmo': [R`x^{2}+\left(y-\left|x\right|^{\frac{2}{3}}\right)^{2}\le 1`, R`\frac{13\cdot \cos\left(t\right)-5\cdot \cos\left(2\cdot t\right)-2\cdot \cos\left(3\cdot t\right)-\cos\left(4\cdot t\right)}{16}`],
+    'ticker.desmo': [R`a_{angle}=0`, R`p_{pulse}=0`, R`s_{slowDelayClock}=0`, R`\left(2\cdot \cos\left(a_{angle}\right),2\cdot \sin\left(a_{angle}\right)\right)`],
   };
   assert.deepEqual(Object.keys(expectedSnippets).sort(), manifest.examples.map((e) => e.file).sort());
   for (const [file, snippets] of Object.entries(expectedSnippets)) {

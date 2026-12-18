@@ -241,6 +241,54 @@ let c = if a > 0
   assert.equal(stmts[2].value.type, 'If');
 });
 
+test('parse: tick loops with names, options, updates, and local lets', () => {
+  const stmt = firstStmt(
+    'tick orbit auto every 50 ms delay 2 s { angle = angle + dt; let step = 1; pulse = pulse + step }',
+  );
+  assert.equal(stmt.type, 'TickStmt');
+  assert.equal(stmt.name, 'orbit');
+  assert.equal(stmt.auto, true);
+  assert.equal(stmt.every.ms, 50);
+  assert.equal(stmt.delay.ms, 2000);
+  assert.deepEqual(stmt.body.map((b) => b.type), ['UpdateStmt', 'LetStmt', 'UpdateStmt']);
+  assert.equal(stmt.body[0].name, 'angle');
+  assert.equal(stmt.body[1].name, 'step');
+  assert.equal(stmt.body[2].name, 'pulse');
+
+  const simple = firstStmt('tick { a = 1 }');
+  assert.equal(simple.name, null);
+  assert.equal(simple.auto, false);
+  assert.equal(simple.every, null);
+  assert.equal(simple.delay, null);
+
+  const unnamedOptions = firstStmt('tick every 100 auto { a = 1 }');
+  assert.equal(unnamedOptions.name, null);
+  assert.equal(unnamedOptions.every.ms, 100);
+  assert.equal(unnamedOptions.auto, true);
+
+  const bareMs = firstStmt('tick delay 250 { a = 1 }');
+  assert.equal(bareMs.delay.ms, 250);
+});
+
+test('parse: tick loop syntax errors', () => {
+  const cases = [
+    ['tick auto { a = 1', /Unclosed tick loop/],
+    ['tick every { a = 1 }', /Expected a time after 'every'/],
+    ['tick delay { a = 1 }', /Expected a time after 'delay'/],
+    ['tick every 100 ms every 200 ms { a = 1 }', /'every' is already set/],
+    ['tick delay 100 delay 200 { a = 1 }', /'delay' is already set/],
+    ['tick auto auto { a = 1 }', /'auto' is already set/],
+    ['tick { a == 1 }', /'==' compares values/],
+    ['tick { return 1 }', /'return' can only be used inside a function block/],
+    ['tick { fn f(x) = x }', /Inside a tick loop/],
+  ];
+  for (const [source, pattern] of cases) {
+    const err = parseError(source);
+    assert.match(err.message, pattern, source);
+    assert.ok(err.line >= 1 && err.col >= 1, source);
+  }
+});
+
 test('parse: syntax errors carry helpful messages and locations', () => {
   const cases = [
     ['return 5', /'return' can only be used inside a function block/],

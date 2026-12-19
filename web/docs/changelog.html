@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Language history for Desmoscript: what each version adds." />
+    <title>Changelog · Desmoscript</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1c17'/%3E%3Cpath d='M10 44c8-22 16-28 22-18s14 8 22-12' fill='none' stroke='%235eead4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../docs.css" />
+  </head>
+  <body class="docs-page">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="Desmoscript playground">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="9" fill="#0e1c17" />
+            <path d="M5 25c4.5-12.5 9-16 12.5-10.5S24 19 31 7.5" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" />
+            <circle cx="11" cy="25" r="2.2" fill="#f4b860" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Desmoscript</span>
+          <span class="brand-tag">write math · get Desmos</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a class="btn btn-ghost" href="../index.html">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5 10 4l6 11.5M6.4 11.5h7.2"/></svg>
+          Playground
+        </a>
+        <a class="btn btn-dark" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">
+          Open Desmos
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <div class="docs-layout">
+      <aside class="docs-sidebar" aria-label="On this page">
+        <div class="docs-side-card">
+          <span class="docs-side-title">Versions</span>
+          <nav class="docs-toc docs-version-nav" aria-label="Documentation versions">
+            <a href="v1.0.html">v1.0</a>
+            <a href="v1.1.html">v1.1</a>
+            <a href="v1.2.html">v1.2</a>
+            <a href="v1.3.html">v1.3</a>
+            <a href="v1.4.html">v1.4</a>
+            <a href="v1.5.html">v1.5</a>
+            <a href="v1.6.html">v1.6</a>
+            <a href="v1.7.html">v1.7</a>
+            <a href="v1.8.html">v1.8</a>
+            <a href="v1.9.html">v1.9</a>
+            <a href="v1.10.html">v1.10</a>
+          </nav>
+          <span class="docs-side-title docs-side-title-sep">On this page</span>
+          <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#v1-10-debug-logging-and-reset-fixes">v1.10 — Debug logging and reset fixes</a>
+            <a href="#v1-9-desmos-color-variables">v1.9 — Desmos color variables</a>
+            <a href="#v1-8-live-canvas-aspect">v1.8 — Live canvas aspect</a>
+            <a href="#v1-7-matrices-and-vectors">v1.7 — Matrices and vectors</a>
+            <a href="#v1-6-grid-control-and-live-colors">v1.6 — Grid control and live colors</a>
+            <a href="#v1-5-list-length-members">v1.5 — List length members</a>
+            <a href="#v1-4-stricter-x-y-checks">v1.4 — Stricter .x/.y checks</a>
+            <a href="#v1-3-language-versions">v1.3 — Language versions</a>
+            <a href="#v1-2-colors-and-plot-styles">v1.2 — Colors and plot styles</a>
+            <a href="#v1-1-ticker-loops">v1.1 — Ticker loops</a>
+            <a href="#v1-0-core-language">v1.0 — Core language</a>
+          </nav>
+          <div class="docs-side-foot">
+            <span>Desmoscript v1.10</span>
+            <a href="index.html">All version docs</a>
+            <a href="../docs.html">Current reference (v1.10)</a>
+            <a href="../index.html">Playground</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="docs-main">
+        <header class="docs-hero">
+          <span class="eyebrow">History</span>
+          <h1>Changelog</h1>
+          <div class="docs-hero-actions">
+            <a class="btn btn-primary" href="../index.html">Open the playground</a>
+            <a class="btn btn-outline" href="index.html">All version docs</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.10)</a>
+          </div>
+        </header>
+
+        <section class="docs-section">
+<p>Desmoscript uses a language version (<code>vX.Y</code>). Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code>.</p>
+</section>
+<section class="docs-section" id="v1-10-debug-logging-and-reset-fixes">
+<h2>v1.10 — Debug logging and reset fixes</h2>
+<ul class="docs-list">
+<li>Added contextual <code>log value</code> and <code>log a, b, c</code> debug statements. They work at the top level and inside tick loops, and do not add Desmos expression rows.</li>
+<li>Added compile-time values for logged numbers, lists, points, matrices, vectors, colors, ranges, indexes, slices, <code>.x</code>/<code>.y</code>, and <code>length</code>.</li>
+<li>Added <code>result.logs</code> entries with <code>name</code>, <code>kind</code>, <code>latex</code>, <code>value</code>, <code>sourceLine</code>, optional <code>color</code>, and optional <code>loop</code>.</li>
+<li>Added a playground <strong>Debug console</strong> that shows logged values, live values from number variables and ticker loops, color swatches, and source-line links.</li>
+<li>Added CLI log output on stderr (<code>Log line N: name = value</code>) and <code>logs</code> in <code>--json</code> output.</li>
+<li>Fixed recompiling and pressing <strong>Reset</strong> so Desmos variables, slider values, ticker values, and grid helpers return to their original source values.</li>
+<li>Saved the v1.9 compiler snapshot in <code>versions/v1.9/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-9-desmos-color-variables">
+<h2>v1.9 — Desmos color variables</h2>
+<ul class="docs-list">
+<li>Made color definitions emit real Desmos color variable rows such as <code>c=\operatorname{rgb}\left(3,2,1\right)</code> instead of existing only while compiling.</li>
+<li>Emitted Desmos <code>hsv</code> and <code>rgb</code> color expressions for HSV colors, fixed blends, and dynamic colors, using the variables that change them.</li>
+<li>Top-level and tick-loop color edits now create new numbered Desmos color variables because Desmos variable names must be unique.</li>
+<li>Added each color's Desmos variable name (<code>desmos</code>) to <code>symbols</code> and <code>desmosNames</code>.</li>
+<li>Saved the v1.8 compiler snapshot in <code>versions/v1.8/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-8-live-canvas-aspect">
+<h2>v1.8 — Live canvas aspect</h2>
+<ul class="docs-list">
+<li>Added <code>aspect = actual</code> (alias <code>aspect = auto</code>) to size the missing grid range from the actual live graph canvas aspect ratio instead of a fixed ratio.</li>
+<li>Made the missing range and <code>grid.aspect</code> update live when the graph pane resizes.</li>
+<li>Made <code>grid.aspect</code> read-only when <code>aspect = actual</code>; updating it in a tick loop reports <code>E_GRID</code>.</li>
+<li>Saved the v1.7 compiler snapshot in <code>versions/v1.7/</code>.</li>
+<li>Website: every compile and reload now resets graph variables to their original values from the source.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-7-matrices-and-vectors">
+<h2>v1.7 — Matrices and vectors</h2>
+<ul class="docs-list">
+<li>Added matrix literals <code>[[1, 2], [3, 4]]</code> and column vectors <code>vector(1, 2, 3)</code>.</li>
+<li>Added 1-based indexing <code>A[row, col]</code> and <code>v[i]</code> and matrix/vector arithmetic (<code>+</code>, <code>-</code>, scalar and matrix multiplication, scalar division, integer powers).</li>
+<li>Added matrix built-ins <code>transpose</code>, <code>det</code>, <code>trace</code>, <code>rank</code>, <code>rref</code>, and <code>dot</code>.</li>
+<li>Allowed whole-value and element edits (<code>A[1, 2] = value</code>, <code>v[i] = value</code>) at the top level and inside tick loops, including expression indices.</li>
+<li>Added <code>E_MATRIX</code> errors for invalid shapes, dimensions, indexing, and edits.</li>
+<li>Saved the v1.6 compiler snapshot in <code>versions/v1.6/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-6-grid-control-and-live-colors">
+<h2>v1.6 — Grid control and live colors</h2>
+<ul class="docs-list">
+<li>Added the <code>grid { ... }</code> top-level block for viewport bounds (<code>xMin</code>/<code>xMax</code>/<code>yMin</code>/<code>yMax</code>, aliases <code>left</code>/<code>right</code>/<code>bottom</code>/<code>top</code>, <code>startX</code>/<code>endX</code>/<code>startY</code>/<code>endY</code>, and <code>x = a..b</code>), <code>zoom</code>, <code>aspect</code>, <code>showGrid</code>, <code>xAxis</code>, <code>yAxis</code>, and <code>arrows</code>.</li>
+<li>Added grid setting reads such as <code>grid.left</code>, <code>grid.right</code>, <code>grid.aspect</code>, and <code>grid.zoom</code>, plus direct tick updates like <code>grid.zoom = grid.zoom + 0.05</code>.</li>
+<li>Added <code>E_GRID</code> errors for invalid grid blocks, bounds, values, and updates.</li>
+<li>Made colors dynamic: channels of <code>rgb</code>/<code>hsv</code> and blend amounts of <code>mix</code>/<code>lighten</code>/<code>darken</code> can use variables, including variables changed by tick loops; plots update their live color.</li>
+<li>Allowed color variables to be reassigned in tick loops and grid settings to be updated live.</li>
+<li>Saved the v1.5 compiler snapshot in <code>versions/v1.5/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-5-list-length-members">
+<h2>v1.5 — List length members</h2>
+<ul class="docs-list">
+<li>Added <code>.length</code> and <code>.len</code> on lists, ranges, comprehensions, and list expressions, compiling to Desmos <code>\operatorname{length}(...)</code>.</li>
+<li>Added <code>E_MEMBER</code> errors when <code>.length</code> or <code>.len</code> is used on a number, point, or other value that is not a list.</li>
+<li>Saved the v1.4 compiler snapshot in <code>versions/v1.4/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-4-stricter-x-y-checks">
+<h2>v1.4 — Stricter <code>.x</code>/<code>.y</code> checks</h2>
+<ul class="docs-list">
+<li>Added <code>E_MEMBER</code> errors when <code>.x</code> or <code>.y</code> is used on a value that is not a point, such as a number variable or a list of numbers.</li>
+<li>Tracked point, list, and number shapes through variables, functions, locals, comprehensions, and lists of points.</li>
+<li>Saved the v1.3 compiler snapshot in <code>versions/v1.3/</code>.</li>
+<li>Added a <strong>Load example</strong> bar and pane minimize controls to the playground.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-3-language-versions">
+<h2>v1.3 — Language versions</h2>
+<ul class="docs-list">
+<li>Added leading version comments such as <code># desmoscript v1.2</code>.</li>
+<li>Added <code>compile(source, { version })</code> and the CLI <code>--lang-version &lt;v&gt;</code> option.</li>
+<li>Saved complete compiler snapshots for v1.0, v1.1, and v1.2.</li>
+<li>Added a Version picker to the playground.</li>
+<li>Added <code>result.version</code> and <code>result.sourceVersion</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-2-colors-and-plot-styles">
+<h2>v1.2 — Colors and plot styles</h2>
+<ul class="docs-list">
+<li>Added <code>rgb</code>/<code>color</code> and <code>hsv</code> color values plus <code>mix</code>, <code>lighten</code>, and <code>darken</code>.</li>
+<li>Added color channels <code>.r</code>, <code>.g</code>, <code>.b</code>, <code>.h</code>, <code>.s</code>, and <code>.v</code>.</li>
+<li>Added bare assignments to edit color variables.</li>
+<li>Added plot <code>with</code> styles: color, fill/outline opacity, width, point size, point opacity, and line style.</li>
+<li>Added the visible Ticker row with the combined ticker handler to the output.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-1-ticker-loops">
+<h2>v1.1 — Ticker loops</h2>
+<ul class="docs-list">
+<li>Added <code>tick</code> loops with <code>auto</code>, <code>every</code>, and <code>delay</code> options.</li>
+<li>Added ticker update rules, timer variables, and the combined handler.</li>
+<li>Added ticker controls to the live graph.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-0-core-language">
+<h2>v1.0 — Core language</h2>
+<ul class="docs-list">
+<li>Initial language: variables, functions, block functions, <code>if</code>/<code>else</code>, lists, ranges, comprehensions, sums/products, plots, built-ins, and errors.</li>
+</ul>
+</section>
+
+        <footer class="docs-footer">
+          <span>Desmoscript v1.10 · MIT License</span>
+          <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="../docs.js"></script>
+  </body>
+</html>

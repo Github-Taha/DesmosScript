@@ -95,6 +95,30 @@
         "bottom": -2.3,
         "top": 2.3
       }
+    },
+    {
+      "id": "styled",
+      "file": "styled.desmo",
+      "title": "Styled plots",
+      "blurb": "Custom colors, fill and outline opacity, line width, and point styling.",
+      "view": {
+        "left": -0.8,
+        "right": 6.8,
+        "bottom": -2.6,
+        "top": 2.6
+      }
+    },
+    {
+      "id": "matrices",
+      "file": "matrices.desmo",
+      "title": "Matrices & vectors",
+      "blurb": "Define and edit a matrix and vector, then use them in live calculations.",
+      "view": {
+        "left": -3.2,
+        "right": 3.2,
+        "bottom": -1,
+        "top": 12
+      }
     }
   ]
 }

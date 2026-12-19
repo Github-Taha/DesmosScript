@@ -1,8 +1,8 @@
 # Desmoscript Language Reference
 
-This is the complete reference for Desmoscript 0.1.0. For a quick tour and setup instructions, see the [README](../README.md).
+This is the complete reference for Desmoscript v1.10. For a quick tour and setup instructions, see the [README](../README.md).
 
-Desmoscript 0.1.0 includes ticker loops (`tick`) for variables that update live on every tick; see [section 10](#10-ticker-loops-and-live-variables).
+Desmoscript v1.10 adds `log` statements and a debug console so you can inspect variable values while your program compiles and runs. It also keeps real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.9; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
 
 ## 1. Programs
 
@@ -11,9 +11,11 @@ A Desmoscript program is a sequence of top-level statements:
 - **Variables**: `let name = expression`, or the shorthand `name = expression`.
 - **Functions**: `fn name(parameters) = expression` or a block-bodied form with `let` and `return`.
 - **Plots**: `plot ...` statements that become Desmos expressions.
+- **Grid**: a `grid { ... }` block that sets viewport bounds, zoom, aspect ratio, grid lines, axes, and arrows.
 - **Tickers**: `tick ... { ... }` event loops that reassign variables on each tick.
+- **Debug logs**: `log value` statements that show values in the playground debug console and the CLI.
 
-Each top-level `let`, function, and `plot` compiles to **one Desmos expression**, except that a block function may emit additional helper expressions immediately before itself. A `tick` loop adds update rules to the Desmos ticker and may add timer variable rows. The order of generated expressions matches the order of the source.
+Each top-level `let`, color definition, function, and `plot` compiles to **one Desmos expression**, except that a block function may emit additional helper expressions immediately before itself. `log` statements do not add Desmos expression rows. Color definitions become real Desmos color variables such as `c=\operatorname{rgb}\left(3,2,1\right)`. A `tick` loop adds update rules to the Desmos ticker, may add timer variable rows, and adds one `ticker` output row with the combined handler LaTeX. A `grid` block does not add a Desmos equation row; it compiles to `result.grid` and hidden helper expressions (when needed) that the playground applies to the live graph. The order of generated expressions matches the order of the source.
 
 Statements are separated by newlines or semicolons (`;`). Expressions may span multiple lines inside parentheses, brackets, or after a binary operator; `if`, `then`, and `else` may also be placed on separate lines.
 
@@ -41,11 +43,45 @@ fn choose(n) = if n > 0
    span lines. */
 ```
 
-Comments are ignored by the compiler and never appear in the output.
+Comments are ignored by the compiler and never appear in the output. A comment at the very top of a program can select a language version (see [Versions](#versions)).
+
+### Versions
+
+The current language version is **v1.10**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
+
+```desmos
+# desmoscript v1.2
+let ocean = rgb(45, 112, 179)
+plot y = sin(x) with color = ocean
+```
+
+Supported comment forms are `# desmoscript v1.2`, `// desmoscript v1.2`, `# desmoscript version 1.2`, and `# version: 1.2`. The comment is ignored by every old compiler, so old programs still parse. Without a version comment, the current version is used.
+
+You can also choose a version by hand:
+
+- CLI: `--lang-version <v>` (for example, `--lang-version 1.0`).
+- Library API: `compile(source, { version: '1.0' })`.
+- Playground: the **Version** menu in the editor header. A version comment switches the menu automatically.
+
+`result.version` is the compiler version that ran. `result.sourceVersion` is the version from the comment, or `null` when the program has no version comment. An unknown version reports `E_VERSION`.
+
+| Version | Reference | Additions |
+| --- | --- | --- |
+| v1.0 | [v1.0.md](versions/v1.0.md) | Core language: variables, functions, lists, sums, plots, and built-ins. |
+| v1.1 | [v1.1.md](versions/v1.1.md) | Ticker loops (`tick`) with `auto`, `every`, and `delay`. |
+| v1.2 | [v1.2.md](versions/v1.2.md) | Colors, HSV, plot styles, color editing, and the visible Ticker row. |
+| v1.3 | [v1.3.md](versions/v1.3.md) | Version comments, version selection, and saved old compilers. |
+| v1.4 | [v1.4.md](versions/v1.4.md) | Stricter `.x`/`.y` errors when the value is not a point, plus saved v1.3 compiler. |
+| v1.5 | [v1.5.md](versions/v1.5.md) | List length with `.length` and `.len`, plus saved v1.4 compiler. |
+| v1.6 | [v1.6.md](versions/v1.6.md) | Grid control (`grid { ... }`), live grid updates, and dynamic colors, plus saved v1.5 compiler. |
+| v1.7 | [v1.7.md](versions/v1.7.md) | Matrix and vector literals, indexing, arithmetic, editing, and matrix built-ins, plus saved v1.6 compiler. |
+| v1.8 | [v1.8.md](versions/v1.8.md) | Live canvas aspect (`aspect = actual`) and live `grid.aspect` reads, plus saved v1.7 compiler. |
+| v1.9 | [v1.9.md](versions/v1.9.md) | Desmos color variables for color definitions, plus editable dynamic colors, blends, and saved v1.8 compiler. |
+| v1.10 | [v1.10.md](versions/v1.10.md) | Debug logging with `log` statements, the playground debug console, live logged values, and saved v1.9 compiler. |
 
 ### Identifiers and keywords
 
-Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `plot`, `tick`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names. The ticker value `dt` is reserved too.
+Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `plot`, `tick`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names. The ticker value `dt` is reserved too. At the start of a statement, `log` begins a debug log; inside an expression, `log(x)` is still the base-10 logarithm.
 
 Top-level names must be defined **before** they are used; there is no forward referencing. `x` and `y` are reserved for graph axes (see [Plots](#9-plots)). Built-in function and constant names are reserved too.
 
@@ -58,10 +94,13 @@ Desmoscript has a small set of value kinds, mapped onto what Desmos supports:
 | Number | `3`, `-2.5`, `.5`, `6.02e23`, `pi`, `e` | Double-precision numbers. Very large literals are rejected. |
 | Boolean | `true`, `false`, comparisons, logic | As a value, compiled to `1` or `0`. |
 | List | `[1, 2, 3]`, `0..1..0.25`, `[n^2 for n in 1..5]` | Flat lists of numbers or points. 1-based indexing. |
+| Matrix | `[[1, 2], [3, 4]]` | Rows are lists of numbers with equal length. 1-based `M[row, col]` indexing. |
+| Vector | `vector(1, 2, 3)` | Column vector for matrix calculations. 1-based `v[i]` indexing. |
 | Point | `(3, 4)` | 2D only. Access coordinates with `.x` and `.y`. |
+| Color | `rgb(255, 128, 0)`, `color(...)`, `hsv(210, 50, 80)`, `mix(...)` | Fixed or dynamic color value for plot styles and real Desmos color variables. RGB channels are `0`–`255`; HSV uses degrees and `0`–`100`. |
 | Function | `fn f(x) = ...` | Always named; functions are not first-class values. |
 
-There are **no strings**, no nested lists, and no implicit multiplication (`2x` must be written `2 * x`).
+There are **no strings** and no implicit multiplication (`2x` must be written `2 * x`). Nested list literals describe matrices, not arbitrary nested lists. Colors are a separate value kind: they cannot be used in math expressions.
 
 ### Numbers
 
@@ -85,7 +124,7 @@ speed = 5          # same as: let speed = 5
 
 Top-level variables can be re-used anywhere later in the program, including inside function bodies and plots. In Desmos they appear as sliders/values, so you can drag them.
 
-A top-level name may only be defined once. Redefining it reports an error with the line of the first definition. To change a variable's value over time, define it once and update it in a `tick` loop (see [section 10](#10-ticker-loops-and-live-variables)).
+A top-level name may only be defined once. Redefining it reports an error with the line of the first definition. To change a numeric variable's value over time, define it once and update it in a `tick` loop (see [section 12](#12-ticker-loops-and-live-variables)). Color variables can be edited with a bare assignment at the top level or inside a tick loop, for example `accent = darken(accent, 0.2)` (see [Plot styles and colors](#plot-styles-and-colors)). Matrices and vectors can be edited with a bare assignment or an element assignment such as `A[1, 2] = 5` (see [Matrices and vectors](#10-matrices-and-vectors)).
 
 ## 4. Functions
 
@@ -179,6 +218,8 @@ Parameters may shadow top-level names; when that would collide in Desmos, the lo
 
 `^` binds tighter than unary minus, so `-x^2` means `-(x^2)`, while `(-x)^2` squares the negation. The exponent may itself be unary: `2^-x` compiles to `2^{-x}`. Powers are right-associative: `2^3^2` means `2^(3^2)`. Multiplication must always be written explicitly with `*`.
 
+For matrices and vectors, `+` and `-` use matching sizes, `*` follows matrix multiplication (or scalar scaling when one side is a number), `/` divides by a number, and `^` raises a square matrix to an integer power (`A^-1` is the inverse). See [Matrices and vectors](#10-matrices-and-vectors).
+
 ### Comparisons and logic
 
 | Syntax | Meaning |
@@ -259,7 +300,7 @@ let base = 1..5             # 1, 2, 3, 4, 5
 let countdown = 5..1..-1    # 5, 4, 3, 2, 1
 ```
 
-- `[a, b, c]` is a list literal. Empty lists `[]` and nested lists are not supported.
+- `[a, b, c]` is a list literal. Empty lists `[]` are not supported; a list made entirely of equal-length lists is a matrix literal (see [Matrices & vectors](#10-matrices-and-vectors)).
 - `start..end` is a range with an implicit step of `1`.
 - `start..end..step` is a stepped range. A literal step of `0` is an error (`E_RANGE`). Negative steps count down; the direction is controlled by the step, not inferred from `start` and `end`.
 - `[1..5]` (a single range inside brackets) is also parsed as a range.
@@ -280,7 +321,7 @@ let points = [(n, n^2) for n in 1..5]
 - Loop-variable names must be unique within a comprehension. They are lexically scoped to the body and may shadow outer variables safely; the compiler allocates a distinct Desmos subscript if needed.
 - The comprehension body must produce a number or a point, not another list.
 
-### Indexing, slicing, filtering, and `.x`/`.y`
+### Indexing, slicing, filtering, and members
 
 Desmos lists are **1-based**.
 
@@ -290,6 +331,8 @@ let second = xs[2]                    # 20
 let middle = xs[2..4]                 # [20, 30, 40]
 let big = xs[xs > 25]                 # [30, 40, 50]
 let bigAndSmall = xs[xs <= 10 or xs >= 40]
+let count = xs.length                 # 5
+let sameCount = xs.len                # 5
 
 let p = (3, 4)
 let px = p.x                          # 3
@@ -298,9 +341,11 @@ let py = p.y                          # 4
 
 - `list[index]` selects a single element. The index is an ordinary expression.
 - `list[start..end]` is a slice. Slices cannot include a step (`xs[1..5..2]` is an error); write the values out or use a comprehension.
+- `list.length` and `list.len` return the number of elements and compile to `\operatorname{length}(...)`. They also work on list ranges, list comprehensions, and list expressions such as `[1, 2, 3].length`.
+- `.length` and `.len` only work on lists. Using them on a number or point reports `E_MEMBER`.
 - `list[condition]` filters. The condition is recognized when the index is a comparison/logical expression (or `not`).
 - **Filter limitation:** list filters compile to native Desmos conditions, which do not support `!=` or `not` in this position. Filters using them report `E_FILTER`; rewrite the condition with an equivalent comparison (for example, prefer `xs < 3 or xs > 3` over `xs != 3`). Conditions directly inside `if` do not have this limitation.
-- Points support `.x` and `.y` only; any other member name is an error.
+- Points support `.x` and `.y` only; any other member name is an error. Using `.x` or `.y` on a value that is not a point (for example a number variable or a list of numbers) reports `E_MEMBER`.
 - Indexing and slicing are intended for lists; points cannot be numerically indexed.
 
 ### Lists of points
@@ -311,7 +356,7 @@ let start = path[1]
 let sx = start.x
 ```
 
-The body of a comprehension (or a literal) may contain points. Lists cannot contain lists.
+The body of a comprehension (or a literal) may contain points. Lists cannot contain lists, except that a list made entirely of equal-length lists is a matrix literal (see [Matrices and vectors](#10-matrices-and-vectors)).
 
 ## 8. Sums and products
 
@@ -426,11 +471,261 @@ Generated forms:
 | `plot (n, n^2) for n in 1..10..1` | `\left(n,n^{2}\right)\operatorname{for}n=\left[1...10\right]` |
 | `plot (x, y) for x in 1..3..1, y in 1..3..1` | `\left(x,y\right)\operatorname{for}x=\left[1...3\right],y=\left[1...3\right]` |
 
+### Plot styles and colors
+
+Add a `with` clause after a plot (and after any `for` or `where` clause) to set Desmos expression properties:
+
+```desmos
+let ocean = rgb(45, 112, 179)
+let coral = mix(ocean, rgb(255, 120, 80), 0.75)
+let opacity = 0.75
+
+plot y = sin(x) with color = coral, fill = 0.2, outline = opacity, width = 3
+plot (n, n^2) for n in 1..5..1 with color = ocean, pointSize = 10
+```
+
+| Option | Aliases | Values | Desmos property |
+| --- | --- | --- | --- |
+| `color` | — | A color value | `color` |
+| `fill` | `fillOpacity` | `0`–`1` | `fillOpacity` |
+| `outline` | `lineOpacity` | `0`–`1` | `lineOpacity` |
+| `width` | `lineWidth` | Number greater than `0` | `lineWidth` |
+| `pointSize` | — | Number greater than `0` | `pointSize` |
+| `pointOpacity` | — | `0`–`1` | `pointOpacity` |
+| `lineStyle` | — | `solid`, `dashed`, `dotted` | `lineStyle` |
+
+- Options are separated by commas. The `=` is optional: `with fill 0.2, outline 0.8` works.
+- Opacity, width, and point size values must be fixed numbers or constant expressions, such as literals, `pi`, or a top-level `let` with a constant value. They are captured when the program compiles.
+- A color cannot be used in a math expression or inside a function.
+- The `color` option can use a fixed color or a dynamic color that depends on changing variables (see [Colors](#colors)). The playground updates the live plot color when those variables change.
+- Styles are sent to the embedded Desmos graph by the playground and included in each plot line as `line.style` (also in CLI `--json`). Dynamic colors also include a `colorDynamic` specification. Copying the LaTeX equations includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, opacities, widths, or sizes. In Desmos, open a plot's color menu and choose the color variable by name.
+
+### Colors
+
+Colors can be fixed values or dynamic values. Create them with `rgb(red, green, blue)` (or the alias `color`), where each channel is `0`–`255`, or with `hsv(hue, saturation, value)`, where hue is in degrees and saturation and value are `0`–`100`:
+
+```desmos
+let ocean = rgb(45, 112, 179)
+let sky = hsv(210, 50, 80)
+let coral = mix(ocean, rgb(255, 120, 80), 0.75)
+let softCoral = lighten(coral, 0.35)
+let deepOcean = darken(ocean, 0.25)
+```
+
+| Function | Notes |
+| --- | --- |
+| `rgb(r, g, b)` or `color(r, g, b)` | Create a color. Channels are rounded and clamped to `0`–`255`. |
+| `hsv(h, s, v)` | Create a color from hue, saturation, and value. Hue wraps around `360`; saturation and value are clamped to `0`–`100`. |
+| `mix(a, b, t)` | Blend colors `a` and `b`; `t` is between `0` and `1`. |
+| `lighten(c, t)` | Mix color `c` toward white by `t` (`0`–`1`). |
+| `darken(c, t)` | Mix color `c` toward black by `t` (`0`–`1`). |
+
+Every color definition becomes a real Desmos color variable row. For example:
+
+```desmos
+let c = rgb(3, 2, 1)
+```
+
+compiles to `c=\operatorname{rgb}\left(3,2,1\right)`, so Desmos defines a color variable named `c`. Edit `c` in Desmos to change the color, or open a plot's color menu and choose `c`. Names follow the normal Desmos naming rules: `let ocean = rgb(45, 112, 179)` becomes `o_{ocean}=\operatorname{rgb}\left(45,112,179\right)`.
+
+`hsv` definitions compile to Desmos's `hsv` color function. Desmos uses saturation and value from `0` to `1`, while Desmoscript uses `0`–`100`, so the compiler scales them: `let sky = hsv(210, 50, 80)` becomes `s_{sky}=\operatorname{hsv}\left(210,0.5,0.8\right)`. Fixed `mix`, `lighten`, and `darken` colors emit `rgb` with the resulting channels; dynamic colors and blends emit `rgb` or `hsv` expressions that use the changing variables. Those Desmos color variables update with the variables too.
+
+Channels and blend amounts may be variables or expressions, including variables that a tick loop changes. A color that uses a changing variable is **dynamic**:
+
+```desmos
+let hue = 0
+let rainbow = hsv(hue, 80, 90)
+
+tick spin auto every 50 ms {
+  hue = hue + dt / 20
+}
+
+plot y = sin(x) with color = rainbow
+```
+
+The playground watches the variables that build a dynamic color and updates the live plot color as they change. The Desmos color variable row also contains the dynamic `rgb` or `hsv` expression, so it updates inside Desmos. A fixed color still has a single hex value. Color channels need a fixed color, so `.r`, `.g`, `.b`, `.h`, `.s`, and `.v` cannot be read from a dynamic color.
+
+A color value has `.r`, `.g`, and `.b` channels (`0`–`255`) and `.h`, `.s`, and `.v` channels (`0`–`360`, `0`–`100`, `0`–`100`). You can use them to build edited colors from fixed colors:
+
+```desmos
+let accent = rgb(255, 128, 0)
+let muted = rgb(accent.r, accent.g / 2, accent.b)
+let redLevel = accent.r              # 255, a normal number
+let hue = accent.h                   # 30, a normal number
+```
+
+Color variables can be edited with a bare assignment. At the top level, earlier plots keep the color they had at that point and later plots use the new color:
+
+```desmos
+let accent = rgb(255, 0, 0)
+plot y = x^2 with color = accent     # red
+accent = darken(accent, 0.5)
+plot y = x with color = accent       # dark red
+```
+
+Each edit emits a new Desmos color variable with a numeric suffix, such as `a_{accent2}=\operatorname{rgb}\left(128,0,0\right)`, because Desmos does not allow the same variable name to be defined twice. In the playground, earlier plots keep the color they had at that point.
+
+A color variable can also be assigned inside a `tick` loop. The value uses the variables' current tick values. A color assignment in a tick loop cannot use its own previous value; use a numeric variable for the changing part:
+
+```desmos
+let hue = 0
+let accent = rgb(255, 0, 0)
+
+tick spin auto every 50 ms {
+  hue = hue + dt / 20
+  accent = hsv(hue, 80, 90)
+}
+
+plot y = sin(x) with color = accent
+```
+
+A color assignment inside a tick loop also emits a Desmos color variable row whose expression uses the tick loop's variables, such as `a_{accent2}=\operatorname{hsv}\left(h_{hue},0.8,0.9\right)`. Desmos updates that color variable automatically as the ticker changes the variables.
+
+Colors can be created at the top level and inside tick loops. They cannot be created inside functions.
+
+Every color definition and edit creates a real Desmos row. In `compile()` results a color appears in `symbols` as `{ kind: 'color', desmos: 'c', color: '#rrggbb' }`, where `desmos` is the Desmos variable name and `color` is the current hex value. A dynamic color also includes `dynamic: true` and its initial hex value when that value is known. `desmosNames` includes color variables too.
+
 ### Equation and inequality operators
 
 `=` binds an equation in a plot; `==` is a synonym there. Outside plots, `=` is assignment (with `let`), and `==` compares values. `plot` inequalities compile to native Desmos conditions such as `x^{2}+y^{2}\le 25`.
 
-## 10. Ticker loops and live variables
+## 10. Matrices and vectors
+
+Matrices are written as a list of rows. Vectors are column matrices made with `vector(...)`:
+
+```desmos
+let A = [[2, 1], [1, 3]]
+let v = vector(4, 5)
+let B = A * A + [[1, 0], [0, 1]]
+let entry = A[1, 2]        # row 1, column 2
+let y = v[2]               # element 2 of the vector
+plot (B * v)[1]
+```
+
+- **Matrix literals** use `[[a, b], [c, d]]`. Every row needs at least one number and all rows need the same number of columns. Desmos supports at most 32 rows and 32 columns. Nested matrices are not supported.
+- **Vectors** use `vector(a, b, c)`, which creates a column matrix `\begin{bmatrix}a\\b\\c\end{bmatrix}` with 1–32 elements.
+- **Indexing is 1-based.** `A[row, col]` reads one matrix entry and `v[i]` reads one vector element. Missing or extra indices, slices, and filters on matrices/vectors report an error.
+- **Arithmetic** uses Desmos matrix rules: `A + B`, `A - B`, scalar multiplication `2 * A` or `A * 2`, matrix/vector multiplication `A * B` and `A * v`, division by a number `A / 2`, unary negation, and integer powers `A^2` or `A^-1` (square matrices only). Dimensions are checked when they are known.
+- **Matrix built-ins** are `transpose(M)`, `det(M)`, `trace(M)`, `rank(M)`, `rref(M)`, and `dot(u, v)` for two vectors. Matrix values can be used anywhere a number is expected after indexing, such as `plot A[1, 2] * x`.
+- **Editing a whole value:** assign a matrix/vector variable again at the top level or inside a tick loop:
+
+```desmos
+let A = [[1, 2], [3, 4]]
+A = [[5, 6], [7, 8]]
+```
+
+- **Editing one element:** use `A[row, col] = value` or `v[i] = value`, at the top level or inside a tick loop:
+
+```desmos
+let A = [[1, 2], [3, 4]]
+A[1, 2] = 10
+
+tick auto {
+  A[2, 1] = A[2, 1] + 1
+}
+
+plot A[2, 1]
+```
+
+  Element edits rebuild the matrix from its other entries; tick-loop edits update the live Desmos matrix on every tick. The row/column index can be an expression, including a ticker variable.
+- **Sizes stay fixed when editing.** Reassigning or editing an existing matrix/vector must keep the same shape and dimensions. Use a new variable name for a different size.
+- Top-level edits affect statements that come after them (and emit a new Desmos definition); tick edits update the live variable in place. Matrix/vector shape and size are tracked through literals, variables, arithmetic, and built-ins, and misuse reports `E_MATRIX`.
+
+## 11. Grid control
+
+A top-level `grid { ... }` block sets the graph viewport and graphpaper display options. Use it after the variables that its values use:
+
+```desmos
+grid {
+  xMin = -6
+  xMax = 6
+  yMin = -4
+  yMax = 4
+  zoom = 1
+  aspect = 16 / 9
+  showGrid = true
+  xAxis = true
+  yAxis = true
+  arrows = both
+}
+```
+
+| Option | Aliases | Value | Meaning |
+| --- | --- | --- | --- |
+| `xMin` | `left`, `startX` | Number | Left edge of the viewport. Needs `xMax`. |
+| `xMax` | `right`, `endX` | Number | Right edge of the viewport. Needs `xMin`. |
+| `yMin` | `bottom`, `startY` | Number | Bottom edge of the viewport. Needs `yMax`. |
+| `yMax` | `top`, `endY` | Number | Top edge of the viewport. Needs `yMin`. |
+| `zoom` | — | Number greater than `0` | Zoom around the center of the bounds. `2` zooms in twice; `0.5` zooms out. Default `1`. |
+| `aspect` | — | Number greater than `0`, or `actual` (alias `auto`) | Output width divided by height. A number fits the live graph to that ratio. `actual` uses the real graph canvas aspect and fills the graph pane. |
+| `showGrid` | `graphpaper` | `true` or `false` | Show grid lines. Default `true`. |
+| `xAxis` | `showXAxis` | `true` or `false` | Show the x axis line. Default `true`. |
+| `yAxis` | `showYAxis` | `true` or `false` | Show the y axis line. Default `true`. |
+| `arrows` | — | `true`, `false`, `none`, `positive`, or `both` | Axis arrows. `true` means `both`; default `none`. |
+
+- `x = a..b` is shorthand for `xMin = a` and `xMax = b`. `y = a..b` sets `yMin` and `yMax`.
+- If a range is not set, the default is `-10` to `10`. If `aspect` is set and only one range is set, the other range is centered at `0` and sized to match the aspect ratio.
+- `aspect = actual` uses the actual graph canvas width divided by height, not a fixed ratio. It does not resize the canvas. When only x or only y is set, the other range is recalculated whenever the graph resizes, so the scale stays equal for both axes. For example, `grid { x = -5..5; aspect = actual }` keeps x fixed and changes y to fit the real canvas. If neither range is set, x stays `-10..10` and y follows the canvas aspect.
+- Values can be fixed numbers or expressions that use top-level variables. Booleans can be literals or boolean expressions.
+- `grid` does not add an equation row to the output. The playground applies the settings to the live graph. In the CLI, `--json` includes `result.grid`, and plain output prints a line describing the grid.
+
+### Reading grid settings
+
+Use `grid.left`, `grid.right`, `grid.bottom`, `grid.top` (or the `xMin`/`xMax`/`yMin`/`yMax` names), `grid.zoom`, `grid.aspect`, `grid.showGrid`, `grid.xAxis`, `grid.yAxis`, and `grid.arrows` in expressions after the grid block:
+
+```desmos
+grid {
+  x = 0..10
+  y = 0..5
+}
+
+let width = grid.right - grid.left    # 10
+let ratio = grid.aspect               # 2
+```
+
+`grid.aspect` returns the configured numeric `aspect` when set. With `aspect = actual` it returns the live graph canvas aspect ratio. Otherwise it returns the ratio of the x range to the y range. Booleans read as `1` (true) or `0` (false). Reading a grid setting before the grid block reports `E_GRID`. `grid.aspect` is read-only when `aspect = actual` and cannot be updated in a tick loop.
+
+### Live grid changes with the ticker
+
+Grid values can use variables that a `tick` loop changes. The playground updates the viewport as the variable changes:
+
+```desmos
+let shift = 0
+
+grid {
+  x = shift - 5..shift + 5
+  y = -3..3
+  showGrid = false
+}
+
+tick pan auto every 50 ms {
+  shift = shift + dt / 500
+}
+```
+
+You can also update a grid setting directly inside a `tick` loop:
+
+```desmos
+grid {
+  x = -5..5
+  y = -3..3
+  zoom = 1
+}
+
+tick zoomIn auto every 100 ms {
+  grid.zoom = grid.zoom + 0.05
+}
+```
+
+- Only one `grid` block is allowed.
+- A grid setting can be updated by only one tick loop.
+- Direct grid updates compile to hidden Desmos variables stored in `result.grid.helpers`. The playground adds those rows as hidden expressions and watches them so the viewport moves on every tick.
+- Grid settings use the direct-update value. Use `grid.zoom`, `grid.left`, and so on inside the tick loop to read the current setting.
+- A grid setting can use any numeric expression, including variables updated by a tick loop.
+
+In the full Desmos calculator, set the viewport and graph options with the wrench menu. Expressions cannot set the graph viewport or graphpaper options.
+
+## 12. Ticker loops and live variables
 
 Desmos has a **ticker** that runs actions repeatedly. Desmoscript uses it to reassign variables on every tick, like an event loop. Each `tick` statement defines one loop:
 
@@ -455,7 +750,10 @@ plot (1.2 * cos(pulse), 1.2 * sin(pulse))
 ```desmos
 tick [name] [options] {
   let temporary = expression     # optional local helper
-  variable = expression          # update a top-level variable
+  variable = expression          # update a top-level numeric variable
+  colorVariable = expression     # update a top-level color variable
+  grid.setting = expression      # update a grid setting
+  log value                      # optional debug output, see section 13
 }
 ```
 
@@ -474,8 +772,11 @@ The loop name is optional. Named loops give clearer errors and timer names; unna
 - Every updated variable must be a top-level `let` variable defined **earlier** in the program. Its `let` line is the initial value (for example `angle = 0`, which becomes `a_{angle}=0`).
 - Assignments in one loop body run **in order**. `a = a + 1` followed by `b = a * 2` updates `b` with the new value of `a`. Desmos applies all ticker actions from the pre-tick values at the same time, so the compiler folds the sequence into final update actions, for example `a\to a+1` and `b\to \left(a+1\right)\cdot 2`.
 - A variable can be updated by only **one** tick loop. Two loops that update the same variable report `E_TICK`.
+- A color variable can be reassigned in a tick loop; its right-hand side runs with the other updates in order. A color assignment cannot use its own previous value (for example `accent = darken(accent, 0.2)` in a tick loop reports `E_COLOR`). Use a numeric variable for the changing value and build the color from it.
+- A grid setting can be updated with `grid.left = ...`, `grid.zoom = ...`, and so on after a `grid` block. Each grid setting can be updated by only one tick loop. The ticker updates a hidden Desmos variable for that setting, and the playground moves the grid live.
 - `let` inside a tick body creates a temporary used only by the rest of that loop body. Temporaries are inlined and are not exported to Desmos.
 - `dt` is available inside tick loops. It is the time in milliseconds since the last tick (a Desmos ticker variable). It is not available outside a tick loop.
+- `log` statements are allowed inside a tick loop body. They do not change the ticker update rules; they show the current live value in the playground debug console and the CLI.
 
 ### Multiple loops and generated output
 
@@ -484,7 +785,8 @@ Desmos has one ticker per graph. Desmoscript combines all `tick` loops into that
 - The ticker interval (`minStepLatex`) is the shortest `every` interval in the program, or `0` (every frame) when no loop sets `every`.
 - A loop whose `every` is longer than the ticker interval, or that has a `delay`, gets a generated timer variable such as `s_{slowDelayClock}=0`. Timer variables appear as output rows with a `ticker timer` note.
 - Loops with no `every` run on every ticker tick.
-- Ticker actions read `dt` and the current variables, and Desmos applies all updates together.
+- Ticker actions read `dt` and the current variables, and Desmos applies all updates together. Color assignments emit separate Desmos color variable rows that use the updated variables, and direct grid updates write hidden grid variables; the combined handler updates numeric variables and hidden grid variables too.
+- The combined ticker handler appears as one output row with `kind: 'ticker'` and note `ticker handler`. Copy it with the row's copy button or copy all equations. The live graph uses it to configure the Desmos ticker and does not send this row as a normal expression.
 
 The compiled result also includes a `ticker` object:
 
@@ -499,9 +801,38 @@ result.ticker = {
 };
 ```
 
-`compile()` returns `ticker: null` when there is no `tick` statement. The playground configures the live Desmos ticker from this object automatically; when a loop is not `auto`, the graph header shows a Run ticker button to start or pause it. In the CLI, `--json` includes `ticker`; plain output prints the expressions plus a one-line ticker hint on stderr. In the full Desmos calculator, add a ticker, paste `handlerLatex` into its Run field, set its interval to `minStepLatex` ms (or `0` for every frame), and start it automatically if `playing` is true.
+A loop's `updates` includes direct grid updates such as `grid.zoom`; when a tick loop reassigns a color variable, that loop also has `colorUpdates`, and the compiler emits a new Desmos color variable row with a numeric suffix. `compile()` returns `ticker: null` when there is no `tick` statement. The playground configures the live Desmos ticker from this object automatically; when a loop is not `auto`, the graph header shows a Run ticker button to start or pause it. In the CLI, `--json` includes `ticker`; plain output prints the expressions including the ticker handler row plus a one-line ticker hint on stderr. In the full Desmos calculator, add a ticker, paste the ticker handler row (or `handlerLatex` from `--json`) into its Run field, set its interval to `minStepLatex` ms (or `0` for every frame), and start it automatically if `playing` is true.
 
-## 11. Built-in functions and constants
+## 13. Debug logging
+
+Use a `log` statement to inspect a variable or expression while your program runs:
+
+```desmos
+let radius = 2
+let area = pi * radius^2
+log radius
+log area, radius + 1
+```
+
+- `log value` logs one value. Separate several values with commas: `log a, b, c`.
+- Values can be numbers, lists, points, matrices, vectors, or colors. Expressions work too, for example `log area / 2`.
+- A `log` statement must be at the top level or inside a `tick` loop. It cannot be used inside a function block.
+- `log` statements do not add Desmos expression rows and do not change the generated LaTeX. Inside math expressions, `log(x)` still means the base-10 logarithm.
+- In the playground, logged values appear in the **Debug console** under the compiled equations. The values come from the live graph, so they update when a ticker changes a variable. Click a log line number to jump to the source line.
+- The CLI prints each log on stderr as `Log line N: name = value` and includes `logs` in `--json` output.
+- The playground **Reset** button and **Reset & run** / recompile action reset all Desmos variables, ticker variables, and grid helpers to their original source values.
+
+`compile()` returns all logs in `result.logs`:
+
+```js
+result.logs = [
+  { name: 'radius', kind: 'number', latex: 'r_{radius}', value: 2, sourceLine: 2 },
+];
+```
+
+Each log entry has `name` (the source label), `kind` (`number`, `list`, `point`, `matrix`, `vector`, `color`, or `unknown`), `latex` (the Desmos expression used for live values), `value` (the compile-time value when it is known, otherwise `null`), and `sourceLine`. A logged color also has `color` (a hex string). A log inside a tick loop includes `loop` with the tick loop name.
+
+## 14. Built-in functions and constants
 
 Built-ins cannot be redefined as variables, functions, or parameters. Aliases are listed next to their canonical name.
 
@@ -544,7 +875,7 @@ Most of these accept a list as their argument.
 
 | Function | Notes |
 | --- | --- |
-| `length(list)` / `len(list)` | number of elements |
+| `length(list)` / `len(list)` | number of elements; `list.length` and `list.len` do the same |
 | `mean(list)`, `median(list)`, `total(list)` | averages and sum |
 | `sort(list)`, `unique(list)`, `shuffle(list)` | ordering/list operations |
 | `repeat(value, times)` | repeat a value a number of times |
@@ -555,6 +886,18 @@ Most of these accept a list as their argument.
 | `quantile(list, p)`, `quartile(list, q)` | quantiles / quartiles |
 | `random()` | a random number between 0 and 1 |
 
+### Matrices and vectors
+
+| Function | Notes |
+| --- | --- |
+| `vector(a, b, ...)` | create a column vector |
+| `transpose(M)` | transpose a matrix or vector |
+| `det(M)` | determinant of a square matrix |
+| `trace(M)` | trace of a square matrix |
+| `rank(M)` | rank of a matrix |
+| `rref(M)` | reduced row echelon form of a matrix |
+| `dot(u, v)` | dot product of two vectors |
+
 ### Special forms
 
 | Form | Notes |
@@ -562,6 +905,18 @@ Most of these accept a list as their argument.
 | `sum(list)` | total of a list |
 | `sum(expr, i, lo, hi)` | sigma notation, see [section 8](#8-sums-and-products) |
 | `prod(expr, i, lo, hi)` | product notation (four arguments only) |
+
+### Colors
+
+| Function | Notes |
+| --- | --- |
+| `rgb(r, g, b)` / `color(r, g, b)` | create a color, channels `0`–`255` |
+| `hsv(h, s, v)` | create a color from hue (`0`–`360`), saturation (`0`–`100`), and value (`0`–`100`) |
+| `mix(a, b, t)` | blend two colors, `t` from `0` to `1` |
+| `lighten(c, t)` | mix a color toward white |
+| `darken(c, t)` | mix a color toward black |
+
+Color definitions compile to real Desmos color variables that use Desmos `rgb` and `hsv`. Channels and blend amounts can use changing variables. See [Colors](#colors) and [Plot styles and colors](#plot-styles-and-colors).
 
 ### Constants
 
@@ -572,7 +927,7 @@ Most of these accept a list as their argument.
 | `e` | `e` |
 | `inf`, `infinity` | `\infty` |
 
-## 12. How names become Desmos identifiers
+## 15. How names become Desmos identifiers
 
 Desmos only accepts function names that are a single letter optionally followed by an alphanumeric subscript. Desmoscript maps readable names automatically:
 
@@ -587,7 +942,7 @@ Desmos only accepts function names that are a single letter optionally followed 
 - Parameters, locals, comprehension/loop variables, and sum indices are allocated in the same global namespace so they never collide with top-level names. A parameter that shadows a global gets a fresh name such as `s_{speed2}`.
 - Generated helper functions use the pattern `h_{<Function><Local>}`, e.g. `h_{smoothstepT}\left(x\right)`.
 
-## 13. Errors
+## 16. Errors
 
 Errors are friendly and point to source locations. The API exposes `errors` as objects with `message`, `code`, `line`, `col`; the CLI and playground show the source line with a caret:
 
@@ -612,22 +967,29 @@ Error codes include:
 | `E_ARG` | Invalid argument (for example, `sum`'s index is not a variable name). |
 | `E_NUMBER` | Number too large for Desmos. |
 | `E_RANGE` | Range with a zero step. |
-| `E_POINT`, `E_LIST`, `E_INDEX`, `E_MEMBER`, `E_FILTER` | Point/list/index/member/filter restrictions. |
+| `E_POINT`, `E_LIST`, `E_INDEX`, `E_MEMBER`, `E_FILTER` | Point/list/index/member/filter restrictions (including `.x`/`.y` on non-points and `.length`/`.len` on non-lists). |
+| `E_MATRIX` | Matrix/vector misuse (ragged rows, wrong dimensions, invalid indexing or editing, or unsupported matrix operations). |
 | `E_PLOT` | Invalid plot form (graphing `!=`, invalid `for` placement, too many continuous intervals). |
-| `E_TICK` | Invalid tick loop (no assignments, or a variable updated by more than one tick loop). |
+| `E_TICK` | Invalid tick loop (no assignments, or a variable/grid setting updated by more than one tick loop). |
+| `E_COLOR` | Color misuse (used in math, created inside a function, reading channels of a dynamic color, or a tick loop using its own previous color value). |
+| `E_GRID` | Grid misuse (duplicate grid block, missing/invalid bounds or zoom/aspect, invalid option value, reading before the grid block, or an invalid grid update). |
+| `E_STYLE` | Invalid plot style value or duplicate style option. |
+| `E_VERSION` | Unknown language version in a version comment or option. |
 
-## 14. Limitations and Desmos notes
+## 17. Limitations and Desmos notes
 
 Desmoscript intentionally targets **2D Desmos** and stays within what Desmos expressions can express:
 
 - **No recursion.** Desmos functions cannot reference themselves. Use `sum`, `prod`, list comprehensions, or explicit formulas.
-- **No strings, objects, nested lists, or functions as values.** Functions are named and called directly. Only 2D points are supported.
+- **No strings, objects, arbitrary nested lists, or functions as values.** Functions are named and called directly. Only 2D points are supported. Nested list literals are matrices of numbers; vector/matrix dimensions are limited to 32 rows and 32 columns, and matrices cannot be iterated in list comprehensions.
 - **No user-defined local functions.** Blocks contain only `let` and a single `return`; reusable pieces should be top-level `fn`s.
 - **Ticker loops need an initial value.** A variable must be defined with `let` before a `tick` loop can update it, and only one tick loop may update a given variable. Desmos has one ticker per graph, so multiple loops share one ticker and longer intervals are timed with generated timer variables.
 - **No implicit multiplication.** Write `2 * x`, `a * b`, etc. `2x` is a syntax error.
 - **`x` and `y` are reserved** for graph axes at top level. Inside functions and blocks, use them as parameter/local names if you like; inside plots they always refer to the graph axes. `t` is not reserved.
 - **No forward references.** Define variables and functions before using them.
-- **Top-level names are unique.** You cannot redefine `a` on a later line. Update it inside a `tick` loop instead.
+- **Top-level names are unique.** You cannot redefine `a` on a later line. Update numeric variables inside a `tick` loop, or edit a color variable with a bare assignment (`accent = darken(accent, 0.2)`). Matrix and vector variables are the exception: edit them with `A = ...` or `A[row, col] = value` (same size), at the top level or in a tick loop.
+- **Opacity, width, and point size are compile-time values.** Changing a tick-loop variable does not change a plot's opacity or size. Plot colors can be dynamic: a color built from changing variables updates its plot color through the playground. Color definitions are real Desmos color variables and are included when you copy LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not. Choose the color variable in Desmos's color menu for each plot.
+- **One `grid` block.** A grid block must appear before the code that reads or updates it. Bounds need both sides, `zoom` and numeric `aspect` must be positive, and each grid setting can be updated by only one tick loop. `aspect = actual` uses the live graph canvas aspect and makes `grid.aspect` read-only. The CLI uses `1` as the initial actual aspect because it has no canvas. Expressions cannot set the viewport in the full Desmos calculator; the playground applies `grid` to the live graph.
 - **List filters** cannot use `!=` or `not`; rewrite them with equivalent comparisons.
 - **At most one continuous `for` interval per plot** (a range written without a step). Use stepped ranges or lists for discrete loops and grids.
 - **`where` and `for` are mutually exclusive** on one plot, and there is at most one `where` clause.

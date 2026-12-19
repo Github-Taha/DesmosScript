@@ -351,6 +351,8 @@ let s3 = L[L > 25 and L < 50]
 let p = (3, 4)
 let px = p.x
 let py = p.y
+let path = [(n, n^2) for n in 1..5]
+let pathX = path[1].x
 `),
     [
       String.raw`x_{xs}=\left[1,2,3\right]`,
@@ -367,6 +369,33 @@ let py = p.y
       String.raw`p=\left(3,4\right)`,
       String.raw`p_{px}=p.x`,
       String.raw`p_{py}=p.y`,
+      String.raw`p_{path}=\left(\left(n,n^{2}\right)\operatorname{for}n=\left[1...5\right]\right)`,
+      String.raw`p_{pathX}=p_{path}\left[1\right].x`,
+    ],
+  );
+});
+
+test('lists: .length and .len read the list length', () => {
+  assert.deepEqual(
+    lines(String.raw`
+let list = [2, 3, 5, 5]
+let a = list.length
+let b = list.len
+let c = [1, 2, 3].length
+let d = (1..5).len
+let q = [n^2 for n in 1..4].length
+let f = list[1..2].len
+fn g(xs) = xs.length
+`),
+    [
+      String.raw`l_{list}=\left[2,3,5,5\right]`,
+      String.raw`a=\operatorname{length}\left(l_{list}\right)`,
+      String.raw`b=\operatorname{length}\left(l_{list}\right)`,
+      String.raw`c=\operatorname{length}\left(\left[1,2,3\right]\right)`,
+      String.raw`d=\operatorname{length}\left(\left[1...5\right]\right)`,
+      String.raw`q=\operatorname{length}\left(\left(n^{2}\operatorname{for}n=\left[1...4\right]\right)\right)`,
+      String.raw`f=\operatorname{length}\left(l_{list}\left[1...2\right]\right)`,
+      String.raw`g\left(x_{xs}\right)=\operatorname{length}\left(x_{xs}\right)`,
     ],
   );
 });
@@ -397,6 +426,120 @@ let c = L[not (L < 3)]
     String.raw`b=L\left[\left(L\le 2\right)\operatorname{or}\left(L\ge 4\right)\right]`,
     String.raw`c=L\left[L\ge 3\right]`,
   ]);
+});
+
+// ------------------------------------------------------------- matrices
+
+test('matrices and vectors: literals and indexing', () => {
+  assert.deepEqual(lines('let A = [[1, 2], [3, 4]]'), [
+    String.raw`A=\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
+  ]);
+  assert.deepEqual(lines('let v = vector(5, 6, 7)'), [
+    String.raw`v=\begin{bmatrix}5\\6\\7\end{bmatrix}`,
+  ]);
+  assert.deepEqual(lines('let A = [[1, 2], [3, 4]]\nlet out = A[1, 2]'), [
+    String.raw`A=\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
+    String.raw`o_{out}=A\left[1;2\right]`,
+  ]);
+  assert.deepEqual(lines('let v = vector(5, 6)\nlet out = v[2]'), [
+    String.raw`v=\begin{bmatrix}5\\6\end{bmatrix}`,
+    String.raw`o_{out}=v\left[2;1\right]`,
+  ]);
+});
+
+test('matrices and vectors: arithmetic and matrix built-ins', () => {
+  assert.deepEqual(
+    lines('let A = [[1, 2], [3, 4]]\nlet B = [[2, 0], [0, 2]]\nlet C = A * B + A\nlet w = 2 * A - A / 2\nlet P = A ^ 2\nlet N = -A'),
+    [
+      String.raw`A=\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
+      String.raw`B=\begin{bmatrix}2&0\\0&2\end{bmatrix}`,
+      String.raw`C=A\cdot B+A`,
+      String.raw`w=2\cdot A-\frac{A}{2}`,
+      String.raw`P=A^{2}`,
+      String.raw`N=-\left(A\right)`,
+    ],
+  );
+  assert.deepEqual(
+    lines('let A = [[1, 2], [3, 4]]\nlet v = vector(5, 6)\nlet a1 = det(A)\nlet b1 = trace(A)\nlet c1 = rank(A)\nlet d1 = rref(A)\nlet e1 = transpose(A)\nlet f1 = dot(v, v)'),
+    [
+      String.raw`A=\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
+      String.raw`v=\begin{bmatrix}5\\6\end{bmatrix}`,
+      String.raw`a_{a1}=\operatorname{det}\left(A\right)`,
+      String.raw`b_{b1}=\operatorname{trace}\left(A\right)`,
+      String.raw`c_{c1}=\operatorname{rank}\left(A\right)`,
+      String.raw`d_{d1}=\operatorname{rref}\left(A\right)`,
+      String.raw`e_{e1}=\operatorname{transpose}\left(A\right)`,
+      String.raw`f_{f1}=\left(\operatorname{transpose}\left(v\right)\cdot \left(v\right)\right)\left[1;1\right]`,
+    ],
+  );
+  const calc = compile('let A = [[1, 2], [3, 4]]\nlet v = vector(5, 6)\nlet w = A * v\nplot w[2]');
+  assert.equal(calc.ok, true, calc.error);
+  assert.match(calc.text, /w=A\\cdot v/);
+  assert.match(calc.text, /w\\left\[2;1\\right\]/);
+});
+
+test('matrices and vectors: editing values and elements', () => {
+  assert.deepEqual(
+    lines('let A = [[1, 2], [3, 4]]\nA[1, 2] = 10\nplot A[1, 2]'),
+    [
+      String.raw`A=\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
+      String.raw`A_{2}=\begin{bmatrix}A\left[1;1\right]&10\\A\left[2;1\right]&A\left[2;2\right]\end{bmatrix}`,
+      String.raw`A_{2}\left[1;2\right]`,
+    ],
+  );
+  assert.deepEqual(
+    lines('let A = [[1, 2], [3, 4]]\nA = [[5, 6], [7, 8]]\nplot A[1, 1]'),
+    [
+      String.raw`A=\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
+      String.raw`A_{2}=\begin{bmatrix}5&6\\7&8\end{bmatrix}`,
+      String.raw`A_{2}\left[1;1\right]`,
+    ],
+  );
+  assert.deepEqual(
+    lines('let v = vector(5, 6)\nv[2] = 9\nplot v[2]'),
+    [
+      String.raw`v=\begin{bmatrix}5\\6\end{bmatrix}`,
+      String.raw`v_{2}=\begin{bmatrix}v\left[1;1\right]\\9\end{bmatrix}`,
+      String.raw`v_{2}\left[2;1\right]`,
+    ],
+  );
+  const dynamic = lines('let A = [[1, 2], [3, 4]]\nlet k = 2\nA[k, 2] = 9');
+  assert.ok(dynamic[2].includes(String.raw`A\left[2;1\right]&9`));
+});
+
+test('matrices and vectors: tick loops can edit whole values and elements', () => {
+  const element = program('let A = [[1, 2], [3, 4]]\ntick auto {\n  A[1, 1] = A[1, 1] + 1\n}\nplot A[1, 1]');
+  assert.equal(element.ok, true, element.error);
+  assert.equal(
+    element.ticker.handlerLatex,
+    String.raw`A\to \begin{bmatrix}A\left[1;1\right]+1&A\left[1;2\right]\\A\left[2;1\right]&A\left[2;2\right]\end{bmatrix}`,
+  );
+  assert.equal(element.ticker.playing, true);
+  assert.equal(element.ticker.loops[0].updates[0], 'A');
+
+  const whole = program('let A = [[1, 2], [3, 4]]\ntick auto {\n  A = A + [[1, 0], [0, 1]]\n}\nplot A[1, 1]');
+  assert.equal(whole.ok, true, whole.error);
+  assert.equal(
+    whole.ticker.handlerLatex,
+    String.raw`A\to A+\begin{bmatrix}1&0\\0&1\end{bmatrix}`,
+  );
+
+  const local = compile('let A = [[1, 2], [3, 4]]\ntick auto {\n  let B = A\n  B[1, 1] = 9\n  A = B\n}');
+  assert.equal(local.ok, true, local.error);
+  assert.match(local.ticker.handlerLatex, /9/);
+
+  const dynamic = compile('let A = [[1, 2], [3, 4]]\nlet i = 1\ntick auto {\n  i = 3 - i\n  A[i, 1] = A[i, 1] + 1\n}');
+  assert.equal(dynamic.ok, true, dynamic.error);
+  assert.ok(dynamic.ticker.handlerLatex.includes(String.raw`A\left[3-i;1\right]`));
+
+  for (const [source, pattern] of [
+    ['let v = vector(1, 2)\ntick auto {\n  v[1] = v[1] + 1\n}', /v\\to/],
+    ['let A = [[1, 2], [3, 4]]\ntick auto {\n  A[1, 2] = 9\n  A[2, 1] = 8\n}', /9.*8/],
+  ]) {
+    const r = compile(source);
+    assert.equal(r.ok, true, `${source}: ${r.error}`);
+    assert.match(r.ticker.handlerLatex, pattern);
+  }
 });
 
 // ---------------------------------------------------------- sum / prod loops
@@ -479,6 +622,129 @@ plot (t, t^2) for t in 0..1..0.25
   );
 });
 
+test('colors: rgb/color create colors and helpers edit them', () => {
+  const r = program(String.raw`
+let red = rgb(255, 0, 0)
+let dim = darken(red, 0.5)
+let tint = lighten(red, 0.5)
+let alt = color(red.r, red.g + 128, red.b)
+let blended = mix(red, rgb(0, 0, 255), 0.5)
+let copy = red
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(
+    r.lines.map((line) => line.latex),
+    [
+      String.raw`r_{red}=\operatorname{rgb}\left(255,0,0\right)`,
+      String.raw`d_{dim}=\operatorname{rgb}\left(128,0,0\right)`,
+      String.raw`t_{tint}=\operatorname{rgb}\left(255,128,128\right)`,
+      String.raw`a_{alt}=\operatorname{rgb}\left(255,128,0\right)`,
+      String.raw`b_{blended}=\operatorname{rgb}\left(128,0,128\right)`,
+      String.raw`c_{copy}=\operatorname{rgb}\left(255,0,0\right)`,
+    ],
+  );
+  assert.deepEqual(r.symbols.red, { kind: 'color', desmos: 'r_{red}', color: '#ff0000' });
+  assert.equal(r.symbols.dim.color, '#800000');
+  assert.equal(r.symbols.dim.desmos, 'd_{dim}');
+  assert.equal(r.symbols.tint.color, '#ff8080');
+  assert.equal(r.symbols.alt.color, '#ff8000');
+  assert.equal(r.symbols.blended.color, '#800080');
+  assert.equal(r.symbols.copy.color, '#ff0000');
+  assert.equal(r.desmosNames.size, 6);
+  assert.equal(r.desmosNames.get('red'), 'r_{red}');
+});
+
+test('colors: hsv creates colors and exposes h/s/v channels', () => {
+  const r = program(String.raw`
+let sky = hsv(210, 50, 80)
+let green = hsv(120, 100, 100)
+let wrapped = hsv(-120, 100, 100)
+let clamped = hsv(0, 150, 120)
+let hue = sky.h
+let sat = sky.s
+let val = sky.v
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.symbols.sky.color, '#6699cc');
+  assert.equal(r.symbols.green.color, '#00ff00');
+  assert.equal(r.symbols.wrapped.color, '#0000ff');
+  assert.equal(r.symbols.clamped.color, '#ff0000');
+  assert.deepEqual(r.lines.map((line) => line.latex), [
+    String.raw`s_{sky}=\operatorname{hsv}\left(210,0.5,0.8\right)`,
+    String.raw`g_{green}=\operatorname{hsv}\left(120,1,1\right)`,
+    String.raw`w_{wrapped}=\operatorname{hsv}\left(240,1,1\right)`,
+    String.raw`c_{clamped}=\operatorname{hsv}\left(0,1,1\right)`,
+    'h_{hue}=210',
+    's_{sat}=50',
+    'v_{val}=80',
+  ]);
+});
+
+test('colors: bare assignment edits a color for later plots', () => {
+  const r = program(String.raw`
+let accent = color(255, 0, 0)
+plot y = x^2 with color = accent
+accent = darken(accent, 0.5)
+plot y = x with color = accent
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.lines.length, 4);
+  assert.equal(r.lines[0].latex, String.raw`a_{accent}=\operatorname{rgb}\left(255,0,0\right)`);
+  assert.equal(r.lines[1].style.color, '#ff0000');
+  assert.equal(r.lines[2].latex, String.raw`a_{accent2}=\operatorname{rgb}\left(128,0,0\right)`);
+  assert.equal(r.lines[3].style.color, '#800000');
+  assert.equal(r.symbols.accent.color, '#800000');
+  assert.equal(r.symbols.accent.desmos, 'a_{accent2}');
+});
+
+test('plot styles: color, opacities, width, point size, line style, and constants', () => {
+  const r = program(String.raw`
+let accent = rgb(45, 112, 179)
+let opacity = 0.75
+plot y = sin(x) with color = accent, fill = 0.2, outline = opacity, width = 3, lineStyle = dashed
+plot (x, x^2) with pointSize = 12, pointOpacity = 0.8
+plot y = x
+`);
+  assert.equal(r.ok, true, r.error);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.deepEqual(plots[0].style, {
+    color: '#2d70b3',
+    fillOpacity: 0.2,
+    lineOpacity: 0.75,
+    lineWidth: 3,
+    lineStyle: 'dashed',
+  });
+  assert.deepEqual(plots[1].style, { pointSize: 12, pointOpacity: 0.8 });
+  assert.equal(plots[2].style, undefined);
+});
+
+test('errors: color values and plot styles', () => {
+  const cases = [
+    ['plot y = x with color = 5', 'E_STYLE', /needs a color/],
+    ['plot y = x with fill = 1.2', 'E_STYLE', /between 0 and 1/],
+    ['plot y = x with outline = -0.1', 'E_STYLE', /between 0 and 1/],
+    ['plot y = x with width = 0', 'E_STYLE', /greater than 0/],
+    ['plot y = x with fill = 0.2, fillOpacity = 0.3', 'E_STYLE', /set more than once/],
+    ['plot y = x with lineStyle = wavy', 'E_STYLE', /solid, dashed, or dotted/],
+    ['let c = rgb(255, 0, 0)\nplot y = c * x', 'E_COLOR', /cannot be used in a math expression/],
+    ['let c = rgb(255, 0, 0)\nlet a = c.x', 'E_MEMBER', /only '.r', '.g', '.b', '.h', '.s', and '.v'/],
+    ['let c = rgb(255, 0, 0)\ntick t { c = c }', 'E_COLOR', /cannot be changed by a tick loop/],
+    ['fn f(x) = rgb(1, 2, 3)', 'E_COLOR', /only be created at the top level/],
+    ['let c = rgb(255, 0, 0)\nc = 4', 'E_COLOR', /can only be assigned another color/],
+    ['let o = sin(1)\nplot y = x with fill = o', 'E_STYLE', /must be a fixed number/],
+    ['let rgb = 2', 'E_NAME', /built-in/],
+    ['let hsv = 2', 'E_NAME', /built-in/],
+    ['let c = rgb(1, 2)', 'E_ARITY', /expects 3 arguments/],
+    ['let c = hsv(1, 2)', 'E_ARITY', /expects 3 arguments/],
+    ['let c = rgb(1, 2, 3)\nplot y = x with color = c, fill = 0.2, fillOpacity = 0.4', 'E_STYLE', /set more than once/],
+  ];
+  for (const [source, code, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, code, source);
+    assert.match(err.message, pattern, source);
+  }
+});
+
 test('plots: for can iterate a list and where can use complex logic', () => {
   assert.deepEqual(
     lines(String.raw`
@@ -542,6 +808,121 @@ plot y = smoothstep(x) where -1 <= x <= 2
   assert.equal(r.error, null);
 });
 
+test('logs: log statements report values without adding Desmos rows', () => {
+  const r = compile('let a = 2\nlet b = 3\nlog a, b, a + b');
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.lines.length, 2);
+  assert.deepEqual(r.logs, [
+    { name: 'a', kind: 'number', latex: 'a', value: 2, sourceLine: 3 },
+    { name: 'b', kind: 'number', latex: 'b', value: 3, sourceLine: 3 },
+    { name: 'a + b', kind: 'number', latex: 'a+b', value: 5, sourceLine: 3 },
+  ]);
+});
+
+test('logs: lists, points, matrices, vectors, colors, and unknown expressions', () => {
+  const r = compile(
+    'let xs = [1, 2, 3]\nlet p = (3, 4)\nlet A = [[1, 2], [3, 4]]\nlet v = vector(1, 2)\nlet c = rgb(3, 2, 1)\nlog xs, xs.length, p, p.x, A, A[2, 1], v, c\nlog sin(0)',
+  );
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.logs.length, 9);
+  assert.deepEqual(r.logs[0], {
+    name: 'xs',
+    kind: 'list',
+    latex: 'x_{xs}',
+    value: [1, 2, 3],
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[1], {
+    name: 'xs.length',
+    kind: 'number',
+    latex: String.raw`\operatorname{length}\left(x_{xs}\right)`,
+    value: 3,
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[2], {
+    name: 'p',
+    kind: 'point',
+    latex: 'p',
+    value: [3, 4],
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[3], {
+    name: 'p.x',
+    kind: 'number',
+    latex: 'p.x',
+    value: 3,
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[4], {
+    name: 'A',
+    kind: 'matrix',
+    latex: 'A',
+    value: [[1, 2], [3, 4]],
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[5], {
+    name: 'A[2, 1]',
+    kind: 'number',
+    latex: String.raw`A\left[2;1\right]`,
+    value: 3,
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[6], {
+    name: 'v',
+    kind: 'vector',
+    latex: 'v',
+    value: [[1], [2]],
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[7], {
+    name: 'c',
+    kind: 'color',
+    latex: String.raw`\operatorname{rgb}\left(3,2,1\right)`,
+    value: '#030201',
+    color: '#030201',
+    sourceLine: 6,
+  });
+  assert.deepEqual(r.logs[8], {
+    name: 'sin(0)',
+    kind: 'number',
+    latex: String.raw`\sin\left(0\right)`,
+    value: null,
+    sourceLine: 7,
+  });
+});
+
+test('logs: tick logs record the loop and live variable expressions', () => {
+  const r = compile('let angle = 0\ntick orbit auto {\n  angle = angle + 1\n  log angle, angle + 1\n}');
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.logs, [
+    {
+      name: 'angle',
+      kind: 'number',
+      latex: 'a_{angle}',
+      value: 0,
+      sourceLine: 4,
+      loop: 'orbit',
+    },
+    {
+      name: 'angle + 1',
+      kind: 'number',
+      latex: 'a_{angle}+1',
+      value: 1,
+      sourceLine: 4,
+      loop: 'orbit',
+    },
+  ]);
+});
+
+test('logs: log(x) inside expressions stays the base-10 logarithm', () => {
+  const r = compile('let a = log(100)\nlog a');
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.lines[0].latex, String.raw`a=\log\left(100\right)`);
+  assert.equal(r.logs.length, 1);
+  assert.equal(r.logs[0].name, 'a');
+  assert.equal(r.logs[0].latex, 'a');
+});
+
 test('compile results include text, lines, symbols, and desmosNames', () => {
   const r = compile('let a = 1\nfn f(x) = a * x');
   assert.equal(r.ok, true);
@@ -583,7 +964,13 @@ tick auto {
 }
 `);
   assert.equal(r.ok, true, r.error);
-  assert.deepEqual(r.lines.map((l) => l.latex), ['a=0']);
+  assert.deepEqual(r.lines.map((l) => l.latex), ['a=0', r.ticker.handlerLatex]);
+  assert.deepEqual(r.lines[1], {
+    latex: r.ticker.handlerLatex,
+    kind: 'ticker',
+    sourceLine: 4,
+    note: 'ticker handler',
+  });
   assert.deepEqual(r.ticker, {
     handlerLatex: String.raw`a\to a+1`,
     minStepLatex: '0',
@@ -639,9 +1026,18 @@ tick slow every 250 ms delay 1 s {
   assert.equal(r.ok, true, r.error);
   assert.deepEqual(
     r.lines.map((l) => l.latex),
-    ['a=0', 'b=0', String.raw`s_{slowDelayClock}=0`, String.raw`s_{slowEveryClock}=0`],
+    [
+      'a=0',
+      'b=0',
+      String.raw`s_{slowDelayClock}=0`,
+      String.raw`s_{slowEveryClock}=0`,
+      r.ticker.handlerLatex,
+    ],
   );
   assert.equal(r.lines[2].note, "ticker timer for loop 'slow'");
+  assert.equal(r.lines[4].kind, 'ticker');
+  assert.equal(r.lines[4].sourceLine, 5);
+  assert.equal(r.lines[4].note, 'ticker handler');
   assert.equal(r.ticker.minStepLatex, '100');
   assert.equal(r.ticker.playing, true);
   assert.deepEqual(
@@ -768,11 +1164,18 @@ test('errors: recursion, calls, and arity', () => {
 
 test('errors: list, point, range, and plot restrictions', () => {
   const cases = [
-    ['let a = [[1, 2]]', 'E_LIST', /lists cannot contain other lists/],
+    ['let a = [[1, 2], 3]', 'E_MATRIX', /matrix must be a list of rows/],
     ['let a = [[n] for n in 1..3]', 'E_LIST', /comprehension body must be a number or a point/],
     ['let a = [1..3, 4]', 'E_LIST', /lists cannot contain other lists/],
     ['let p = (1, 2, 3)', 'E_POINT', /a point needs exactly two coordinates/],
     ['let p = (1, 2)\nlet z = p.z', 'E_MEMBER', /only '\.x' and '\.y'/],
+    ['let a = 2\nlet b = a.x', 'E_MEMBER', /'\.x' only works on a point, but 'a' is a number/],
+    ['let p = (1, 2)\nlet q = p.x\nlet r = q.y', 'E_MEMBER', /'\.y' only works on a point, but 'q' is a number/],
+    ['let L = [1, 2, 3]\nlet a = L.y', 'E_MEMBER', /'\.y' only works on a point, but 'L' is a list/],
+    ['let a = 2\nlet b = a.length', 'E_MEMBER', /'\.length' only works on a list, but 'a' is a number/],
+    ['let p = (1, 2)\nlet b = p.len', 'E_MEMBER', /'\.len' only works on a list, but 'p' is a point/],
+    ['plot y = x\nplot x.y', 'E_MEMBER', /'\.y' only works on a point, but 'x' is a number/],
+    ['let a = 2\nlet b = a.x.y', 'E_MEMBER', /'\.x' only works on a point, but 'a' is a number/],
     ['let L = [1, 2, 3]\nlet a = L[L != 2]', 'E_FILTER', /cannot filter a list with this condition/],
     ['let L = [1, 2, 3]\nlet a = L[1..3..1]', 'E_INDEX', /List slices do not take a step/],
     ['let a = 1..5..0', 'E_RANGE', /range step cannot be zero/],
@@ -782,6 +1185,42 @@ test('errors: list, point, range, and plot restrictions', () => {
     ['plot (x, y) for x in 0..1, y in 0..1', 'E_PLOT', /only parameterize a 2D plot with one continuous interval/],
     ['plot (x, y) for x in 0..1, y in 0..1 for t in 0..2', 'E_PLOT', /one continuous interval/],
     ['plot y = x where x > 0 for t in 0..1', 'E_PARSE', /cannot use both 'where' and 'for'/],
+  ];
+  for (const [source, code, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, code, source);
+    assert.match(err.message, pattern, source);
+  }
+});
+
+test('errors: matrix and vector restrictions', () => {
+  const cases = [
+    ['let A = [[1, 2], [3]]', 'E_MATRIX', /same number of columns/],
+    ['let A = [[[1]]]', 'E_MATRIX', /Nested matrices/],
+    ['let A = [[(1, 2)]]', 'E_MATRIX', /Matrix entries need numbers/],
+    ['let A = [[1, 2], [3, 4]]\nlet out = A[1]', 'E_MATRIX', /needs a row and column/],
+    ['let A = [[1, 2], [3, 4]]\nlet out = A[1..2, 1]', 'E_INDEX', /Matrix slices are not supported/],
+    ['let v = vector(1, 2)\nlet out = v[1, 2]', 'E_MATRIX', /has one index/],
+    ['let xs = [1, 2]\nlet out = xs[1, 2]', 'E_INDEX', /list has one index/],
+    ['let A = [[1, 2], [3, 4]]\nlet B = [[1, 2, 3]]\nlet C = A * B', 'E_MATRIX', /inner dimensions do not match/],
+    ['let A = [[1, 2], [3, 4]]\nlet B = [[1, 2]]\nlet C = A + B', 'E_MATRIX', /sizes must match/],
+    ['let A = [[1, 2], [3, 4]]\nlet d = det(A + 1)', 'E_MATRIX', /Cannot add/],
+    ['let A = [[1, 2]]\nlet d = det(A)', 'E_MATRIX', /needs a square matrix/],
+    ['let A = [[1, 2], [3, 4]]\nlet B = A / A', 'E_MATRIX', /Cannot divide by a matrix/],
+    ['let A = [[1, 2], [3, 4]]\nlet B = A ^ 0.5', 'E_MATRIX', /integer power/],
+    ['let v = vector(1, 2)\nlet B = v ^ 2', 'E_MATRIX', /vector cannot be raised/],
+    ['let A = [[1, 2], [3, 4]]\nA[3, 1] = 5', 'E_MATRIX', /outside 1\.\.2/],
+    ['let A = [[1, 2], [3, 4]]\nA[1, 2] = (1, 2)', 'E_MATRIX', /needs a number/],
+    ['let A = [[1, 2], [3, 4]]\nA = [[1, 2]]', 'E_MATRIX', /size 2×2|needs a 2×2 matrix/],
+    ['let A = [[1, 2], [3, 4]]\nA = vector(1, 2)', 'E_MATRIX', /only be assigned a 2×2 matrix/],
+    ['let a = 1\na[1] = 2', 'E_MATRIX', /elements cannot be edited/],
+    ['let v = vector()', 'E_ARITY', /expects at least 1 number/],
+    ['let vector = 1', 'E_NAME', /built-in/],
+    [
+      'let A = [[1, 2], [3, 4]]\ntick auto {\n  A[1, 1] = 5\n}\ntick auto {\n  A[1, 2] = 6\n}',
+      'E_TICK',
+      /already updated/,
+    ],
   ];
   for (const [source, code, pattern] of cases) {
     const err = compileError(source);
@@ -806,4 +1245,297 @@ test('errors: suggestName works for longer names and stays quiet for short unrel
   assert.match(compileError('let amplitude = 1\nlet b = amplitud').message, /Did you mean 'amplitude'\?/);
   assert.doesNotMatch(compileError('let a = 1\nlet b = c').message, /Did you mean/);
   assert.doesNotMatch(compileError('let a = 1\nlet b = q').message, /Did you mean/);
+});
+
+// --------------------------------------------------------------------- grid
+
+test('grid: static settings compile into result.grid without adding equation rows', () => {
+  const r = program(`grid {
+  xMin = -6
+  xMax = 6
+  yMin = -4
+  yMax = 4
+  zoom = 2
+  aspect = 16 / 9
+  showGrid = false
+  xAxis = true
+  yAxis = false
+  arrows = both
+}
+plot y = x`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.lines.map((line) => line.latex), ['y=x']);
+  assert.deepEqual(r.grid.helpers, []);
+  assert.deepEqual(r.grid.options, {
+    left: { value: -6 },
+    right: { value: 6 },
+    bottom: { value: -4 },
+    top: { value: 4 },
+    zoom: { value: 2 },
+    aspect: { value: 16 / 9 },
+    showGrid: { value: false },
+    xAxis: { value: true },
+    yAxis: { value: false },
+    arrows: { mode: 'BOTH' },
+  });
+
+  const aliased = program('grid { left = 0; right = 10; bottom = -5; top = 5 }\nplot y = x');
+  assert.equal(aliased.ok, true, aliased.error);
+  assert.deepEqual(aliased.grid.options.left, { value: 0 });
+  assert.deepEqual(aliased.grid.options.right, { value: 10 });
+  assert.deepEqual(aliased.grid.options.bottom, { value: -5 });
+  assert.deepEqual(aliased.grid.options.top, { value: 5 });
+  assert.equal(program('let a = 1').grid, null);
+});
+
+test('grid: settings can be read as expressions', () => {
+  const r = program(`grid {
+  x = 0..10
+  y = 0..5
+}
+let ratio = grid.aspect
+let left = grid.left
+let right = grid.right
+let bottom = grid.bottom
+let top = grid.top
+let zoom = grid.zoom
+let xAxis = grid.xAxis
+let yAxis = grid.yAxis
+let showGrid = grid.showGrid
+let arrows = grid.arrows`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(
+    r.lines.map((line) => line.latex),
+    [
+      'r_{ratio}=2',
+      'l_{left}=0',
+      'r_{right}=10',
+      'b_{bottom}=0',
+      't_{top}=5',
+      'z_{zoom}=1',
+      'x_{xAxis}=1',
+      'y_{yAxis}=1',
+      's_{showGrid}=1',
+      'a_{arrows}=0',
+    ],
+  );
+
+  const configured = program(
+    'grid { x = -5..5; y = -2..2; aspect = 4; showGrid = false; arrows = both }\nlet ratio = grid.aspect\nlet gridOn = grid.showGrid\nlet arrows = grid.arrows',
+  );
+  assert.equal(configured.ok, true, configured.error);
+  assert.deepEqual(
+    configured.lines.map((line) => line.latex),
+    ['r_{ratio}=4', 'g_{gridOn}=0', 'a_{arrows}=1'],
+  );
+});
+
+test('grid: dynamic settings follow variables and ticker updates', () => {
+  const r = program(`let a = 0
+grid {
+  x = a - 5..a + 5
+  y = -3..3
+  zoom = a + 2
+  showGrid = a > 0
+  arrows = a > 0
+}
+tick auto {
+  a = a + 1
+}
+plot y = x`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.grid.options.left, { dynamic: true, latex: 'a-5', initial: -5 });
+  assert.deepEqual(r.grid.options.right, { dynamic: true, latex: 'a+5', initial: 5 });
+  assert.deepEqual(r.grid.options.bottom, { value: -3 });
+  assert.deepEqual(r.grid.options.top, { value: 3 });
+  assert.equal(r.grid.options.zoom.dynamic, true);
+  assert.equal(r.grid.options.zoom.latex, 'a+2');
+  assert.equal(r.grid.options.zoom.initial, 2);
+  assert.equal(r.grid.options.showGrid.dynamic, true);
+  assert.match(r.grid.options.showGrid.latex, /a>0/);
+  assert.equal(r.grid.options.arrows.dynamic, true);
+  assert.equal(r.ticker.loops[0].updates[0], 'a');
+});
+
+test('grid: direct tick updates create hidden helpers and ticker actions', () => {
+  const r = program(`grid {
+  x = -5..5
+  y = -3..3
+  zoom = 1
+}
+tick zoomIn auto every 100 ms {
+  grid.zoom = grid.zoom + 0.05
+}`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.grid.helpers, [
+    { desmos: 'g_{gridZoom}', latex: 'g_{gridZoom}=1' },
+  ]);
+  assert.deepEqual(r.grid.options.zoom, {
+    dynamic: true,
+    latex: 'g_{gridZoom}',
+    initial: 1,
+  });
+  assert.equal(r.ticker.loops[0].updates[0], 'grid.zoom');
+  assert.equal(r.ticker.handlerLatex, String.raw`g_{gridZoom}\to g_{gridZoom}+0.05`);
+  assert.equal(r.lines.some((line) => line.kind === 'grid' || line.latex.includes('g_{gridZoom}=1')), false);
+});
+
+test('grid: aspect = actual tracks the live canvas aspect', () => {
+  const r = program(`grid {
+  x = -5..5
+  aspect = actual
+}
+let ratio = grid.aspect
+plot y = x`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.grid.options.aspect, {
+    actual: true,
+    latex: 'g_{gridAspect}',
+    initial: 1,
+  });
+  assert.deepEqual(r.grid.options.left, { value: -5 });
+  assert.deepEqual(r.grid.options.right, { value: 5 });
+  assert.equal(r.grid.options.bottom, undefined);
+  assert.equal(r.grid.options.top, undefined);
+  assert.deepEqual(r.grid.helpers, [
+    { desmos: 'g_{gridAspect}', latex: 'g_{gridAspect}=1', role: 'aspect' },
+  ]);
+  assert.deepEqual(r.lines.map((line) => line.latex), ['r_{ratio}=g_{gridAspect}', 'y=x']);
+
+  const auto = program('grid { y = -3..3; aspect = auto }\nplot y = x');
+  assert.equal(auto.ok, true, auto.error);
+  assert.equal(auto.grid.options.aspect.actual, true);
+  assert.deepEqual(auto.grid.options.bottom, { value: -3 });
+  assert.deepEqual(auto.grid.options.top, { value: 3 });
+  assert.equal(auto.grid.options.left, undefined);
+  assert.equal(auto.grid.options.right, undefined);
+});
+
+test('grid: errors use E_GRID and E_TICK with helpful messages', () => {
+  const cases = [
+    ['grid { xMin = -5 }', 'E_GRID', /Grid x bounds need both sides/],
+    ['grid { yMax = 5 }', 'E_GRID', /Grid y bounds need both sides/],
+    ['grid { xMin = 5; xMax = 1 }', 'E_GRID', /Grid xMin must be less than xMax/],
+    ['grid { yMin = 5; yMax = 1 }', 'E_GRID', /Grid yMin must be less than yMax/],
+    ['grid { zoom = 0 }', 'E_GRID', /Grid zoom must be greater than 0/],
+    ['grid { aspect = -1 }', 'E_GRID', /Grid aspect must be greater than 0/],
+    ['grid { aspect = actual; x = -1..1 }\ntick auto { grid.aspect = 2 }', 'E_GRID', /grid\.aspect is read-only when aspect = actual/],
+    ['grid { left = 1; xMin = 2; right = 3 }', 'E_GRID', /Grid option 'xMin' is set more than once/],
+    ['grid { foo = 1 }', 'E_GRID', /Unknown grid option 'foo'/],
+    ['grid { arrows = sideways }', 'E_GRID', /Grid arrows must be true, false, none, positive, or both/],
+    ['let w = grid.left\nlet a = 1\ngrid { x = -1..1 }', 'E_GRID', /No grid is defined yet/],
+    ['grid { x = -1..1 }\ngrid { x = -2..2 }', 'E_GRID', /Only one grid block is allowed/],
+    ['grid { x = -1..1 }\ntick auto { grid.foo = 2 }', 'E_GRID', /grid has no setting 'foo'/],
+    ['grid { x = -1..1 }\ntick auto { grid = 2 }', 'E_NAME', /'grid' is built-in/],
+    ['let g = grid', 'E_GRID', /'grid' is a settings block/],
+    ['grid { x = -1..1 }\ntick a auto { grid.zoom = 2 }\ntick b auto { grid.zoom = 3 }', 'E_TICK', /already updated by tick loop/],
+  ];
+  for (const [source, code, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, code, source);
+    assert.match(err.message, pattern, source);
+  }
+});
+
+// ------------------------------------------------------------------- colors
+
+test('colors: dynamic channels follow variables and ticker updates', () => {
+  const r = program(`let hue = 0
+let c = hsv(hue, 80, 90)
+tick spin auto every 50 ms {
+  hue = hue + dt / 20
+}
+plot y = sin(x) with color = c`);
+  assert.equal(r.ok, true, r.error);
+  assert.ok(
+    r.lines.some((line) => line.latex === String.raw`c=\operatorname{hsv}\left(h_{hue},0.8,0.9\right)`),
+    'color definition becomes a Desmos color variable',
+  );
+  const plot = r.lines.find((line) => line.kind === 'plot');
+  assert.equal(plot.style.colorDynamic.op, 'hsv');
+  assert.deepEqual(plot.style.colorDynamic.channels[0], {
+    kind: 'expr',
+    latex: 'h_{hue}',
+    initial: 0,
+  });
+  assert.deepEqual(plot.style.colorDynamic.channels[1], { kind: 'const', value: 80 });
+  assert.equal(typeof plot.style.color, 'string');
+  assert.deepEqual(r.symbols.c, {
+    kind: 'color',
+    desmos: 'c',
+    dynamic: true,
+    color: plot.style.color,
+  });
+});
+
+test('colors: mix, lighten, and darken accept changing amounts', () => {
+  const r = program(`let amount = 0.25
+let base = rgb(255, 0, 0)
+let blend = mix(base, rgb(0, 0, 255), amount)
+let bright = lighten(base, amount)
+let dark = darken(base, amount)
+tick auto {
+  amount = amount + 0.1
+}
+plot y = x with color = blend
+plot y = x^2 with color = bright
+plot y = x^3 with color = dark`);
+  assert.equal(r.ok, true, r.error);
+  const colorLines = r.lines.filter((line) => line.kind === 'let' && /^[bdl]_\{/.test(line.latex));
+  assert.ok(colorLines.length >= 4);
+  assert.ok(
+    r.lines.some((line) => line.latex.startsWith(String.raw`b_{blend}=\operatorname{rgb}\left(`)),
+    'dynamic mix compiles to a real Desmos rgb color variable',
+  );
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.deepEqual(plots.map((line) => line.style.colorDynamic.op), ['mix', 'lighten', 'darken']);
+  assert.deepEqual(plots[0].style.colorDynamic.amount, {
+    kind: 'expr',
+    latex: 'a_{amount}',
+    initial: 0.25,
+  });
+  assert.equal(plots[1].style.colorDynamic.amount.kind, 'expr');
+  assert.equal(plots[2].style.colorDynamic.amount.kind, 'expr');
+});
+
+test('colors: a tick loop can reassign a color variable', () => {
+  const r = program(`let hue = 0
+let accent = rgb(255, 0, 0)
+tick spin auto every 50 ms {
+  hue = hue + 1
+  accent = hsv(hue, 80, 90)
+}
+plot y = x with color = accent`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.ticker.loops[0].colorUpdates, ['accent']);
+  assert.equal(r.ticker.loops[0].updates[0], 'hue');
+  assert.equal(r.ticker.handlerLatex, String.raw`h_{hue}\to h_{hue}+1`);
+  assert.ok(
+    r.lines.some((line) => line.latex === String.raw`a_{accent2}=\operatorname{hsv}\left(h_{hue},0.8,0.9\right)`),
+    'tick color reassignment becomes a new Desmos color variable',
+  );
+  const plot = r.lines.find((line) => line.kind === 'plot');
+  assert.equal(plot.style.colorDynamic.op, 'hsv');
+  assert.equal(plot.style.colorDynamic.channels[0].latex, 'h_{hue}');
+  assert.equal(r.symbols.accent.dynamic, true);
+  assert.equal(r.symbols.accent.desmos, 'a_{accent2}');
+});
+
+test('colors: dynamic color restrictions report E_COLOR', () => {
+  const cases = [
+    [
+      'let hue = 0\nlet c = hsv(hue, 50, 50)\ntick auto { hue = hue + 1 }\nlet r = c.r',
+      /Color channels like '\.r' need a fixed color/,
+    ],
+    [
+      'let c = rgb(255, 0, 0)\ntick auto { c = darken(c, 0.2) }',
+      /cannot be changed by a tick loop using its own previous value/,
+    ],
+    ['fn f(x) = rgb(x, 0, 0)', /Colors can only be created at the top level and in tick loops/],
+  ];
+  for (const [source, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, 'E_COLOR', source);
+    assert.match(err.message, pattern, source);
+  }
 });

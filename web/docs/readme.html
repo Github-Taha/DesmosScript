@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Desmoscript overview, quick start, language tour, and project layout." />
+    <title>Desmoscript · Desmoscript</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1c17'/%3E%3Cpath d='M10 44c8-22 16-28 22-18s14 8 22-12' fill='none' stroke='%235eead4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../docs.css" />
+  </head>
+  <body class="docs-page">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="Desmoscript playground">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="9" fill="#0e1c17" />
+            <path d="M5 25c4.5-12.5 9-16 12.5-10.5S24 19 31 7.5" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" />
+            <circle cx="11" cy="25" r="2.2" fill="#f4b860" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Desmoscript</span>
+          <span class="brand-tag">write math · get Desmos</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a class="btn btn-ghost" href="../index.html">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5 10 4l6 11.5M6.4 11.5h7.2"/></svg>
+          Playground
+        </a>
+        <a class="btn btn-dark" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">
+          Open Desmos
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <div class="docs-layout">
+      <aside class="docs-sidebar" aria-label="On this page">
+        <div class="docs-side-card">
+          <span class="docs-side-title">Versions</span>
+          <nav class="docs-toc docs-version-nav" aria-label="Documentation versions">
+            <a href="v1.0.html">v1.0</a>
+            <a href="v1.1.html">v1.1</a>
+            <a href="v1.2.html">v1.2</a>
+            <a href="v1.3.html">v1.3</a>
+            <a href="v1.4.html">v1.4</a>
+            <a href="v1.5.html">v1.5</a>
+            <a href="v1.6.html">v1.6</a>
+            <a href="v1.7.html">v1.7</a>
+            <a href="v1.8.html">v1.8</a>
+            <a href="v1.9.html">v1.9</a>
+            <a href="v1.10.html">v1.10</a>
+          </nav>
+          <span class="docs-side-title docs-side-title-sep">On this page</span>
+          <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#quick-start">Quick start</a>
+            <a href="#versions-and-older-programs">Versions and older programs</a>
+            <a href="#a-taste-of-the-language">A taste of the language</a>
+            <a href="#examples">Examples</a>
+            <a href="#language-overview">Language overview</a>
+            <a href="#project-layout">Project layout</a>
+            <a href="#library-api">Library API</a>
+            <a href="#testing">Testing</a>
+            <a href="#how-it-works">How it works</a>
+            <a href="#license">License</a>
+          </nav>
+          <div class="docs-side-foot">
+            <span>Desmoscript v1.10</span>
+            <a href="index.html">All version docs</a>
+            <a href="../docs.html">Current reference (v1.10)</a>
+            <a href="../index.html">Playground</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="docs-main">
+        <header class="docs-hero">
+          <span class="eyebrow">Overview</span>
+          <h1>Desmoscript</h1>
+          <div class="docs-hero-actions">
+            <a class="btn btn-primary" href="../index.html">Open the playground</a>
+            <a class="btn btn-outline" href="index.html">All version docs</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.10)</a>
+          </div>
+        </header>
+
+        <section class="docs-section">
+<p><strong>Desmoscript v1.10 · Write math, get Desmos equations.</strong></p>
+<p>Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the <a href="https://www.desmos.com/calculator">Desmos Graphing Calculator</a>. Write readable programs with named variables, functions, pieces, lists, matrices, vectors, loops, and ticker-driven live variables — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.</p>
+<p>No runtime, no libraries, no dependencies. The compiler is plain JavaScript (ES modules) and runs in Node.js and in the browser.</p>
+<p><img src="../../docs/playground.png" alt="Desmoscript playground" /></p>
+</section>
+<section class="docs-section" id="quick-start">
+<h2>Quick start</h2>
+<p>You need <strong>Node.js 18 or newer</strong>. There is nothing to install.</p>
+<pre class="docs-code is-output"><code>cd desmos-lang
+npm start
+# → Desmoscript playground running at http://localhost:5173/web/</code></pre>
+<p>Open <a href="http://localhost:5173/web/">http://localhost:5173/web/</a>, open the <strong>Load example</strong> bar at the top of the editor to pick an example, and edit. Use <strong>Import</strong> and <strong>Export</strong> in the editor header to load a <code>.desmo</code> file or save the current program. The program compiles as you type (or press <strong>Ctrl/⌘ + Enter</strong>): generated LaTeX appears in the middle pane, the <strong>Debug console</strong> shows any <code>log</code> values, and the <strong>Live graph</strong> on the right draws your <code>plot</code> statements in an embedded Desmos calculator. Recompiling or pressing <strong>Reset</strong> resets Desmos variables and ticker values to their original source values. Use the <strong>−</strong> button in any pane header to minimize that pane. To use the full calculator, click <strong>Copy all equations</strong> and paste into <a href="https://www.desmos.com/calculator">desmos.com/calculator</a>. Use <strong>Output tab</strong> in the header to open the equations and live graph in a separate tab; edits in the editor tab appear there live. (The playground is served by a tiny local static server because browsers won't load ES modules from <code>file://</code>.)</p>
+<h3 id="the-live-graph-and-your-desmos-api-key">The live graph and your Desmos API key</h3>
+<p>The playground loads the <a href="https://www.desmos.com/api">Desmos API</a> in the browser to draw the graph. Configuration lives in <code>web/config.js</code>:</p>
+<ul class="docs-list">
+<li><code>DESMOS_API_KEY</code> — the Desmos API key (a working key is already filled in). You can also override it per page load with <code>?apiKey=YOUR_KEY</code>.</li>
+<li><code>DESMOS_API_VERSION</code> — the API script version (currently <code>v1.13</code>).</li>
+</ul>
+<p>Desmos API keys are client-side by design, so there is no server to configure. Definition rows (<code>let</code>, <code>fn</code>, and generated helpers) are loaded into the calculator so plots can use them, but only <code>plot</code> rows are drawn; that keeps helper and function graphs from cluttering the picture. Every expression stays copyable for pasting into the full calculator, where you can also click a <code>let</code> row to make it a slider.</p>
+<p>If the Desmos script can't load (offline, blocked, or an invalid key), the graph pane shows a <strong>Try again</strong> button and the rest of the playground — compiling, copying, and error messages — keeps working. The bundled key is a Desmos trial key, so Desmos may show a small &quot;Desmos Trial Key&quot; notice inside the graph; dismiss it with its ×. For production use, supply your own key in <code>web/config.js</code> or via <code>?apiKey=</code>.</p>
+<h3 id="from-the-command-line">From the command line</h3>
+<pre class="docs-code is-output"><code># Compile a file to Desmos-ready LaTeX
+node src/cli.js examples/wave.desmo
+
+# Or use the npm script
+npm run compile -- examples/wave.desmo --check
+
+# Read from stdin
+echo 'plot y = x^2' | node src/cli.js -</code></pre>
+<p>Output:</p>
+<pre class="docs-code is-output"><code>a_{amplitude}=2
+f_{frequency}=1.5
+d_{damping}=0.15
+w_{wave}\left(x\right)=a_{amplitude}\cdot e^{\left(-d_{damping}\right)\cdot x}\cdot \sin\left(f_{frequency}\cdot x\right)
+y=w_{wave}\left(x\right)\left\{0\le x\le 4\cdot \pi\right\}
+y=a_{amplitude}\cdot \cos\left(f_{frequency}\cdot x\right)\left\{0\le x\le 4\cdot \pi\right\}</code></pre>
+<p>Select all of the output, copy it, and paste into any empty expression row in Desmos. Each source-level definition or plot becomes one Desmos expression.</p>
+<p>CLI options:</p>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Option</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--lang-version &lt;v&gt;</code></td><td>Compile with a specific language version (<code>1.0</code>, <code>1.1</code>, <code>1.2</code>, <code>1.3</code>, <code>1.4</code>, <code>1.5</code>, <code>1.6</code>, <code>1.7</code>, <code>1.8</code>, <code>1.9</code>, or <code>1.10</code>).</td></tr>
+<tr><td><code>--json</code></td><td>Print a JSON object with <code>lines</code>, <code>symbols</code>, <code>logs</code>, version metadata, and errors, useful for tools.</td></tr>
+<tr><td><code>--check</code></td><td>Compile only; print errors and exit with a status code.</td></tr>
+<tr><td><code>--no-color</code></td><td>Disable ANSI colors in error output.</td></tr>
+<tr><td><code>-h</code>, <code>--help</code></td><td>Show help.</td></tr>
+<tr><td><code>-v</code>, <code>--version</code></td><td>Show the current language version.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Exit codes: <code>0</code> success, <code>1</code> compile/read error, <code>2</code> bad command-line usage.</p>
+</section>
+<section class="docs-section" id="versions-and-older-programs">
+<h2>Versions and older programs</h2>
+<p>The current language version is <strong>Desmoscript v1.10</strong>. Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code> so old programs keep working.</p>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Version</th><th>Reference</th><th>Additions</th></tr>
+</thead>
+<tbody>
+<tr><td>v1.0</td><td><a href="v1.0.html">v1.0 reference</a></td><td>Core language: variables, functions, lists, sums, plots, and built-ins.</td></tr>
+<tr><td>v1.1</td><td><a href="v1.1.html">v1.1 reference</a></td><td>Ticker loops (<code>tick</code>), live variables, and ticker metadata.</td></tr>
+<tr><td>v1.2</td><td><a href="v1.2.html">v1.2 reference</a></td><td>Colors, HSV, plot styles, color editing, and the visible Ticker row.</td></tr>
+<tr><td>v1.3</td><td><a href="v1.3.html">v1.3 reference</a></td><td>Version comments, version selection, and saved old compilers.</td></tr>
+<tr><td>v1.4</td><td><a href="v1.4.html">v1.4 reference</a></td><td>Stricter <code>.x</code>/<code>.y</code> errors when the value is not a point, plus saved v1.3 compiler.</td></tr>
+<tr><td>v1.5</td><td><a href="v1.5.html">v1.5 reference</a></td><td>List length with <code>.length</code> and <code>.len</code>, plus saved v1.4 compiler.</td></tr>
+<tr><td>v1.6</td><td><a href="v1.6.html">v1.6 reference</a></td><td>Grid control (<code>grid { ... }</code>), live grid updates, and dynamic colors, plus saved v1.5 compiler.</td></tr>
+<tr><td>v1.7</td><td><a href="v1.7.html">v1.7 reference</a></td><td>Matrices and vectors: literals, indexing, editing, arithmetic, and matrix built-ins, plus saved v1.6 compiler.</td></tr>
+<tr><td>v1.8</td><td><a href="v1.8.html">v1.8 reference</a></td><td>Live canvas aspect (<code>aspect = actual</code>) and live <code>grid.aspect</code> reads, plus saved v1.7 compiler.</td></tr>
+<tr><td>v1.9</td><td><a href="v1.9.html">v1.9 reference</a></td><td>Desmos color variables for color definitions, plus editable dynamic colors, blends, and saved v1.8 compiler.</td></tr>
+<tr><td>v1.10</td><td><a href="v1.10.html">v1.10 reference</a></td><td><code>log</code> debug statements, the playground debug console, live logged values, full variable reset on recompile or reset, and saved v1.9 compiler.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each version has its own standalone reference in <a href="index.html">the version docs</a>. Use it when you work with an older compiler. Each reference is also a webpage: with the server running, open <code>http://localhost:5173/web/docs/</code> (or click the version links in the playground or docs page). Run <code>npm run docs:build</code> after editing the Markdown references.</p>
+<p>Put a version comment at the top of a program to load it with that version's saved compiler:</p>
+<pre class="docs-code"><code># desmoscript v1.2
+let ocean = rgb(45, 112, 179)
+plot y = sin(x) with color = ocean</code></pre>
+<p>The comment is ignored by the old compilers, so the same file also works in older tools. You can also choose a version by hand:</p>
+<pre class="docs-code is-output"><code>node src/cli.js old-program.desmo --lang-version 1.2</code></pre>
+<pre class="docs-code is-output"><code>const result = compile(source, { version: '1.2' });</code></pre>
+<p>In the playground, the <strong>Version</strong> menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.10) is used. Unknown versions report an <code>E_VERSION</code> error. See <a href="changelog.html">the changelog</a> and <a href="compilers.html">the saved compiler guide</a>.</p>
+</section>
+<section class="docs-section" id="a-taste-of-the-language">
+<h2>A taste of the language</h2>
+<pre class="docs-code"><code># A bouncing ball: periodic parabolic arcs made with mod().
+let width = 2
+let bounces = 4
+
+fn bounce(x) {
+  let u = mod(x, width) / width
+  return 4 * u * (1 - u)
+}
+
+plot y = bounce(x) where 0 &lt;= x &lt;= width * bounces
+plot y = 0 where 0 &lt;= x &lt;= width * bounces</code></pre>
+<pre class="docs-code"><code># Lists, comprehensions, filters, and two ways to write a sum.
+let squares = [n^2 for n in 1..10]
+let totalSquares = sum(squares)
+let formulaSum = sum(n^2, n, 1, 10)
+let bigSquares = squares[squares &gt; 50]
+
+plot (n, n^2) for n in 1..10..1
+plot (n, sum(k, k, 1, n)) for n in 1..8..1</code></pre>
+<pre class="docs-code"><code># Piecewise functions and reusable helpers.
+fn smoothstep(x) {
+  let t = clamp(x, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+fn step(x) = if x &lt; 0 then 0 else if x &lt; 1 then x else 1
+
+plot y = smoothstep(x) where -1 &lt;= x &lt;= 2
+plot y = step(x)</code></pre>
+<pre class="docs-code"><code># Ticker loops reassign variables on every tick.
+let angle = 0
+let pulse = 0
+
+tick orbit auto every 50 ms {
+  angle = angle + dt / 1000 * 2
+}
+
+tick slow delay 1000 ms {
+  pulse = pulse + 0.05
+}
+
+plot (2 * cos(angle), 2 * sin(angle))
+plot (1.2 * cos(pulse), 1.2 * sin(pulse))</code></pre>
+<p>Desmoscript takes care of Desmos' quirks for you:</p>
+<ul class="docs-list">
+<li><strong>Readable names</strong> become valid Desmos identifiers: <code>radius</code> → <code>r_{radius}</code>, <code>max_speed</code> → <code>m_{maxSpeed}</code>. Collisions get a numeric suffix.</li>
+<li><strong>Ticker loops</strong> (<code>tick</code>) reassign variables through the Desmos ticker, with optional <code>every</code> intervals, <code>delay</code> starts, and automatic start.</li>
+<li><strong>Grid control</strong> (<code>grid { ... }</code>) sets viewport bounds, zoom, aspect ratio, grid lines, axes, and arrows. <code>aspect = actual</code> uses the real graph canvas aspect to size the missing range and updates when the graph resizes; tick loops can update the grid live.</li>
+<li><strong>Desmos color variables</strong> make every color definition a real Desmos variable such as <code>c = rgb(3, 2, 1)</code>, so you can edit the color in Desmos and choose it in a plot's color menu. Dynamic colors and blends emit <code>rgb</code>/<code>hsv</code> expressions that update with their variables, and plot colors animate live.</li>
+<li><strong><code>if</code>/<code>else</code></strong> becomes Desmos piecewise expressions, including <code>!=</code>, <code>not</code>, and combined conditions.</li>
+<li><strong>Block functions</strong> with local <code>let</code>s are inlined or automatically lifted into helper functions, because Desmos functions can't have statements.</li>
+<li><strong><code>where</code> domain windows</strong> become native Desmos restrictions when possible, and a reliable fallback otherwise.</li>
+<li><strong>Lists and loops</strong> use Desmos list comprehensions, slices, filters, <code>\sum</code>, and <code>\prod</code>.</li>
+<li><strong>Friendly errors</strong> point at the exact column, show the source line, and suggest fixes for typos and unsupported features.</li>
+</ul>
+</section>
+<section class="docs-section" id="examples">
+<h2>Examples</h2>
+<p>All examples live in <code>examples/</code> and are also available in the playground's <strong>Load example</strong> bar.</p>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>File</th><th>What it shows</th></tr>
+</thead>
+<tbody>
+<tr><td><code>hello-parabola.desmo</code></td><td>Sliders, a vertex-form parabola, and plotting a point.</td></tr>
+<tr><td><code>unit-circle.desmo</code></td><td>A continuous parametric curve with <code>for t in 0..2*pi</code>.</td></tr>
+<tr><td><code>lists.desmo</code></td><td>Comprehensions, list filters, sigma notation, and plotted points.</td></tr>
+<tr><td><code>wave.desmo</code></td><td>Functions, <code>e</code> and <code>pi</code>, and <code>where</code> domain windows.</td></tr>
+<tr><td><code>piecewise.desmo</code></td><td><code>if</code>/<code>else</code>, block functions, and automatically lifted helpers.</td></tr>
+<tr><td><code>bouncing.desmo</code></td><td>Periodic arcs built from <code>mod()</code>.</td></tr>
+<tr><td><code>heart.desmo</code></td><td>A filled implicit inequality and a parametric outline.</td></tr>
+<tr><td><code>ticker.desmo</code></td><td>Two ticker loops updating live variables, with an interval and a delayed start.</td></tr>
+<tr><td><code>styled.desmo</code></td><td>Custom colors, fill and outline opacity, line width, and point styling.</td></tr>
+<tr><td><code>matrices.desmo</code></td><td>Defining and editing a matrix and vector, then using them in live calculations.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every example is compiled and checked in the test suite, and the generated output has been validated against the live Desmos calculator (each expression is accepted and parses without errors, multi-line output pastes into separate Desmos expressions, and each example draws cleanly in the playground's embedded graph). Each manifest entry also carries a <code>view</code> rectangle that the playground uses as the graph's initial zoom and pan.</p>
+</section>
+<section class="docs-section" id="language-overview">
+<h2>Language overview</h2>
+<p>The full reference is in <a href="../docs.html">the language reference</a>. Here is the short version:</p>
+<ul class="docs-list">
+<li><strong>Top-level statements</strong>: <code>let name = expr</code> (or just <code>name = expr</code>), <code>fn name(params) = expr</code>, block functions, <code>plot ...</code>, <code>tick</code> loops, and <code>log</code> debug statements.</li>
+<li><strong>Expressions</strong>: numbers (including <code>1.5e21</code>), arithmetic (<code>+ - * / % ^</code>), comparisons (<code>== != &lt; &lt;= &gt; &gt;=</code>, chains like <code>0 &lt;= x &lt;= 1</code>), logic (<code>and or not</code>, plus <code>&amp;&amp; || !</code>), <code>if cond then a else b</code>, lists <code>[a, b, c]</code>, ranges <code>a..b</code> and <code>a..b..step</code>, list comprehensions, indexing/slices/filters, list length with <code>.length</code>/<code>.len</code>, points <code>(x, y)</code> with <code>.x</code>/<code>.y</code>, matrices/vectors <code>[[1, 2], [3, 4]]</code> and <code>vector(1, 2, 3)</code>, and <code>sum</code>/<code>prod</code>.</li>
+<li><strong>Matrices and vectors</strong>: write matrices as <code>[[1, 2], [3, 4]]</code> and column vectors as <code>vector(1, 2, 3)</code>, read entries with <code>A[row, col]</code> or <code>v[i]</code>, use them in arithmetic and matrix built-ins (<code>transpose</code>, <code>det</code>, <code>trace</code>, <code>rank</code>, <code>rref</code>, <code>dot</code>), and edit whole values (<code>A = ...</code>) or elements (<code>A[1, 2] = 5</code>, <code>v[2] = 7</code>) at the top level or inside tick loops. See <a href="../docs.html#matrices">section 10 of the reference</a>.</li>
+<li><strong>Plots</strong>:
+<ul class="docs-list">
+<li><code>plot y = x^2</code>, <code>plot y == x^2</code>, <code>plot x^2 + y^2 &lt;= 5</code></li>
+<li><code>plot y = sin(x) where 0 &lt;= x &lt;= 2*pi</code></li>
+<li><code>plot (cos(t), sin(t)) for t in 0..2*pi</code> (continuous interval)</li>
+<li><code>plot (n, n^2) for n in 1..10..1</code> (discrete values)</li>
+<li><code>plot (x, y) for x in 1..3..1, y in 1..3..1</code> (grids)</li>
+<li><code>plot y = sin(x) with color = ocean, fill = 0.2, outline = 0.75, width = 3</code> (styles)</li>
+</ul>
+</li>
+<li><strong>Colors</strong>: <code>rgb(255, 128, 0)</code> / <code>color(...)</code> and <code>hsv(210, 50, 80)</code> create real Desmos color variables (for example <code>c = rgb(3, 2, 1)</code>); channels and <code>mix</code>/<code>lighten</code>/<code>darken</code> amounts can use variables, including variables changed by tick loops, so color variables and plot colors can change live. <code>.r</code>/<code>.g</code>/<code>.b</code> and <code>.h</code>/<code>.s</code>/<code>.v</code> read fixed-color channels, and a bare assignment edits an existing color variable at the top level or inside a tick loop. In Desmos, pick a color variable by name in a plot's color menu. See <a href="../docs.html#plots">Plots and colors</a>.</li>
+<li><strong>Grid control</strong>: <code>grid { x = -10..10; y = -5..5; zoom = 1; showGrid = true; xAxis = true; yAxis = true; arrows = both }</code> sets the viewport, aspect ratio, grid lines, axes, and arrows. Use <code>aspect = actual</code> with only one range to size the other range from the actual canvas aspect and keep it updated when the graph resizes. Read settings with <code>grid.left</code>, <code>grid.right</code>, <code>grid.aspect</code>, and so on, and update them live with <code>grid.zoom = grid.zoom + 0.05</code> inside a tick loop. See <a href="../docs.html#grid">section 11 of the reference</a>.</li>
+<li><strong>Ticker loops</strong>: <code>tick [name] [auto] [every 100 ms] [delay 500 ms] { a = a + 1 }</code> reassign existing top-level variables on every Desmos ticker tick. Use <code>dt</code> for milliseconds since the last tick. Multiple loops share one ticker, and <code>auto</code> starts it automatically. The combined handler appears as a <code>Ticker</code> output row that you can copy. See <a href="../docs.html#tickers">section 12 of the reference</a>.</li>
+<li><strong>Debug logs</strong>: <code>log x</code> or <code>log x, y</code> shows values in the playground debug console and CLI without adding Desmos rows. Number logs update live while a ticker runs. Inside math expressions, <code>log(x)</code> is still the base-10 logarithm. See <a href="../docs.html#13-debug-logging">section 13 of the reference</a>.</li>
+<li><strong>Built-ins</strong>: trig/hyperbolic/inverse functions, <code>sqrt</code>, <code>nthroot</code>, <code>exp</code>, <code>ln</code>, <code>log</code>, <code>log2</code>, <code>log10</code>, <code>abs</code>, <code>floor</code>, <code>ceil</code>, <code>round</code>, <code>sign</code>, <code>mod</code>, <code>gcd</code>, <code>lcm</code>, <code>hypot</code>, <code>min</code>, <code>max</code>, <code>clamp</code>, list/statistics helpers (<code>length</code>, <code>mean</code>, <code>median</code>, <code>total</code>, <code>sort</code>, <code>unique</code>, <code>shuffle</code>, <code>stdev</code>, <code>stdevp</code>, <code>mad</code>, <code>var</code>, <code>repeat</code>, <code>join</code>, <code>cov</code>, <code>corr</code>, <code>quantile</code>, <code>quartile</code>, <code>random</code>), matrix/vector helpers (<code>vector</code>, <code>transpose</code>, <code>det</code>, <code>trace</code>, <code>rank</code>, <code>rref</code>, <code>dot</code>), color helpers (<code>rgb</code>/<code>color</code>, <code>hsv</code>, <code>mix</code>, <code>lighten</code>, <code>darken</code>), and constants <code>pi</code>, <code>tau</code>, <code>e</code>, <code>inf</code>, <code>infinity</code>.</li>
+</ul>
+<h3 id="limitations-worth-knowing">Limitations worth knowing</h3>
+<ul class="docs-list">
+<li><strong>No recursion.</strong> Desmos functions can't call themselves. Desmoscript reports a helpful error; use a list comprehension, <code>sum</code>, or <code>prod</code> instead.</li>
+<li><strong>Ticker loops need an initial value.</strong> Define a variable with <code>let</code> before a <code>tick</code> loop updates it. Each variable can be updated by one tick loop, and multiple loops share Desmos' single ticker.</li>
+<li><strong>Opacity and sizes are compile-time values.</strong> Plot opacities, widths, and point sizes are set when the program compiles. Plot colors can be dynamic when they use changing variables, including variables changed by tick loops. Color definitions are real Desmos color variables and are included in copied LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not; choose the color variable in Desmos's color menu.</li>
+<li><strong>No strings, arbitrary nested lists, or user-defined closures.</strong> Values are numbers, booleans, lists of numbers/points, matrices/vectors, and 2D points. Nested list literals are matrices of numbers (up to 32 rows and 32 columns); matrices cannot be iterated in comprehensions.</li>
+<li><strong><code>.x</code> and <code>.y</code> need a point.</strong> Applying them to a number, a list of numbers, or another non-point value reports <code>E_MEMBER</code>.</li>
+<li><strong><code>.length</code> and <code>.len</code> need a list.</strong> Applying them to a number, point, or other non-list value reports <code>E_MEMBER</code>.</li>
+<li><strong><code>x</code> and <code>y</code> are reserved</strong> for the graph axes. Use them only in plots, or as function/parameter/local names. <code>t</code> is free to use, including as a plot variable.</li>
+<li><strong>Conditions in list filters</strong> (<code>xs[xs &gt; 0]</code>) cannot use <code>!=</code> or <code>not</code>; rewrite them with an equivalent comparison.</li>
+<li><strong>At most one continuous <code>for</code> interval</strong> (like <code>0..2*pi</code>) per plot. Use stepped ranges for grids or repeated discrete loops.</li>
+<li><strong>No implicit multiplication</strong>: write <code>2 * x</code>, not <code>2x</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="project-layout">
+<h2>Project layout</h2>
+<pre class="docs-code is-output"><code>desmos-lang/
+├── src/
+│   ├── lexer.js        tokenizer
+│   ├── parser.js       recursive-descent parser → AST
+│   ├── builtins.js     built-in functions, constants, arities, emitters
+│   ├── compiler.js     name allocation, scopes, LaTeX code generation
+│   ├── errors.js       DesmoError and source-excerpt formatting
+│   ├── versioning.js   version list, version comments, old compiler lookup
+│   ├── index.js        compile() / compileOrThrow() library API
+│   └── cli.js          command-line interface
+├── versions/           saved old compilers (v1.0 through v1.9)
+│   ├── README.md       how to load old programs and add a version
+│   ├── v1.0/           complete v1.0 compiler snapshot
+│   ├── v1.1/           complete v1.1 compiler snapshot
+│   ├── v1.2/           complete v1.2 compiler snapshot
+│   ├── v1.3/           complete v1.3 compiler snapshot
+│   ├── v1.4/           complete v1.4 compiler snapshot
+│   ├── v1.5/           complete v1.5 compiler snapshot
+│   ├── v1.6/           complete v1.6 compiler snapshot
+│   ├── v1.7/           complete v1.7 compiler snapshot
+│   ├── v1.8/           complete v1.8 compiler snapshot
+│   └── v1.9/           complete v1.9 compiler snapshot
+├── CHANGELOG.md        language version history
+├── web/                browser playground and docs
+│   ├── config.js       Desmos API key + API version
+│   ├── index.html      page structure
+│   ├── output.html     opens the output-only tab view
+│   ├── highlight.js    syntax highlighting for the editor and code blocks
+│   ├── app.js          editing, compiling, copy buttons, live graph sync
+│   ├── docs.html       current (v1.10) language reference page
+│   ├── docs.css        documentation page styles
+│   ├── docs.js         docs table of contents and highlighting
+│   ├── docs/           built HTML reference page for each version
+│   └── style.css       responsive three-pane layout
+├── examples/           sample programs + manifest.json
+├── docs/
+│   ├── language.md     complete language reference (v1.10)
+│   └── versions/       separate reference for each version (v1.0–v1.10)
+├── scripts/
+│   ├── serve.mjs       tiny static server for the playground
+│   ├── build-docs.mjs  builds the per-version HTML reference pages
+│   └── check-examples.mjs
+└── test/               node:test suites</code></pre>
+</section>
+<section class="docs-section" id="library-api">
+<h2>Library API</h2>
+<pre class="docs-code is-output"><code>import { compile, compileOrThrow } from './src/index.js';
+
+const result = compile('let radius = 2\nplot y = radius * x');
+
+if (result.ok) {
+  console.log(result.text);          // LaTeX, one expression per line
+  console.log(result.lines);         // [{ latex, kind, sourceLine, note }, ...]
+  console.log(result.symbols);       // { radius: { kind: 'let', desmos: 'r_{radius}' } }
+  console.log(result.ticker);        // ticker settings for `tick` loops, or null
+  console.log(result.logs);          // [{ name, kind, latex, value, sourceLine, ... }, ...]
+  console.log(result.version);       // '1.10'
+  console.log(result.sourceVersion); // null, or '1.2' from a version comment
+} else {
+  console.error(result.error);       // formatted, with source line and caret
+  console.error(result.errors);      // DesmoError[]
+}
+
+// Force an older saved compiler instead of using the current version.
+const old = compile(oldProgramSource, { version: '1.2' });</code></pre>
+<p><code>compile()</code> never throws for invalid input; <code>compileOrThrow()</code> returns the result or throws the first <code>DesmoError</code>.</p>
+</section>
+<section class="docs-section" id="testing">
+<h2>Testing</h2>
+<pre class="docs-code is-output"><code>npm test               # 130 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
+npm run check:examples # compile every example and summarize generated expressions</code></pre>
+<p>The test suite runs on Node's built-in test runner, so there are still no dependencies to install.</p>
+</section>
+<section class="docs-section" id="how-it-works">
+<h2>How it works</h2>
+<p>Desmoscript parses your program into an AST, resolves every name and scope, and emits canonical Desmos LaTeX:</p>
+<ul class="docs-list">
+<li>Math uses <code>\left(...\right)</code>, <code>\cdot</code>, <code>\frac{...}{...}</code>, <code>\sqrt{...}</code>, and <code>\left|...\right|</code> in the forms Desmos understands.</li>
+<li>Multi-letter names are encoded as single-letter bases with alphanumeric subscripts (the only function names Desmos accepts).</li>
+<li><code>if</code>/<code>else</code> compiles to <code>\left\{condition: then, else\right\}</code>; <code>!=</code> and <code>not</code> are normalized by flipping branches and applying De Morgan's laws, since Desmos conditions don't support <code>\ne</code> or <code>\operatorname{not}</code>.</li>
+<li>List filters and <code>where</code> restrictions use native Desmos conditions when possible and a safe indicator fallback otherwise.</li>
+<li>Block-function locals that are reused and expensive to inline become helper functions <code>h_{...}</code> emitted immediately before the function that uses them.</li>
+<li><code>tick</code> loops become Desmos ticker update rules (<code>a\to a+1</code>), with generated timer variables for longer intervals or delayed starts. The combined handler is also an output row with <code>kind: 'ticker'</code> so it can be copied. The compiled <code>ticker</code> object carries <code>handlerLatex</code>, <code>minStepLatex</code>, and <code>playing</code>.</li>
+<li>Saved compilers in <code>versions/</code> keep old programs working. A leading <code># desmoscript vX.Y</code> comment or <code>{ version: 'X.Y' }</code> option chooses the matching compiler.</li>
+<li>In the browser playground, each compiled row is synchronised into an embedded Desmos calculator through the Desmos API, and the Desmos ticker is configured from the <code>ticker</code> object. The same rows are what the copy buttons put on your clipboard. <code>log</code> statements become <code>result.logs</code> instead of Desmos rows, and the playground reads live numeric values from the graph for the debug console.</li>
+<li>Recompiling or pressing <strong>Reset</strong> clears all program expressions and ticker state before reloading them, so variables return to their source values.</li>
+</ul>
+</section>
+<section class="docs-section" id="license">
+<h2>License</h2>
+<p>MIT</p>
+</section>
+
+        <footer class="docs-footer">
+          <span>Desmoscript v1.10 · MIT License</span>
+          <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="../docs.js"></script>
+  </body>
+</html>

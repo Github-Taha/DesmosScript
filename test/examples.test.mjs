@@ -42,7 +42,7 @@ test('every example compiles without errors', () => {
     assert.equal(result.text, result.lines.map((l) => l.latex).join('\n'));
     for (const line of result.lines) {
       assert.ok(line.latex.length > 0);
-      assert.ok(['let', 'fn', 'helper', 'plot'].includes(line.kind));
+      assert.ok(['let', 'fn', 'helper', 'plot', 'ticker'].includes(line.kind));
       assert.ok(Number.isInteger(line.sourceLine) && line.sourceLine >= 1, ex.file);
       assert.equal(typeof line.note, 'string');
     }
@@ -50,7 +50,7 @@ test('every example compiles without errors', () => {
 });
 
 test('generated LaTeX is canonical and structurally sound', () => {
-  const allowedOperators = new Set(['for', 'and', 'or']);
+  const allowedOperators = new Set(['for', 'and', 'or', 'dt', 'rgb', 'hsv']);
   const allowedBuiltinOps = new Set();
   for (const [name, def] of Object.entries(BUILTINS)) {
     for (const m of def.emit(new Array(Math.max(def.minArgs, 1)).fill('x')).matchAll(/\\operatorname\{([A-Za-z]+)\}/g)) {
@@ -85,6 +85,11 @@ test('generated LaTeX is canonical and structurally sound', () => {
         );
       }
 
+      if (line.kind === 'ticker') {
+        assert.equal(line.latex, result.ticker?.handlerLatex, `${label}: ticker handler`);
+        continue;
+      }
+
       if (line.kind !== 'plot') {
         const lhs = /^([A-Za-z](?:_\{[A-Za-z0-9]+\})?)(?:=|\\left\()/.exec(latex);
         assert.ok(lhs, `${label}: unexpected assignment target in ${latex}`);
@@ -106,6 +111,13 @@ test('examples cover the main language features', () => {
     'bouncing.desmo': [R`h_{bounceU}\left(x\right)=\frac{\operatorname{mod}\left(x,w_{width}\right)}{w_{width}}`, R`0\le x\le w_{width}\cdot b_{bounces}`],
     'heart.desmo': [R`x^{2}+\left(y-\left|x\right|^{\frac{2}{3}}\right)^{2}\le 1`, R`\frac{13\cdot \cos\left(t\right)-5\cdot \cos\left(2\cdot t\right)-2\cdot \cos\left(3\cdot t\right)-\cos\left(4\cdot t\right)}{16}`],
     'ticker.desmo': [R`a_{angle}=0`, R`p_{pulse}=0`, R`s_{slowDelayClock}=0`, R`\left(2\cdot \cos\left(a_{angle}\right),2\cdot \sin\left(a_{angle}\right)\right)`],
+    'styled.desmo': [R`x^{2}+y^{2}\le 4`, R`y=1.2\cdot \sin\left(3\cdot x\right)`, R`\operatorname{for}n=\left[0...6\right]`],
+    'matrices.desmo': [
+      R`A=\begin{bmatrix}2&1\\1&3\end{bmatrix}`,
+      R`v=\begin{bmatrix}2\\3\end{bmatrix}`,
+      R`A_{2}=\begin{bmatrix}A\left[1;1\right]&0.5\\A\left[2;1\right]&A\left[2;2\right]\end{bmatrix}`,
+      R`w=A_{2}\cdot v`,
+    ],
   };
   assert.deepEqual(Object.keys(expectedSnippets).sort(), manifest.examples.map((e) => e.file).sort());
   for (const [file, snippets] of Object.entries(expectedSnippets)) {

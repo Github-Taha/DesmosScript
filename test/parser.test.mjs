@@ -138,6 +138,28 @@ test('parse: points, calls, indexing, and members', () => {
   assert.equal(slice.index.type, 'Range');
 });
 
+test('parse: matrix indexing, vector calls, and element assignments', () => {
+  const nested = firstStmt('let A = [[1, 2], [3, 4]]').value;
+  assert.equal(nested.type, 'ListLiteral');
+  assert.equal(nested.elements.length, 2);
+  assert.equal(nested.elements[0].type, 'ListLiteral');
+
+  const indexed = firstStmt('let v = A[1, 2]').value;
+  assert.equal(indexed.type, 'Index');
+  assert.equal(indexed.index2.type, 'Number');
+
+  const assignment = firstStmt('A[1, 2] = 5');
+  assert.equal(assignment.type, 'IndexAssignStmt');
+  assert.equal(assignment.name, 'A');
+  assert.equal(assignment.index.value, 1);
+  assert.equal(assignment.index2.value, 2);
+  assert.equal(assignment.value.value, 5);
+
+  const tick = firstStmt('tick auto {\n  v[2] = 7\n}');
+  assert.equal(tick.body[0].type, 'IndexAssignStmt');
+  assert.equal(tick.body[0].index2, null);
+});
+
 test('parse: chained comparisons', () => {
   const chain = firstStmt('let a = 0 <= x < 1').value;
   assert.equal(chain.type, 'CompareChain');
@@ -221,6 +243,31 @@ test('parse: plot forms', () => {
   const grid = firstStmt('plot (x, y) for x in 1..3..1, y in 1..3..1');
   assert.deepEqual(grid.fors.map((f) => f.name), ['x', 'y']);
   assert.equal(grid.fors[0].iterable.step.value, 1);
+
+  assert.deepEqual(eq.style, []);
+  const styled = firstStmt('plot y = sin(x) with color = accent, fill = 0.2, lineStyle = dashed');
+  assert.deepEqual(styled.style.map((s) => s.key), ['color', 'fill', 'lineStyle']);
+  assert.equal(styled.style[0].value.name, 'accent');
+  assert.equal(styled.style[1].value.value, 0.2);
+  assert.equal(styled.style[2].value.name, 'dashed');
+
+  const compact = firstStmt('plot y = x with outline 0.8, width = 3');
+  assert.equal(compact.style[0].key, 'outline');
+  assert.equal(compact.style[0].value.value, 0.8);
+  assert.equal(compact.style[1].value.value, 3);
+});
+
+test('parse: bare assignment is marked separately from let', () => {
+  const stmts = parse('let a = 1; a = 2').statements;
+  assert.equal(stmts[0].bare, false);
+  assert.equal(stmts[1].bare, true);
+  assert.equal(stmts[1].name, 'a');
+});
+
+test('parse: bad plot style clauses are rejected', () => {
+  assert.match(parseError('plot y = x with nope = 1').message, /Unknown plot style/);
+  assert.match(parseError('plot y = x with fill = 0.2,').message, /Expected another style option/);
+  assert.match(parseError('plot y = x with color').message, /end of file|Expected/);
 });
 
 test('parse: multiline expressions and calls', () => {
@@ -321,4 +368,54 @@ test('parse: lexical errors use E_LEX', () => {
   assert.equal(parseError('let a = "hi"').code, 'E_LEX');
   assert.equal(parseError('let a = 1 @ 2').code, 'E_LEX');
   assert.equal(parseError('/* never closed').code, 'E_LEX');
+});
+
+test('parse: grid blocks and grid updates in tick loops', () => {
+  const grid = firstStmt('grid { xMin = -5; xMax = 5; x = -1..1; zoom = 2; arrows = both; showGrid = false }');
+  assert.equal(grid.type, 'GridStmt');
+  assert.deepEqual(grid.options.map((option) => option.key), ['xMin', 'xMax', 'x', 'zoom', 'arrows', 'showGrid']);
+  const range = grid.options.find((option) => option.key === 'x');
+  assert.equal(range.value.type, 'Range');
+
+  const tick = parse('grid { x = -1..1 }\ntick auto { grid.zoom = grid.zoom + 1 }').statements[1];
+  assert.equal(tick.type, 'TickStmt');
+  assert.equal(tick.body[0].type, 'GridUpdateStmt');
+  assert.equal(tick.body[0].property, 'zoom');
+  assert.equal(tick.body[0].value.type, 'Binary');
+});
+
+test('parse: log debug statements at the top level and inside tick loops', () => {
+  const stmts = parse('let a = 2\nlog a, a + 1\nlet b = log(100)').statements;
+  assert.equal(stmts[1].type, 'LogStmt');
+  assert.equal(stmts[1].values.length, 2);
+  assert.equal(stmts[1].values[0].name, 'a');
+  assert.equal(stmts[1].values[1].op, '+');
+  assert.equal(stmts[2].value.type, 'Call');
+  assert.equal(stmts[2].value.callee.name, 'log');
+
+  const tick = firstStmt('tick auto { a = a + 1; log a, a + 1 }');
+  assert.equal(tick.body[1].type, 'LogStmt');
+  assert.equal(tick.body[1].values.length, 2);
+});
+
+test('parse: log statements reject missing values and function blocks', () => {
+  assert.match(parseError('log').message, /needs at least one value/);
+  assert.match(parseError('log a,').message, /Expected a value after ','/);
+  assert.match(
+    parseError('fn f(x) {\n  let a = x\n  log a\n  return a\n}').message,
+    /can only be used at the top level or inside a tick loop/,
+  );
+});
+
+test('parse: grid syntax errors', () => {
+  const cases = [
+    ['grid { xMin -5 }', /Expected '=' after grid option/],
+    ['grid xMin = -5', /Expected '\{' after 'grid'/],
+    ['grid { xMin = -5', /Unclosed grid block/],
+  ];
+  for (const [source, pattern] of cases) {
+    const err = parseError(source);
+    assert.match(err.message, pattern, source);
+    assert.ok(err.line >= 1 && err.col >= 1, source);
+  }
 });

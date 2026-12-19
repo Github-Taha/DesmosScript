@@ -1,0 +1,1099 @@
+import { DesmoError } from './errors.js';
+import {
+  BUILTINS,
+  BUILTIN_CONSTANTS,
+  RESERVED_BUILTIN_NAMES,
+  arityText,
+} from './builtins.js';
+
+// ------------------------------------------------------------------ helpers
+
+function levenshtein(a, b) {
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+  }
+  return dp[m][n];
+}
+
+function suggestName(name, candidates) {
+  let best = null;
+  let bestD = Infinity;
+  const lower = name.toLowerCase();
+  for (const c of new Set(candidates)) {
+    if (!c || c === name) continue;
+    const d = levenshtein(lower, c.toLowerCase());
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  const limit = Math.max(1, Math.floor(name.length / 3));
+  // Very short names are too easy to confuse with unrelated ones; only suggest
+  // an exact case-insensitive match for them.
+  if (!best || bestD > limit) return '';
+  if (name.length < 3 && bestD > 0) return '';
+  return ` Did you mean '${best}'?`;
+}
+
+function lookupEnv(env, name) {
+  for (let frame = env; frame; frame = frame.parent) {
+    if (frame.vars.has(name)) return frame.vars.get(name);
+  }
+  return undefined;
+}
+
+function extendEnv(parent, name, binding) {
+  return { parent, vars: new Map([[name, binding]]) };
+}
+
+function boundDesmosNames(env) {
+  const out = new Set();
+  for (let frame = env; frame; frame = frame.parent) {
+    for (const binding of frame.vars.values()) {
+      if (binding.desmos) out.add(binding.desmos);
+    }
+  }
+  return out;
+}
+
+function isBooleanAst(node) {
+  return (
+    node.type === 'Compare' ||
+    node.type === 'CompareChain' ||
+    node.type === 'Logical' ||
+    node.type === 'Bool' ||
+    (node.type === 'Unary' && node.op === 'not')
+  );
+}
+
+function isRelationAst(node) {
+  return node.type === 'Compare' || node.type === 'CompareChain';
+}
+
+function precedence(node) {
+  if (node.type === 'Binary') {
+    if (node.op === '+' || node.op === '-') return 1;
+    if (node.op === '*' || node.op === '/' || node.op === '%') return 2;
+    if (node.op === '^') return 4;
+    return 5;
+  }
+  if (node.type === 'Unary') return 3;
+  return 5;
+}
+
+/** Numbers become plain decimals or a clean a·10^b expression. */
+export function formatNumber(raw, value = Number(raw)) {
+  const s = String(value);
+  if (!/[eE]/.test(s)) return s;
+  const [mantissa, expPart] = s.toLowerCase().split('e');
+  const exp = Number(expPart);
+  if (mantissa === '1') return `10^{${exp}}`;
+  if (mantissa === '-1') return `-10^{${exp}}`;
+  return `${mantissa}\\cdot 10^{${exp}}`;
+}
+
+// ----------------------------------------------------------------- compiler
+
+export class Compiler {
+  constructor(source = '') {
+    this.source = String(source);
+    /** Top-level source names: let values and functions. */
+    this.globals = new Map();
+    /** Every Desmos identifier (global variable, function, helper) handed out. */
+    this.usedDesmos = new Set();
+    this.lines = [];
+    this.currentFunction = null;
+    this.localId = 0;
+  }
+
+  // -------------------------------------------------------------- names/IDs
+
+  error(message, loc, code = 'E_SEMANTIC') {
+    throw new DesmoError(message, loc, code);
+  }
+
+  sanitizeSubscript(name) {
+    const parts = String(name).split('_').filter(Boolean);
+    let s = parts.map((p, i) => (i === 0 ? p : p[0].toUpperCase() + p.slice(1))).join('');
+    if (!s) s = 'x';
+    return s;
+  }
+
+  /** Preferred Desmos identifier for a source name. */
+  preferredName(name) {
+    if (name.length === 1) return name;
+    return `${name[0]}_{${this.sanitizeSubscript(name)}}`;
+  }
+
+  withSuffix(preferred, n) {
+    if (/^[A-Za-z]_\{[A-Za-z0-9]+\}$/.test(preferred)) return preferred.replace(/\}$/, `${n}}`);
+    if (/^[A-Za-z]$/.test(preferred)) return `${preferred}_{${n}}`;
+    return `${preferred}${n}`;
+  }
+
+  /** Return an unused name, and reserve it in `used`. */
+  freshName(preferred, used) {
+    if (!used.has(preferred)) {
+      used.add(preferred);
+      return preferred;
+    }
+    for (let n = 2; ; n++) {
+      const candidate = this.withSuffix(preferred, n);
+      if (!used.has(candidate)) {
+        used.add(candidate);
+        return candidate;
+      }
+    }
+  }
+
+  allocateGlobal(preferred) {
+    return this.freshName(preferred, this.usedDesmos);
+  }
+
+  checkNameFormat(name, loc, what = 'name') {
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
+      this.error(
+        `The ${what} '${name}' must start with a letter and contain only letters, digits, and underscores.`,
+        loc,
+        'E_NAME',
+      );
+    }
+  }
+
+  checkNotReserved(name, loc, what = 'name') {
+    if (BUILTIN_CONSTANTS.has(name)) {
+      this.error(`'${name}' is built-in, so it cannot be used as a ${what}.`, loc, 'E_NAME');
+    }
+    if (RESERVED_BUILTIN_NAMES.has(name)) {
+      this.error(`'${name}' is built-in, so it cannot be used as a ${what}.`, loc, 'E_NAME');
+    }
+  }
+
+  validateGlobalName(name, loc, what) {
+    this.checkNameFormat(name, loc, what);
+    if (name === 'x' || name === 'y') {
+      this.error(
+        `'${name}' is reserved for the graph axes. Choose another ${what}.`,
+        loc,
+        'E_NAME',
+      );
+    }
+    this.checkNotReserved(name, loc, what);
+    if (this.globals.has(name)) {
+      const prev = this.globals.get(name);
+      this.error(`'${name}' is already defined on line ${prev.sourceLine}. Choose a different name.`, loc, 'E_NAME');
+    }
+  }
+
+  // ------------------------------------------------------------- statements
+
+  compileProgram(ast) {
+    for (const stmt of ast.statements) {
+      if (stmt.type === 'LetStmt') this.compileTopLet(stmt);
+      else if (stmt.type === 'FnStmt') this.compileFn(stmt);
+      else if (stmt.type === 'PlotStmt') this.compilePlot(stmt);
+      else this.error(`Unknown statement '${stmt.type}'.`, stmt.loc);
+    }
+    return this.lines;
+  }
+
+  compileTopLet(stmt) {
+    this.validateGlobalName(stmt.name, stmt.nameLoc, 'variable name');
+    const value = this.resolveExpr(stmt.value, { env: null, allowGraphVars: false });
+    const latex = this.emit(value);
+    const desmos = this.allocateGlobal(this.preferredName(stmt.name));
+    const symbol = { kind: 'let', name: stmt.name, desmos, sourceLine: stmt.loc.line };
+    this.globals.set(stmt.name, symbol);
+    this.lines.push({
+      latex: `${desmos}=${latex}`,
+      kind: 'let',
+      sourceLine: stmt.loc.line,
+      note: `let ${stmt.name}`,
+    });
+  }
+
+  compileFn(stmt) {
+    this.validateGlobalName(stmt.name, stmt.nameLoc, 'function name');
+    if (stmt.params.length === 0) {
+      this.error(
+        `Desmos functions need at least one parameter. Try 'fn ${stmt.name}(x) = ...'.`,
+        stmt.nameLoc,
+        'E_ARITY',
+      );
+    }
+
+    const fnDesmos = this.allocateGlobal(this.preferredName(stmt.name));
+    const symbol = {
+      kind: 'fn',
+      name: stmt.name,
+      desmos: fnDesmos,
+      arity: stmt.params.length,
+      sourceLine: stmt.loc.line,
+      params: [],
+    };
+    this.globals.set(stmt.name, symbol);
+
+    // Parameters live in a local scope. Avoid collisions with globals and each other.
+    const paramUsed = new Set(this.usedDesmos);
+    const seenParams = new Map();
+    let env = null;
+    const paramBindings = [];
+    paramBindings.length = 0;
+    for (const p of stmt.params) {
+      this.checkNameFormat(p.name, p.loc, 'parameter name');
+      this.checkNotReserved(p.name, p.loc, 'parameter name');
+      if (seenParams.has(p.name)) {
+        this.error(
+          `Parameter '${p.name}' is repeated. Each parameter needs a different name. (First used on column ${seenParams.get(p.name)}.)`,
+          p.loc,
+          'E_NAME',
+        );
+      }
+      seenParams.set(p.name, p.loc.col);
+      const desmos = this.freshName(this.preferredName(p.name), paramUsed);
+      paramBindings.push({ name: p.name, desmos, loc: p.loc });
+      env = extendEnv(env, p.name, { kind: 'param', name: p.name, desmos });
+    }
+    symbol.params = paramBindings.map((p) => p.desmos);
+
+    const previousFunction = this.currentFunction;
+    this.currentFunction = symbol;
+    const baseCtx = { env, allowGraphVars: false, inFunction: true };
+    const helpers = [];
+    let bodyResolved;
+
+    try {
+      if (stmt.body.kind === 'expr') {
+        bodyResolved = this.resolveExpr(stmt.body.expr, baseCtx);
+      } else {
+        const records = [];
+        let blockEnv = env;
+        for (const binding of stmt.body.bindings) {
+          this.checkNameFormat(binding.name, binding.nameLoc, 'local variable name');
+          this.checkNotReserved(binding.name, binding.nameLoc, 'local variable name');
+          const rhs = this.resolveExpr(binding.value, { ...baseCtx, env: blockEnv });
+          const record = {
+            id: ++this.localId,
+            name: binding.name,
+            loc: binding.nameLoc,
+            sourceLine: binding.loc.line,
+            rhs,
+            refCount: 0,
+          };
+          records.push(record);
+          blockEnv = extendEnv(blockEnv, binding.name, {
+            kind: 'local',
+            name: binding.name,
+            id: record.id,
+            record,
+          });
+        }
+        const result = this.resolveExpr(stmt.body.result, { ...baseCtx, env: blockEnv });
+
+        const replacements = new Map();
+        const paramRefs = paramBindings.map((p) => ({ type: 'Var', desmos: p.desmos, name: p.name }));
+        const paramList = paramBindings.map((p) => p.desmos).join(',');
+
+        for (const record of records) {
+          const rhs = this.replaceLocals(record.rhs, replacements);
+          if (record.refCount === 0) continue;
+
+          if (record.refCount === 1 || this.isInlineSafe(rhs)) {
+            replacements.set(record.id, rhs);
+            continue;
+          }
+
+          // Reused, non-trivial value: lift it into a helper function so the
+          // exported Desmos stays compact and readable.
+          const helperBase =
+            `h_{${this.sanitizeSubscript(stmt.name)}` +
+            `${this.sanitizeSubscript(record.name)[0].toUpperCase()}${this.sanitizeSubscript(record.name).slice(1)}}`;
+          const helperDesmos = this.allocateGlobal(helperBase);
+          const helperSymbol = {
+            kind: 'fn',
+            name: `${stmt.name}.${record.name}`,
+            desmos: helperDesmos,
+            arity: paramBindings.length,
+            sourceLine: record.sourceLine,
+            internal: true,
+            params: paramBindings.map((p) => p.desmos),
+          };
+          helpers.push({
+            latex: `${helperDesmos}\\left(${paramList}\\right)=${this.emit(rhs)}`,
+            kind: 'helper',
+            sourceLine: record.sourceLine,
+            note: `local '${record.name}' from fn ${stmt.name}`,
+          });
+          replacements.set(record.id, {
+            type: 'UserCall',
+            symbol: helperSymbol,
+            args: paramRefs.map((r) => ({ ...r })),
+            loc: record.loc,
+          });
+        }
+
+        bodyResolved = this.replaceLocals(result, replacements);
+      }
+    } finally {
+      this.currentFunction = previousFunction;
+    }
+
+    for (const helper of helpers) this.lines.push(helper);
+    this.lines.push({
+      latex: `${fnDesmos}\\left(${paramBindings.map((p) => p.desmos).join(',')}\\right)=${this.emit(bodyResolved)}`,
+      kind: 'fn',
+      sourceLine: stmt.loc.line,
+      note: `fn ${stmt.name}`,
+    });
+  }
+
+  isInlineSafe(node) {
+    if (node.type === 'Num' || node.type === 'Const' || node.type === 'Var') return true;
+    if (node.type === 'Unary' && node.op === '-') {
+      return node.operand.type === 'Num' || node.operand.type === 'Const' || node.operand.type === 'Var';
+    }
+    return false;
+  }
+
+  replaceLocals(node, replacements) {
+    if (Array.isArray(node)) return node.map((item) => this.replaceLocals(item, replacements));
+    if (!node || typeof node !== 'object') return node;
+    if (node.type === 'LocalRef') {
+      const replacement = replacements.get(node.id);
+      if (!replacement) {
+        this.error(`Internal compiler error: unresolved local '${node.name}'.`, node.loc, 'E_INTERNAL');
+      }
+      return replacement;
+    }
+    const out = {};
+    for (const [key, value] of Object.entries(node)) {
+      out[key] = this.replaceLocals(value, replacements);
+    }
+    return out;
+  }
+
+  compilePlot(stmt) {
+    const baseCtx = { env: null, allowGraphVars: true, inFunction: false };
+    const primary = stmt.primary;
+    let latex;
+
+    if (stmt.fors.length > 0) {
+      if (primary.type === 'Equation' || isRelationAst(primary)) {
+        this.error(
+          "A 'for' clause can only follow a plot expression, not an equation or inequality.",
+          stmt.loc,
+          'E_PLOT',
+        );
+      }
+      const env = null;
+      const reservedLoopNames = new Set(this.usedDesmos);
+      const clauseParts = [];
+      const clauseEnv = env;
+      const seen = new Set();
+      let continuousIntervals = 0;
+      for (const clause of stmt.fors) {
+        this.checkNameFormat(clause.name, clause.nameLoc, 'loop variable');
+        this.checkNotReserved(clause.name, clause.nameLoc, 'loop variable');
+        if (seen.has(clause.name)) {
+          this.error(`Loop variable '${clause.name}' is used more than once in this plot's 'for' clauses.`, clause.nameLoc, 'E_NAME');
+        }
+        seen.add(clause.name);
+
+        const loopDesmos = this.freshName(this.preferredName(clause.name), reservedLoopNames);
+
+        if (clause.iterable.type === 'Range' && clause.iterable.step === null) {
+          continuousIntervals++;
+          if (continuousIntervals > 1) {
+            this.error(
+              "Desmos can only parameterize a 2D plot with one continuous interval (a..b). For a grid or multiple discrete loops, give each range a step, like 1..3..1.",
+              clause.loc,
+              'E_PLOT',
+            );
+          }
+          const lo = this.resolveExpr(clause.iterable.start, { ...baseCtx, env: clauseEnv });
+          const hi = this.resolveExpr(clause.iterable.end, { ...baseCtx, env: clauseEnv });
+          clauseParts.push({
+            kind: 'interval',
+            name: clause.name,
+            desmos: loopDesmos,
+            lo,
+            hi,
+          });
+        } else {
+          const iterable = this.resolveExpr(clause.iterable, { ...baseCtx, env: clauseEnv });
+          clauseParts.push({ kind: 'list', name: clause.name, desmos: loopDesmos, iterable });
+        }
+        // The body sees all loop variables; later iterables still resolve in the outer scope.
+      }
+
+      let bodyEnv = env;
+      for (const part of clauseParts) {
+        bodyEnv = extendEnv(bodyEnv, part.name, { kind: 'loop', name: part.name, desmos: part.desmos });
+      }
+      const resolvedBody = this.resolveExpr(primary, { ...baseCtx, env: bodyEnv });
+      const clausesText = clauseParts
+        .map((part) => {
+          if (part.kind === 'interval') {
+            return `${this.atomicWrap(part.lo, this.emit(part.lo))}\\le ${part.desmos}\\le ${this.atomicWrap(part.hi, this.emit(part.hi))}`;
+          }
+          return `${part.desmos}=${this.emit(part.iterable)}`;
+        })
+        .join(',');
+      latex = `${this.emit(resolvedBody)}\\operatorname{for}${clausesText}`;
+    } else {
+      if (primary.type === 'Equation') {
+        const left = this.resolveExpr(primary.left, baseCtx);
+        const right = this.resolveExpr(primary.right, baseCtx);
+        latex = `${this.emit(left)}=${this.emit(right)}`;
+      } else if (primary.type === 'Compare') {
+        if (primary.op === '==') {
+          // 'plot y == x^2' is accepted as a friendly synonym for an equation.
+          const left = this.resolveExpr(primary.left, baseCtx);
+          const right = this.resolveExpr(primary.right, baseCtx);
+          latex = `${this.emit(left)}=${this.emit(right)}`;
+        } else if (primary.op === '!=') {
+          this.error(
+            "Desmos cannot graph '!='. Plot an equation or an inequality instead.",
+            primary.loc,
+            'E_PLOT',
+          );
+        } else {
+          const resolved = this.resolveExpr(primary, baseCtx);
+          const condition = this.condFor(resolved, true);
+          if (condition === null) this.error('This comparison cannot be graphed.', primary.loc, 'E_PLOT');
+          latex = condition;
+        }
+      } else if (primary.type === 'CompareChain') {
+        const resolved = this.resolveExpr(primary, baseCtx);
+        const condition = this.condFor(resolved, true);
+        if (condition === null) this.error('This comparison cannot be graphed.', primary.loc, 'E_PLOT');
+        latex = condition;
+      } else {
+        const resolved = this.resolveExpr(primary, baseCtx);
+        latex = this.emit(resolved);
+      }
+
+      if (stmt.where) {
+        const condition = this.resolveExpr(stmt.where, baseCtx);
+        latex += this.restrictionFor(condition);
+      }
+    }
+
+    this.lines.push({
+      latex,
+      kind: 'plot',
+      sourceLine: stmt.loc.line,
+      note: 'plot',
+    });
+  }
+
+  // -------------------------------------------------------------- resolving
+
+  resolveExpr(node, ctx) {
+    switch (node.type) {
+      case 'Number': {
+        if (!Number.isFinite(node.value)) {
+          this.error(`The number '${node.raw}' is too large for Desmos to store.`, node.loc, 'E_NUMBER');
+        }
+        return { type: 'Num', raw: node.raw, value: node.value, loc: node.loc };
+      }
+      case 'Bool':
+        return { type: 'Bool', value: node.value, loc: node.loc };
+      case 'Identifier':
+        return this.resolveIdentifier(node, ctx);
+      case 'Unary': {
+        if (node.op === 'not') {
+          return { type: 'Not', expr: this.resolveExpr(node.operand, ctx), loc: node.loc };
+        }
+        if (node.op === '+') return this.resolveExpr(node.operand, ctx);
+        return { type: 'Unary', op: '-', operand: this.resolveExpr(node.operand, ctx), loc: node.loc };
+      }
+      case 'Binary': {
+        const left = this.resolveExpr(node.left, ctx);
+        const right = this.resolveExpr(node.right, ctx);
+        if (node.op === '%') {
+          return { type: 'BuiltinCall', name: 'mod', args: [left, right], loc: node.loc };
+        }
+        return { type: 'Binary', op: node.op, left, right, loc: node.loc };
+      }
+      case 'Compare':
+        return {
+          type: 'Compare',
+          op: node.op,
+          left: this.resolveExpr(node.left, ctx),
+          right: this.resolveExpr(node.right, ctx),
+          loc: node.loc,
+        };
+      case 'CompareChain':
+        return {
+          type: 'CompareChain',
+          operands: node.operands.map((o) => this.resolveExpr(o, ctx)),
+          ops: node.ops,
+          loc: node.loc,
+        };
+      case 'Logical':
+        return {
+          type: 'Logical',
+          op: node.op,
+          left: this.resolveExpr(node.left, ctx),
+          right: this.resolveExpr(node.right, ctx),
+          loc: node.loc,
+        };
+      case 'If':
+        return {
+          type: 'If',
+          cond: this.resolveExpr(node.cond, ctx),
+          then: this.resolveExpr(node.then, ctx),
+          else: this.resolveExpr(node.else, ctx),
+          loc: node.loc,
+        };
+      case 'Range': {
+        const step = node.step ? this.resolveExpr(node.step, ctx) : null;
+        if (
+          step &&
+          ((step.type === 'Num' && step.value === 0) ||
+            (step.type === 'Unary' && step.operand.type === 'Num' && step.operand.value === 0))
+        ) {
+          this.error('A range step cannot be zero.', node.step.loc, 'E_RANGE');
+        }
+        return {
+          type: 'Range',
+          start: this.resolveExpr(node.start, ctx),
+          end: this.resolveExpr(node.end, ctx),
+          step,
+          loc: node.loc,
+        };
+      }
+      case 'Point': {
+        if (node.coords.length !== 2) {
+          this.error(
+            'Desmoscript targets the 2D graphing calculator, so a point needs exactly two coordinates: (x, y).',
+            node.loc,
+            'E_POINT',
+          );
+        }
+        return { type: 'Point', coords: node.coords.map((c) => this.resolveExpr(c, ctx)), loc: node.loc };
+      }
+      case 'ListLiteral': {
+        for (const el of node.elements) {
+          if (el.type === 'ListLiteral' || el.type === 'Range' || el.type === 'ListComp') {
+            this.error(
+              'Desmos lists cannot contain other lists. Use a list of points like [(1, 2), (3, 4)] instead.',
+              el.loc ?? node.loc,
+              'E_LIST',
+            );
+          }
+        }
+        return { type: 'List', items: node.elements.map((e) => this.resolveExpr(e, ctx)), loc: node.loc };
+      }
+      case 'ListComp': {
+        if (
+          node.body.type === 'ListLiteral' ||
+          node.body.type === 'Range' ||
+          node.body.type === 'ListComp'
+        ) {
+          this.error(
+            'Desmos lists cannot contain other lists. A comprehension body must be a number or a point.',
+            node.body.loc ?? node.loc,
+            'E_LIST',
+          );
+        }
+        const reserved = new Set([...this.usedDesmos, ...boundDesmosNames(ctx.env)]);
+        const seen = new Set();
+        const clauses = [];
+        // Iterables are resolved in the surrounding scope; the body sees all loop variables.
+        for (const clause of node.clauses) {
+          this.checkNameFormat(clause.name, clause.nameLoc, 'loop variable');
+          this.checkNotReserved(clause.name, clause.nameLoc, 'loop variable');
+          if (seen.has(clause.name)) {
+            this.error(`Loop variable '${clause.name}' is repeated in this comprehension.`, clause.nameLoc, 'E_NAME');
+          }
+          seen.add(clause.name);
+          const iterable = this.resolveExpr(clause.iterable, ctx);
+          const desmos = this.freshName(this.preferredName(clause.name), reserved);
+          clauses.push({ name: clause.name, desmos, iterable });
+        }
+        let bodyEnv = ctx.env;
+        for (const clause of clauses) {
+          bodyEnv = extendEnv(bodyEnv, clause.name, { kind: 'loop', name: clause.name, desmos: clause.desmos });
+        }
+        const body = this.resolveExpr(node.body, { ...ctx, env: bodyEnv });
+        return { type: 'ListComp', body, clauses, loc: node.loc };
+      }
+      case 'Index': {
+        const target = this.resolveExpr(node.target, ctx);
+        if (node.index.type === 'Range') {
+          if (node.index.step) {
+            this.error(
+              'List slices do not take a step. Write L[start..end].',
+              node.index.loc,
+              'E_INDEX',
+            );
+          }
+          return {
+            type: 'Slice',
+            target,
+            start: this.resolveExpr(node.index.start, ctx),
+            end: this.resolveExpr(node.index.end, ctx),
+            loc: node.loc,
+          };
+        }
+        const filter = isBooleanAst(node.index);
+        const index = this.resolveExpr(node.index, ctx);
+        return { type: 'Index', target, index, filter, loc: node.loc };
+      }
+      case 'Member': {
+        const object = this.resolveExpr(node.object, ctx);
+        if (node.property !== 'x' && node.property !== 'y') {
+          this.error(
+            `A 2D point has only '.x' and '.y', not '.${node.property}'.`,
+            node.propLoc ?? node.loc,
+            'E_MEMBER',
+          );
+        }
+        return { type: 'Member', object, property: node.property, loc: node.loc };
+      }
+      case 'Call':
+        return this.resolveCall(node, ctx);
+      default:
+        this.error(`Internal compiler error: unknown expression '${node.type}'.`, node.loc, 'E_INTERNAL');
+    }
+  }
+
+  resolveIdentifier(node, ctx) {
+    const name = node.name;
+    const binding = lookupEnv(ctx.env, name);
+    if (binding) {
+      if (binding.kind === 'fn') {
+        this.error(`Function '${name}' must be called with arguments, like ${name}(x).`, node.loc, 'E_CALL');
+      }
+      if (binding.kind === 'local') {
+        binding.record.refCount++;
+        return { type: 'LocalRef', id: binding.id, name, loc: node.loc };
+      }
+      return { type: 'Var', desmos: binding.desmos, name, loc: node.loc };
+    }
+
+    if (BUILTIN_CONSTANTS.has(name)) {
+      return { type: 'Const', desmos: BUILTIN_CONSTANTS.get(name), name, loc: node.loc };
+    }
+    if (this.globals.has(name)) {
+      const symbol = this.globals.get(name);
+      if (symbol.kind === 'fn') {
+        this.error(`Function '${name}' must be called with arguments, like ${name}(x).`, node.loc, 'E_CALL');
+      }
+      return { type: 'Var', desmos: symbol.desmos, name, loc: node.loc };
+    }
+    if (name === 'x' || name === 'y') {
+      if (ctx.allowGraphVars) return { type: 'Var', desmos: name, name, loc: node.loc };
+      this.error(
+        `'${name}' is a graph variable; it can only be used inside plot statements (or as a function parameter).`,
+        node.loc,
+        'E_NAME',
+      );
+    }
+    if (name === 't' && ctx.allowGraphVars) {
+      return { type: 'Var', desmos: 't', name, loc: node.loc };
+    }
+
+    const candidates = [
+      ...this.globals.keys(),
+      ...BUILTIN_CONSTANTS.keys(),
+      ...Object.keys(BUILTINS),
+      ...(ctx.allowGraphVars ? ['x', 'y', 't'] : []),
+      ...(ctx.inFunction ? ['x', 'y'] : []),
+    ];
+    const hint = suggestName(name, candidates);
+    this.error(
+      `I don't know what '${name}' means here.${hint}${hint ? '' : ' Top-level names must be defined before they are used.'}`,
+      node.loc,
+      'E_UNDEFINED',
+    );
+  }
+
+  resolveCall(node, ctx) {
+    const name = node.callee.name;
+
+    if (name === 'sum' || name === 'prod') {
+      return this.resolveReduction(node, ctx, name === 'prod');
+    }
+
+    if (Object.prototype.hasOwnProperty.call(BUILTINS, name)) {
+      const def = BUILTINS[name];
+      if (node.args.length < def.minArgs || node.args.length > def.maxArgs) {
+        this.error(
+          `'${name}' expects ${arityText(def.minArgs, def.maxArgs)}, but got ${node.args.length}.`,
+          node.loc,
+          'E_ARITY',
+        );
+      }
+      return {
+        type: 'BuiltinCall',
+        name,
+        args: node.args.map((a) => this.resolveExpr(a, ctx)),
+        loc: node.loc,
+      };
+    }
+
+    // A local/parameter with this name shadows any global function.
+    const binding = lookupEnv(ctx.env, name);
+    if (binding) {
+      this.error(`'${name}' is a value, not a function, so it cannot be called with ( ).`, node.loc, 'E_CALL');
+    }
+
+    const symbol = this.globals.get(name);
+    if (!symbol) {
+      const candidates = [
+        ...[...this.globals.values()].filter((s) => s.kind === 'fn').map((s) => s.name),
+        ...Object.keys(BUILTINS),
+        'sum',
+        'prod',
+      ];
+      const hint = suggestName(name, candidates);
+      this.error(
+        `I don't know a function called '${name}'.${hint}${hint ? '' : ' Top-level names must be defined before they are used.'}`,
+        node.loc,
+        'E_UNDEFINED',
+      );
+    }
+    if (symbol.kind !== 'fn') {
+      this.error(`'${name}' is a value, not a function, so it cannot be called with ( ).`, node.loc, 'E_CALL');
+    }
+    if (symbol === this.currentFunction) {
+      this.error(
+        `Recursive functions are not supported by Desmos. Rewrite '${name}' with a list comprehension, or use sum(expression, i, start, end) for a running total.`,
+        node.loc,
+        'E_RECURSION',
+      );
+    }
+    if (symbol.arity !== node.args.length) {
+      this.error(
+        `Function '${name}' expects ${symbol.arity} argument${symbol.arity === 1 ? '' : 's'}, but got ${node.args.length}.`,
+        node.loc,
+        'E_ARITY',
+      );
+    }
+    return {
+      type: 'UserCall',
+      symbol,
+      args: node.args.map((a) => this.resolveExpr(a, ctx)),
+      loc: node.loc,
+    };
+  }
+
+  resolveReduction(node, ctx, isProd) {
+    const args = node.args;
+    const name = isProd ? 'prod' : 'sum';
+    if (!isProd && args.length === 1) {
+      // sum(list) is Desmos' total(list)
+      return { type: 'BuiltinCall', name: 'total', args: [this.resolveExpr(args[0], ctx)], loc: node.loc };
+    }
+    if (args.length !== 4) {
+      this.error(
+        isProd
+          ? "prod() takes four arguments: prod(expression, variable, start, end), like prod(k, k, 1, 5)."
+          : "sum() takes a list, or four arguments: sum(expression, variable, start, end), like sum(k^2, k, 1, 10).",
+        node.loc,
+        'E_ARITY',
+      );
+    }
+    const varArg = args[1];
+    if (varArg.type !== 'Identifier') {
+      this.error(
+        `The second argument to ${name}() must be a variable name, like i in ${name}(i^2, i, 1, 5).`,
+        varArg.loc ?? node.loc,
+        'E_ARG',
+      );
+    }
+    this.checkNameFormat(varArg.name, varArg.loc, 'sum variable');
+    this.checkNotReserved(varArg.name, varArg.loc, 'sum variable');
+
+    const start = this.resolveExpr(args[2], ctx);
+    const end = this.resolveExpr(args[3], ctx);
+    const reserved = new Set([...this.usedDesmos, ...boundDesmosNames(ctx.env)]);
+    const desmos = this.freshName(this.preferredName(varArg.name), reserved);
+    const bodyEnv = extendEnv(ctx.env, varArg.name, { kind: 'loop', name: varArg.name, desmos });
+    const body = this.resolveExpr(args[0], { ...ctx, env: bodyEnv });
+    return {
+      type: isProd ? 'Prod' : 'Sum',
+      index: { name: varArg.name, desmos },
+      start,
+      end,
+      body,
+      loc: node.loc,
+    };
+  }
+
+  // -------------------------------------------------------------- emitting
+
+  emit(node) {
+    switch (node.type) {
+      case 'Num':
+        return formatNumber(node.raw, node.value);
+      case 'Const':
+        return node.desmos;
+      case 'Var':
+        return node.desmos;
+      case 'Bool':
+        return node.value ? '1' : '0';
+      case 'Unary': {
+        const inner = this.emit(node.operand);
+        if (precedence(node.operand) < 4) return `-\\left(${inner}\\right)`;
+        return `-${inner}`;
+      }
+      case 'Binary':
+        return this.emitBinary(node);
+      case 'BuiltinCall': {
+        const def = BUILTINS[node.name];
+        return def.emit(node.args.map((a) => this.emit(a)));
+      }
+      case 'UserCall':
+        return `${node.symbol.desmos}\\left(${node.args.map((a) => this.emit(a)).join(',')}\\right)`;
+      case 'Sum':
+      case 'Prod': {
+        const start = this.atomicWrap(node.start, this.emit(node.start));
+        const end = this.atomicWrap(node.end, this.emit(node.end));
+        const macro = node.type === 'Sum' ? '\\sum' : '\\prod';
+        return `${macro}_{${node.index.desmos}=${start}}^{${end}}\\left(${this.emit(node.body)}\\right)`;
+      }
+      case 'Point':
+        return `\\left(${node.coords.map((c) => this.emit(c)).join(',')}\\right)`;
+      case 'List':
+        return `\\left[${node.items.map((i) => this.emit(i)).join(',')}\\right]`;
+      case 'Range':
+        return this.emitRange(node);
+      case 'Slice': {
+        const base = this.atomicWrap(node.target, this.emit(node.target));
+        const start = this.atomicWrap(node.start, this.emit(node.start));
+        const end = this.atomicWrap(node.end, this.emit(node.end));
+        return `${base}\\left[${start}...${end}\\right]`;
+      }
+      case 'Index': {
+        const base = this.atomicWrap(node.target, this.emit(node.target));
+        if (node.filter) {
+          const condition = this.condFor(node.index, true);
+          if (condition === null) {
+            this.error(
+              "Desmos cannot filter a list with this condition. Use a comparison without '!=', such as xs > 0.",
+              node.index.loc ?? node.loc,
+              'E_FILTER',
+            );
+          }
+          return `${base}\\left[${condition}\\right]`;
+        }
+        return `${base}\\left[${this.emit(node.index)}\\right]`;
+      }
+      case 'Member': {
+        const base = this.atomicWrap(node.object, this.emit(node.object));
+        return `${base}.${node.property}`;
+      }
+      case 'ListComp': {
+        const clauses = node.clauses.map((c) => `${c.desmos}=${this.emit(c.iterable)}`).join(',');
+        return `\\left(${this.emit(node.body)}\\operatorname{for}${clauses}\\right)`;
+      }
+      case 'If':
+        return this.emitIf(node.cond, this.emit(node.then), this.emit(node.else), node.loc);
+      case 'Compare':
+      case 'CompareChain':
+      case 'Logical':
+      case 'Not':
+        return this.emitIf(node, '1', '0', node.loc ?? { line: null, col: null });
+      default:
+        this.error(`Internal compiler error: cannot emit '${node.type}'.`, node.loc ?? {}, 'E_INTERNAL');
+    }
+  }
+
+  emitBinary(node) {
+    const { op, left, right } = node;
+    const leftStr = this.emit(left);
+    const rightStr = this.emit(right);
+
+    if (op === '+' || op === '-') {
+      // Adding or subtracting a negated value flips the sign. This keeps
+      // generated LaTeX tidy ("a + -b" becomes "a-b").
+      if (right.type === 'Unary' && right.op === '-') {
+        const inner = right.operand;
+        const innerStr = this.emit(inner);
+        const needsParens = precedence(inner) <= 1 || inner.type === 'Unary';
+        const wrapped = needsParens ? `\\left(${innerStr}\\right)` : innerStr;
+        const flipped = op === '+' ? '-' : '+';
+        return `${leftStr}${flipped}${wrapped}`;
+      }
+      const wrapped = precedence(right) <= 1 ? `\\left(${rightStr}\\right)` : rightStr;
+      return `${leftStr}${op}${wrapped}`;
+    }
+
+    if (op === '*') {
+      const l = left.type === 'Unary' || precedence(left) < 2 ? `\\left(${leftStr}\\right)` : leftStr;
+      const r =
+        right.type === 'Unary' || precedence(right) < 3 ? `\\left(${rightStr}\\right)` : rightStr;
+      return `${l}\\cdot ${r}`;
+    }
+
+    if (op === '/') {
+      return `\\frac{${leftStr}}{${rightStr}}`;
+    }
+
+    if (op === '%') {
+      return `\\operatorname{mod}\\left(${leftStr},${rightStr}\\right)`;
+    }
+
+    if (op === '^') {
+      const base = precedence(left) < 5 ? `\\left(${leftStr}\\right)` : leftStr;
+      return `${base}^{${rightStr}}`;
+    }
+
+    this.error(`Internal compiler error: unknown binary operator '${op}'.`, node.loc ?? {}, 'E_INTERNAL');
+  }
+
+  emitRange(node) {
+    const startStr = this.emit(node.start);
+    const endStr = this.emit(node.end);
+    const startWrapped = this.atomicWrap(node.start, startStr);
+    const endWrapped = this.atomicWrap(node.end, endStr);
+
+    if (!node.step || (node.step.type === 'Num' && node.step.value === 1)) {
+      return `\\left[${startWrapped}...${endWrapped}\\right]`;
+    }
+    // [a, a + step ... b]
+    const second = { type: 'Binary', op: '+', left: node.start, right: node.step };
+    const secondStr = this.emit(second);
+    return `\\left[${startWrapped},${this.atomicWrap(second, secondStr)}...${endWrapped}\\right]`;
+  }
+
+  /** Wrap a node in parentheses unless it is already atomic. */
+  atomicWrap(node, text) {
+    return precedence(node) < 5 ? `\\left(${text}\\right)` : text;
+  }
+
+  // ------------------------------------------------------------- conditions
+  // Desmos conditions are inequalities/equalities with and/or (no general not,
+  // and no != in piecewise conditions). condFor returns a native Desmos
+  // condition that is true exactly when `node` has truthiness `truth`, or null
+  // when no single native condition exists.
+
+  condFor(node, truth) {
+    switch (node.type) {
+      case 'Bool':
+        if (node.value === truth) return '1=1';
+        return '1=0';
+
+      case 'Compare': {
+        const l = this.emit(node.left);
+        const r = this.emit(node.right);
+        switch (node.op) {
+          case '<':
+            return truth ? `${l}<${r}` : `${l}\\ge ${r}`;
+          case '<=':
+            return truth ? `${l}\\le ${r}` : `${l}>${r}`;
+          case '>':
+            return truth ? `${l}>${r}` : `${l}\\le ${r}`;
+          case '>=':
+            return truth ? `${l}\\ge ${r}` : `${l}<${r}`;
+          case '==':
+            return truth ? `${l}=${r}` : null;
+          case '!=':
+            return truth ? null : `${l}=${r}`;
+          default:
+            this.error(`Unknown comparison '${node.op}'.`, node.loc ?? {}, 'E_INTERNAL');
+        }
+        break;
+      }
+
+      case 'CompareChain': {
+        const operands = node.operands.map((o) => this.emit(o));
+        const opLatex = (op) =>
+          op === '<=' ? '\\le ' : op === '>=' ? '\\ge ' : op;
+        const flip = (op) =>
+          op === '<' ? '\\ge ' : op === '<=' ? '>' : op === '>' ? '\\le ' : '<';
+        if (truth) {
+          let out = operands[0];
+          for (let i = 0; i < node.ops.length; i++) {
+            out += `${opLatex(node.ops[i])}${operands[i + 1]}`;
+          }
+          return out;
+        }
+        const parts = [];
+        for (let i = 0; i < node.ops.length; i++) {
+          parts.push(this.wrapCondition(`${operands[i]}${flip(node.ops[i])}${operands[i + 1]}`));
+        }
+        return parts.join('\\operatorname{or}');
+      }
+
+      case 'Logical': {
+        if (node.op === 'and') {
+          const a = this.condFor(node.left, truth);
+          const b = this.condFor(node.right, truth);
+          if (a === null || b === null) return null;
+          const joiner = truth ? '\\operatorname{and}' : '\\operatorname{or}';
+          return `${this.wrapCondition(a)}${joiner}${this.wrapCondition(b)}`;
+        }
+        const a = this.condFor(node.left, truth);
+        const b = this.condFor(node.right, truth);
+        if (a === null || b === null) return null;
+        const joiner = truth ? '\\operatorname{or}' : '\\operatorname{and}';
+        return `${this.wrapCondition(a)}${joiner}${this.wrapCondition(b)}`;
+      }
+
+      case 'Not':
+        return this.condFor(node.expr, !truth);
+
+      default: {
+        if (truth) return null;
+        const value = this.emit(node);
+        return `${this.atomicWrap(node, value)}=0`;
+      }
+    }
+  }
+
+  wrapCondition(text) {
+    return `\\left(${text}\\right)`;
+  }
+
+  emitIf(cond, thenStr, elseStr, loc) {
+    const whenTrue = this.condFor(cond, true);
+    if (whenTrue !== null) {
+      return `\\left\\{${whenTrue}: ${thenStr}, ${elseStr}\\right\\}`;
+    }
+    const whenFalse = this.condFor(cond, false);
+    if (whenFalse !== null) {
+      return `\\left\\{${whenFalse}: ${elseStr}, ${thenStr}\\right\\}`;
+    }
+    // Neither polarity has one native condition. Split and/or/not structurally.
+    if (cond.type === 'Logical') {
+      if (cond.op === 'and') {
+        const nested = this.emitIf(cond.right, thenStr, elseStr, loc);
+        return this.emitIf(cond.left, nested, elseStr, loc);
+      }
+      const nested = this.emitIf(cond.right, thenStr, elseStr, loc);
+      return this.emitIf(cond.left, thenStr, nested, loc);
+    }
+    if (cond.type === 'Not') {
+      return this.emitIf(cond.expr, elseStr, thenStr, loc);
+    }
+    this.error('Internal compiler error: could not build an if expression.', loc ?? {}, 'E_INTERNAL');
+  }
+
+  restrictionFor(cond) {
+    const native = this.condFor(cond, true);
+    if (native !== null) return `\\left\\{${native}\\right\\}`;
+    const booleanValue = this.emitIf(cond, '1', '0', cond.loc);
+    return `\\left\\{${booleanValue}=1\\right\\}`;
+  }
+}
+
+/** Compile a parsed AST (or source string) to an array of Desmos lines. */
+export function compileAst(ast, source = '') {
+  return new Compiler(source).compileProgram(ast);
+}

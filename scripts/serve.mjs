@@ -71,4 +71,5 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Desmoscript playground: http://localhost:${PORT}/web/`);
   console.log(`Documentation:            http://localhost:${PORT}/web/docs.html`);
+  console.log(`Version docs:             http://localhost:${PORT}/web/docs/`);
 });

@@ -1,6 +1,6 @@
 {
   "name": "desmoscript",
-  "version": "0.1.0",
+  "version": "1.10.0",
   "description": "A small, friendly programming language that compiles to Desmos equations.",
   "type": "module",
   "private": true,
@@ -12,6 +12,7 @@
     "dev": "node scripts/serve.mjs",
     "test": "node --test test/*.test.mjs",
     "compile": "node src/cli.js",
+    "docs:build": "node scripts/build-docs.mjs",
     "check:examples": "node scripts/check-examples.mjs"
   },
   "engines": {

@@ -1,4 +1,8 @@
-// Documentation page: highlight the section currently in view in the sidebar.
+// Documentation page: highlight code blocks and the section currently in view.
+
+import { highlightCodeBlocks } from './highlight.js';
+
+highlightCodeBlocks(document);
 
 const toc = document.getElementById('docsToc');
 const links = toc ? Array.from(toc.querySelectorAll('a[href^="#"]')) : [];

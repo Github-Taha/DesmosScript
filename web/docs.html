@@ -40,7 +40,21 @@
       <!-- ────────────────────────────────────────────── table of contents -->
       <aside class="docs-sidebar" aria-label="On this page">
         <div class="docs-side-card">
-          <span class="docs-side-title">On this page</span>
+          <span class="docs-side-title">Versions</span>
+          <nav class="docs-toc docs-version-nav" aria-label="Documentation versions">
+            <a href="./docs/v1.0.html">v1.0</a>
+            <a href="./docs/v1.1.html">v1.1</a>
+            <a href="./docs/v1.2.html">v1.2</a>
+            <a href="./docs/v1.3.html">v1.3</a>
+            <a href="./docs/v1.4.html">v1.4</a>
+            <a href="./docs/v1.5.html">v1.5</a>
+            <a href="./docs/v1.6.html">v1.6</a>
+            <a href="./docs/v1.7.html">v1.7</a>
+            <a href="./docs/v1.8.html">v1.8</a>
+            <a href="./docs/v1.9.html">v1.9</a>
+            <a href="./docs.html" class="active" aria-current="page">v1.10</a>
+          </nav>
+          <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
             <a href="#overview">Overview</a>
             <a href="#programs">Programs</a>
@@ -51,7 +65,10 @@
             <a href="#lists">Lists &amp; ranges</a>
             <a href="#sums">Sums &amp; products</a>
             <a href="#plots">Plots</a>
+            <a href="#matrices">Matrices &amp; vectors</a>
+            <a href="#grid">Grid control</a>
             <a href="#tickers">Tickers</a>
+            <a href="#debug-logging">Debug logging</a>
             <a href="#builtins">Built-ins</a>
             <a href="#names">Names in Desmos</a>
             <a href="#errors">Errors</a>
@@ -59,8 +76,8 @@
             <a href="#playground">Playground tips</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v0.1.0</span>
-            <a href="../docs/language.md">Reference as Markdown</a>
+            <span>Desmoscript v1.10</span>
+            <a href="./docs/index.html">All version docs</a>
           </div>
         </div>
       </aside>
@@ -68,12 +85,12 @@
       <!-- ────────────────────────────────────────────── article -->
       <main class="docs-main">
         <header class="docs-hero" id="overview">
-          <span class="eyebrow">Language reference</span>
+          <span class="eyebrow">Language reference · v1.10</span>
           <h1>Everything Desmoscript supports</h1>
           <p class="docs-lead">
             Desmoscript is a friendly programming language that compiles straight to plain Desmos LaTeX.
             This page is the full tour of what the language can do: variables, functions, logic, lists,
-            sums, plots, built-ins, and the few things Desmos itself can't express.
+            matrices and vectors, sums, plots, grid control, editable Desmos color variables, debug logging, built-ins, and the few things Desmos itself can't express.
           </p>
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="./">Open the playground</a>
@@ -108,10 +125,12 @@
           <span class="section-kicker">01 · Programs</span>
           <h2>Programs</h2>
           <p>
-            A Desmoscript program is a sequence of top-level statements. Each <code>let</code>, function, or plot
+            A Desmoscript program is a sequence of top-level statements. Each <code>let</code>, color definition, function, or plot
             compiles to <strong>one Desmos expression</strong>, and the generated expressions keep the same order as the
-            source. A block function may also emit helper functions immediately before itself. A <code>tick</code> loop
-            adds update rules to the Desmos ticker and may add timer rows to the output.
+            source. Color definitions become real Desmos color variables such as <code>c = rgb(3, 2, 1)</code>. A block function may also emit helper functions immediately before itself. A <code>tick</code> loop
+            adds update rules to the Desmos ticker, may add timer rows to the output, and adds one Ticker row for the combined handler.
+            A <code>grid</code> block does not add an equation row; it configures the live graph viewport and graphpaper options.
+            A <code>log</code> statement does not add an equation row; it shows values in the playground debug console and the CLI.
           </p>
           <div class="docs-table-wrap">
             <table class="docs-table">
@@ -122,7 +141,9 @@
                 <tr><td>Variable</td><td><code>let name = expr</code> or <code>name = expr</code></td><td><code>let radius = 2</code></td></tr>
                 <tr><td>Function</td><td><code>fn name(params) = expr</code> or a block body</td><td><code>fn square(x) = x^2</code></td></tr>
                 <tr><td>Plot</td><td><code>plot ...</code></td><td><code>plot y = x^2</code></td></tr>
+                <tr><td>Grid</td><td><code>grid { options }</code></td><td><code>grid { x = -5..5; y = -3..3 }</code></td></tr>
                 <tr><td>Ticker</td><td><code>tick [name] [options] { updates }</code></td><td><code>tick auto { a = a + 1 }</code></td></tr>
+                <tr><td>Debug log</td><td><code>log value</code> or <code>log a, b</code></td><td><code>log radius, area</code></td></tr>
               </tbody>
             </table>
           </div>
@@ -149,7 +170,52 @@
 <span class="tok-c">// Double-slash comments work too.</span>
 <span class="tok-c">/* Block comments
    span lines. */</span></code></pre>
-          <p>Comments are ignored and never appear in the generated output.</p>
+          <p>Comments are ignored and never appear in the generated output. A comment at the very top of a program can select a language version.</p>
+
+          <h3>Versions</h3>
+          <p>
+            The current language version is <strong>v1.10</strong>. Every new language addition bumps the version, and the
+            previous compiler is saved in <code>versions/</code> so old programs keep working. Put a version comment before the
+            first statement to load a program with its original compiler:
+          </p>
+          <pre class="docs-code"><code><span class="tok-c"># desmoscript v1.2</span>
+<span class="tok-k">let</span> ocean = rgb(45, 112, 179)
+<span class="tok-k">plot</span> y = sin(x) <span class="tok-k">with</span> color = ocean</code></pre>
+          <p>
+            Supported comment forms are <code># desmoscript v1.2</code>, <code>// desmoscript v1.2</code>,
+            <code># desmoscript version 1.2</code>, and <code># version: 1.2</code>. Old compilers treat these as comments,
+            so the file still parses. Without a comment, the current version is used. You can also choose a version by hand:
+            the <code>--lang-version &lt;v&gt;</code> CLI option, <code>compile(source, { version: '1.0' })</code>, or the
+            <strong>Version</strong> menu in the playground. <code>result.version</code> reports the compiler that ran and
+            <code>result.sourceVersion</code> reports the comment version, or <code>null</code>.
+            Each version has its own reference page: <a href="./docs/v1.0.html">v1.0</a>,
+            <a href="./docs/v1.1.html">v1.1</a>, <a href="./docs/v1.2.html">v1.2</a>,
+            <a href="./docs/v1.3.html">v1.3</a>, <a href="./docs/v1.4.html">v1.4</a>,
+            <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>,
+            <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>,
+            <a href="./docs/v1.9.html">v1.9</a>, and <a href="./docs/v1.10.html">v1.10</a>.
+            See <a href="./docs/index.html">all version docs</a>.
+          </p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Version</th><th>Additions</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><a href="./docs/v1.0.html">v1.0</a></td><td>Core language: variables, functions, lists, sums, plots, and built-ins.</td></tr>
+                <tr><td><a href="./docs/v1.1.html">v1.1</a></td><td>Ticker loops with <code>auto</code>, <code>every</code>, and <code>delay</code>.</td></tr>
+                <tr><td><a href="./docs/v1.2.html">v1.2</a></td><td>Colors, HSV, plot styles, color editing, and the visible Ticker row.</td></tr>
+                <tr><td><a href="./docs/v1.3.html">v1.3</a></td><td>Version comments, version selection, and saved old compilers.</td></tr>
+                <tr><td><a href="./docs/v1.4.html">v1.4</a></td><td>Stricter <code>.x</code>/<code>.y</code> errors when the value is not a point, plus the saved v1.3 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.5.html">v1.5</a></td><td>List length with <code>.length</code> and <code>.len</code>, plus the saved v1.4 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.6.html">v1.6</a></td><td>Grid control (<code>grid { ... }</code>), live grid updates, dynamic colors, and the saved v1.5 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.7.html">v1.7</a></td><td>Matrices and vectors: literals, indexing, editing, arithmetic, matrix built-ins, and the saved v1.6 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.8.html">v1.8</a></td><td>Live canvas aspect (<code>aspect = actual</code>) and live <code>grid.aspect</code> reads, plus the saved v1.7 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.9.html">v1.9</a></td><td>Real Desmos color variables for color definitions, dynamic colors, blends, and edits, plus the saved v1.8 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.10.html">v1.10</a></td><td>Debug logging with <code>log</code> statements, the playground debug console, live logged values, full variable reset on recompile or reset, and the saved v1.9 compiler.</td></tr>
+              </tbody>
+            </table>
+          </div>
 
           <h3>Identifiers and keywords</h3>
           <p>
@@ -157,10 +223,14 @@
             (<code>totalDistance</code>, <code>max_speed</code>, <code>x1</code>). Names are case-sensitive.
             These keywords cannot be used as names:
           </p>
+          <p>
+            At the start of a statement, <code>log</code> begins a debug log. Inside an expression, <code>log(x)</code> is still the base-10 logarithm.
+          </p>
           <div class="docs-tags">
             <span class="docs-tag">let</span>
             <span class="docs-tag">fn</span>
             <span class="docs-tag">plot</span>
+            <span class="docs-tag">grid</span>
             <span class="docs-tag">tick</span>
             <span class="docs-tag">where</span>
             <span class="docs-tag">for</span>
@@ -196,14 +266,16 @@
                 <tr><td>Number</td><td><code>3</code>, <code>-2.5</code>, <code>.5</code>, <code>6.02e23</code>, <code>pi</code>, <code>e</code></td><td>Double-precision numbers. Literals too large for Desmos are rejected.</td></tr>
                 <tr><td>Boolean</td><td><code>true</code>, <code>false</code>, comparisons, logic</td><td>Compiled to <code>1</code> or <code>0</code> when used as a value.</td></tr>
                 <tr><td>List</td><td><code>[1, 2, 3]</code>, <code>0..1..0.25</code>, <code>[n^2 for n in 1..5]</code></td><td>Flat lists of numbers or points. Indexed from 1.</td></tr>
+                <tr><td>Matrix</td><td><code>[[1, 2], [3, 4]]</code></td><td>Rows of numbers with equal length. Indexed from 1 as <code>M[row, col]</code>.</td></tr>
+                <tr><td>Vector</td><td><code>vector(1, 2, 3)</code></td><td>Column vector for matrix calculations. Indexed from 1 as <code>v[i]</code>.</td></tr>
                 <tr><td>Point</td><td><code>(3, 4)</code></td><td>2D points. Read coordinates with <code>.x</code> and <code>.y</code>.</td></tr>
                 <tr><td>Function</td><td><code>fn f(x) = ...</code></td><td>Always named; functions are not first-class values.</td></tr>
               </tbody>
             </table>
           </div>
           <div class="docs-callout">
-            <strong>No strings, no nested lists, no implicit multiplication.</strong>
-            Values are numbers, booleans, flat lists, and 2D points. Write <code>2 * x</code>, never <code>2x</code>.
+            <strong>No strings or implicit multiplication.</strong>
+            Values are numbers, booleans, flat lists, matrices and vectors, 2D points, and colors. Nested list literals describe matrices, not arbitrary nested lists. Write <code>2 * x</code>, never <code>2x</code>.
           </div>
 
           <h3>Numbers</h3>
@@ -242,7 +314,9 @@
 speed = 5          <span class="tok-c"># same as: let speed = 5</span></code></pre>
           <p>
             Top-level variables can be used anywhere later in the program, including inside functions and plots.
-            In Desmos they become values or sliders, so you can drag them in the full calculator.
+            In Desmos they become values or sliders, so you can drag them in the full calculator. Color definitions become
+            real Desmos color variables, such as <code>c = rgb(3, 2, 1)</code>, and can be edited with a bare assignment,
+            such as <code>accent = darken(accent, 0.2)</code>; each edit creates a new numbered Desmos color variable.
           </p>
 
           <h3>Expression functions</h3>
@@ -324,6 +398,11 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             <code>^</code> binds tighter than unary minus, so <code>-x^2</code> is <code>-(x^2)</code> while
             <code>(-x)^2</code> squares the negation. The exponent may be unary (<code>2^-x</code>), and powers
             associate right-to-left. Multiplication must always be written with <code>*</code>.
+          </p>
+          <p>
+            For matrices and vectors, <code>+</code> and <code>-</code> need matching sizes, <code>*</code> uses
+            matrix multiplication (or scalar scaling), <code>/</code> divides by a number, and <code>^</code> raises
+            a square matrix to an integer power (<code>A^-1</code> is the inverse).
           </p>
 
           <h3>Comparisons and logic</h3>
@@ -411,7 +490,7 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
 <span class="tok-k">let</span> base = 1..5             <span class="tok-c"># 1, 2, 3, 4, 5</span>
 <span class="tok-k">let</span> countdown = 5..1..-1    <span class="tok-c"># 5, 4, 3, 2, 1</span></code></pre>
           <ul class="docs-list">
-            <li><code>[a, b, c]</code> is a list literal. Empty lists and nested lists are not supported.</li>
+            <li><code>[a, b, c]</code> is a list literal. Empty lists are not supported; a list made entirely of equal-length lists is a matrix literal (see <a href="#matrices">Matrices &amp; vectors</a>).</li>
             <li><code>start..end</code> is a range with an implicit step of <code>1</code>.</li>
             <li><code>start..end..step</code> is a stepped range. A literal step of <code>0</code> is an error (<code>E_RANGE</code>). Negative steps count down; the step controls direction, not the endpoints.</li>
             <li><code>[1..5]</code> (a single range inside brackets) is also parsed as a range.</li>
@@ -431,12 +510,14 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             <li>The body must produce a number or a point, not another list.</li>
           </ul>
 
-          <h3>Indexing, slicing, filtering, and points</h3>
+          <h3>Indexing, slicing, filtering, and members</h3>
           <pre class="docs-code"><code><span class="tok-k">let</span> xs = [10, 20, 30, 40, 50]
 <span class="tok-k">let</span> second = xs[2]                    <span class="tok-c"># 20</span>
 <span class="tok-k">let</span> middle = xs[2..4]                 <span class="tok-c"># [20, 30, 40]</span>
 <span class="tok-k">let</span> big = xs[xs &gt; 25]                 <span class="tok-c"># [30, 40, 50]</span>
 <span class="tok-k">let</span> bigAndSmall = xs[xs &lt;= 10 <span class="tok-k">or</span> xs &gt;= 40]
+<span class="tok-k">let</span> count = xs.length                 <span class="tok-c"># 5</span>
+<span class="tok-k">let</span> sameCount = xs.len               <span class="tok-c"># 5</span>
 
 <span class="tok-k">let</span> p = (3, 4)
 <span class="tok-k">let</span> px = p.x                          <span class="tok-c"># 3</span>
@@ -447,14 +528,16 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             <li><code>list[start..end]</code> is a slice. Slices cannot include a step (<code>xs[1..5..2]</code> is an error).</li>
             <li><code>list[condition]</code> filters. The condition uses comparisons and <code>and</code>/<code>or</code>; Desmoscript recognizes it automatically.</li>
             <li><strong>Filter limitation:</strong> list filters cannot use <code>!=</code> or <code>not</code> (<code>E_FILTER</code>). Rewrite the condition with an equivalent comparison, such as <code>xs &lt; 3 or xs &gt; 3</code> instead of <code>xs != 3</code>. Conditions directly inside <code>if</code> do not have this limitation.</li>
-            <li>Points support <code>.x</code> and <code>.y</code> only, and cannot be numerically indexed.</li>
+            <li><code>list.length</code> and <code>list.len</code> return the number of elements and compile to <code>\operatorname{length}(...)</code>. They also work on ranges, comprehensions, and list expressions such as <code>[1, 2, 3].length</code>.</li>
+            <li><code>.length</code> and <code>.len</code> only work on lists. Using them on a number or point reports <code>E_MEMBER</code>.</li>
+            <li>Points support <code>.x</code> and <code>.y</code> only, and cannot be numerically indexed. Using <code>.x</code> or <code>.y</code> on a value that is not a point (such as a number variable or a list of numbers) reports <code>E_MEMBER</code>.</li>
           </ul>
 
           <h3>Lists of points</h3>
           <pre class="docs-code"><code><span class="tok-k">let</span> path = [(n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..5]
 <span class="tok-k">let</span> start = path[1]
 <span class="tok-k">let</span> sx = start.x</code></pre>
-          <p>A list literal or comprehension may contain points. Lists cannot contain lists.</p>
+          <p>A list literal or comprehension may contain points. Lists cannot contain lists, except that a list made entirely of equal-length lists is a matrix literal.</p>
         </section>
 
         <!-- ────────────────────────────────────────────── 7. sums -->
@@ -555,11 +638,228 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             and a free <code>t</code> is allowed even without a loop or global. Outside plots, <code>x</code> and
             <code>y</code> are reserved at top level, but may be used as function, parameter, or local names.
           </div>
+
+          <h3>Plot styles and colors</h3>
+          <p>
+            Add a <code>with</code> clause after a plot (and after any <code>for</code> or <code>where</code> clause)
+            to set Desmos expression properties.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> ocean = rgb(45, 112, 179)
+<span class="tok-k">let</span> coral = mix(ocean, rgb(255, 120, 80), 0.75)
+<span class="tok-k">let</span> opacity = 0.75
+
+<span class="tok-k">plot</span> y = sin(x) <span class="tok-k">with</span> color = coral, fill = 0.2, outline = opacity, width = 3
+<span class="tok-k">plot</span> (n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..5..1 <span class="tok-k">with</span> color = ocean, pointSize = 10</code></pre>
+          <div class="docs-table-wrap">
+            <table class="docs-table is-compact">
+              <thead>
+                <tr><th>Option</th><th>Aliases</th><th>Values</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>color</code></td><td>—</td><td>a color value</td></tr>
+                <tr><td><code>fill</code></td><td><code>fillOpacity</code></td><td>fill opacity, <code>0</code>–<code>1</code></td></tr>
+                <tr><td><code>outline</code></td><td><code>lineOpacity</code></td><td>outline opacity, <code>0</code>–<code>1</code></td></tr>
+                <tr><td><code>width</code></td><td><code>lineWidth</code></td><td>line width greater than <code>0</code></td></tr>
+                <tr><td><code>pointSize</code></td><td>—</td><td>point diameter greater than <code>0</code></td></tr>
+                <tr><td><code>pointOpacity</code></td><td>—</td><td>point opacity, <code>0</code>–<code>1</code></td></tr>
+                <tr><td><code>lineStyle</code></td><td>—</td><td><code>solid</code>, <code>dashed</code>, or <code>dotted</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="docs-list">
+            <li>Separate options with commas. The <code>=</code> is optional: <code>with fill 0.2, outline 0.8</code> works.</li>
+            <li>Opacity, width, and point size values must be fixed numbers or constant expressions. They are captured when the program compiles.</li>
+            <li>The <code>color</code> option can use a fixed color or a dynamic color built from changing variables (see Colors below). The playground updates the live plot color when those variables change.</li>
+            <li>The live playground graph receives these styles and shows a small swatch and summary on each styled row. Styles are also included as <code>line.style</code> in CLI <code>--json</code>; dynamic colors include a <code>colorDynamic</code> specification.</li>
+            <li>Copied LaTeX includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, opacities, widths, or sizes. In Desmos, open a plot's color menu and choose the color variable by name.</li>
+          </ul>
+
+          <h3>Colors</h3>
+          <p>
+            Colors are a separate value kind, and every color definition compiles to a real Desmos color variable row.
+            Create one with <code>rgb(red, green, blue)</code> or its alias <code>color</code>; channels are <code>0</code>–<code>255</code> and are rounded and clamped.
+            Or use <code>hsv(hue, saturation, value)</code>, where hue is in degrees and saturation and value are <code>0</code>–<code>100</code>.
+            Channels and blend amounts can be variables or expressions, including variables changed by tick loops,
+            so color variables and plot colors can change live.
+          </p>
+          <div class="docs-callout">
+            <strong>Color variables in Desmos.</strong> <code>let c = rgb(3, 2, 1)</code> compiles to
+            <code>c=\operatorname{rgb}\left(3,2,1\right)</code>, so Desmos defines a color variable named <code>c</code>.
+            Edit <code>c</code> in Desmos to change the color, or open a plot's color menu and choose <code>c</code>.
+            <code>hsv</code> definitions compile to Desmos's <code>hsv</code> function with saturation and value scaled from
+            <code>0</code>–<code>100</code> to <code>0</code>–<code>1</code>: <code>let sky = hsv(210, 50, 80)</code> becomes
+            <code>s<sub>sky</sub>=\operatorname{hsv}\left(210,0.5,0.8\right)</code>. Fixed blends emit <code>rgb</code> with the
+            resulting channels; dynamic colors and blends emit <code>rgb</code>/<code>hsv</code> expressions that update with their variables.
+          </div>
+          <pre class="docs-code"><code><span class="tok-k">let</span> accent = rgb(255, 128, 0)
+<span class="tok-k">let</span> sky = hsv(210, 50, 80)
+<span class="tok-k">let</span> soft = lighten(accent, 0.35)
+<span class="tok-k">let</span> muted = rgb(accent.r, accent.g / 2, accent.b)   <span class="tok-c"># edit a channel</span>
+<span class="tok-k">plot</span> y = x^2 <span class="tok-k">with</span> color = accent
+
+accent = darken(accent, 0.5)                          <span class="tok-c"># edit for later plots</span>
+<span class="tok-k">plot</span> y = x <span class="tok-k">with</span> color = accent</code></pre>
+          <div class="docs-table-wrap">
+            <table class="docs-table is-compact">
+              <thead>
+                <tr><th>Function</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>rgb(r, g, b)</code> / <code>color(r, g, b)</code></td><td>create a color from red, green, and blue channels</td></tr>
+                <tr><td><code>hsv(h, s, v)</code></td><td>create a color from hue, saturation, and value; hue wraps at <code>360</code>, saturation and value are <code>0</code>–<code>100</code></td></tr>
+                <tr><td><code>mix(a, b, t)</code></td><td>blend two colors; <code>t</code> from <code>0</code> to <code>1</code></td></tr>
+                <tr><td><code>lighten(c, t)</code></td><td>mix a color toward white</td></tr>
+                <tr><td><code>darken(c, t)</code></td><td>mix a color toward black</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="docs-list">
+            <li>Color values have <code>.r</code>, <code>.g</code>, and <code>.b</code> channels, plus <code>.h</code>, <code>.s</code>, and <code>.v</code> channels. They are normal numbers for fixed colors; channels of a dynamic color cannot be read.</li>
+            <li>Colors cannot be used in math expressions or created inside functions. A color variable can be reassigned at the top level or inside a tick loop; a tick loop assignment cannot use its own previous color value.</li>
+            <li>Every color definition and edit emits a Desmos color variable row. In <code>symbols</code>, a color has <code>kind: 'color'</code>, its <code>desmos</code> variable name, and its current hex <code>color</code>. Dynamic colors also include <code>dynamic: true</code>, and <code>desmosNames</code> includes color variables.</li>
+            <li>A dynamic color based on tick-updated variables updates its live plot color in the playground:</li>
+          </ul>
+          <pre class="docs-code"><code><span class="tok-k">let</span> hue = 0
+<span class="tok-k">let</span> rainbow = hsv(hue, 80, 90)
+
+<span class="tok-k">tick</span> spin <span class="tok-k">auto</span> <span class="tok-k">every</span> 50 ms {
+  hue = hue + dt / 20
+}
+
+<span class="tok-k">plot</span> y = sin(x) <span class="tok-k">with</span> color = rainbow</code></pre>
         </section>
 
-        <!-- ────────────────────────────────────────────── 9. tickers -->
+        <!-- ────────────────────────────────────────────── 10. matrices -->
+        <section class="docs-section" id="matrices">
+          <span class="section-kicker">10 · Matrices</span>
+          <h2>Matrices &amp; vectors</h2>
+          <p>
+            Matrices are lists of rows and vectors are column matrices made with <code>vector(...)</code>.
+            Index from 1, edit elements, and use them in Desmos matrix calculations.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> A = [[2, 1], [1, 3]]
+<span class="tok-k">let</span> v = vector(4, 5)
+<span class="tok-k">let</span> B = A * A + [[1, 0], [0, 1]]
+<span class="tok-k">let</span> entry = A[1, 2]        <span class="tok-c"># row 1, column 2</span>
+<span class="tok-k">let</span> y = v[2]               <span class="tok-c"># element 2 of the vector</span>
+<span class="tok-k">plot</span> (B * v)[1]</code></pre>
+          <ul class="docs-list">
+            <li><strong>Matrix literals</strong> use <code>[[a, b], [c, d]]</code>. Every row needs the same number of columns; Desmos supports up to 32 rows and 32 columns. Nested matrices are not supported.</li>
+            <li><strong>Vectors</strong> use <code>vector(a, b, c)</code>, creating a column matrix with 1–32 elements.</li>
+            <li><strong>Indexing</strong> is 1-based: <code>A[row, col]</code> and <code>v[i]</code>. Missing/extra indices, slices, and filters on matrices or vectors report an error.</li>
+            <li><strong>Arithmetic</strong> follows Desmos matrix rules: addition/subtraction, scalar and matrix/vector multiplication, division by a number, unary negation, and integer powers (<code>A^-1</code> for a square matrix inverse). Known dimensions are checked.</li>
+            <li><strong>Built-ins</strong>: <code>transpose(M)</code>, <code>det(M)</code>, <code>trace(M)</code>, <code>rank(M)</code>, <code>rref(M)</code>, and <code>dot(u, v)</code> for two vectors.</li>
+            <li><strong>Editing whole values:</strong> assign a matrix/vector variable again with <code>A = [[5, 6], [7, 8]]</code>, at the top level or in a tick loop.</li>
+            <li><strong>Editing one element:</strong> use <code>A[row, col] = value</code> or <code>v[i] = value</code>, at the top level or in a tick loop. The index can be an expression, including a ticker variable.</li>
+            <li><strong>Sizes stay fixed when editing.</strong> Reassigning or editing an existing matrix/vector must keep the same shape and dimensions; use a new variable name for a different size.</li>
+            <li>Top-level edits affect later statements (and emit a new Desmos definition); tick edits update the live variable in place. Invalid shapes and edits report <code>E_MATRIX</code>.</li>
+          </ul>
+          <pre class="docs-code"><code><span class="tok-k">let</span> A = [[1, 2], [3, 4]]
+A[1, 2] = 10
+
+<span class="tok-k">tick</span> <span class="tok-k">auto</span> {
+  A[2, 1] = A[2, 1] + 1
+}
+
+<span class="tok-k">plot</span> A[2, 1]</code></pre>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 11. grid -->
+        <section class="docs-section" id="grid">
+          <span class="section-kicker">11 · Grid</span>
+          <h2>Grid control</h2>
+          <p>
+            A top-level <code>grid { ... }</code> block sets the viewport bounds, zoom, output aspect ratio,
+            grid lines, axes, and arrows. Use it after the variables its values use. It does not add an
+            equation row to the output; the playground applies it to the live graph. With <code>aspect = actual</code>,
+            the missing range follows the real graph canvas aspect and updates when the graph resizes.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">grid</span> {
+  xMin = -6
+  xMax = 6
+  yMin = -4
+  yMax = 4
+  zoom = 1
+  aspect = 16 / 9
+  showGrid = <span class="tok-k">true</span>
+  xAxis = <span class="tok-k">true</span>
+  yAxis = <span class="tok-k">true</span>
+  arrows = both
+}</code></pre>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Option</th><th>Aliases</th><th>Meaning</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>xMin</code>, <code>xMax</code></td><td><code>left</code>, <code>right</code>, <code>startX</code>, <code>endX</code></td><td>left and right viewport edges; both are required when setting the x range</td></tr>
+                <tr><td><code>yMin</code>, <code>yMax</code></td><td><code>bottom</code>, <code>top</code>, <code>startY</code>, <code>endY</code></td><td>bottom and top viewport edges; both are required when setting the y range</td></tr>
+                <tr><td><code>zoom</code></td><td>—</td><td>positive scale around the center of the bounds; default <code>1</code></td></tr>
+                <tr><td><code>aspect</code></td><td>—</td><td>positive output width divided by height, or <code>actual</code> (alias <code>auto</code>) to use the real graph canvas aspect and fill the graph pane</td></tr>
+                <tr><td><code>showGrid</code></td><td><code>graphpaper</code></td><td>show grid lines; default <code>true</code></td></tr>
+                <tr><td><code>xAxis</code>, <code>yAxis</code></td><td><code>showXAxis</code>, <code>showYAxis</code></td><td>show the x and y axis lines; default <code>true</code></td></tr>
+                <tr><td><code>arrows</code></td><td>—</td><td><code>true</code>, <code>false</code>, <code>none</code>, <code>positive</code>, or <code>both</code>; default <code>none</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="docs-list">
+            <li><code>x = a..b</code> is shorthand for <code>xMin = a</code> and <code>xMax = b</code>; <code>y = a..b</code> sets <code>yMin</code> and <code>yMax</code>.</li>
+            <li>Unset ranges default to <code>-10</code> to <code>10</code>. If <code>aspect</code> is set and only one range is set, the other range is centered at <code>0</code> and sized to match the ratio.</li>
+            <li><code>aspect = actual</code> uses the actual graph canvas width divided by height instead of a fixed ratio. It does not resize the canvas. With only x or only y set, the other range changes when the graph resizes, keeping equal scale on both axes. For example, <code>grid { x = -5..5; aspect = actual }</code> keeps x fixed and updates y to match the canvas. If neither range is set, x stays <code>-10..10</code> and y follows the canvas aspect.</li>
+            <li>Values can be fixed numbers or expressions that use top-level variables. Booleans can be literals or boolean expressions.</li>
+            <li>Only one <code>grid</code> block is allowed. Invalid options, missing bounds, non-positive zoom/aspect, duplicate blocks, and reading grid values before the block report <code>E_GRID</code>.</li>
+            <li>In the full Desmos calculator, set the viewport and graph options with the wrench menu. Expressions cannot set them.</li>
+          </ul>
+
+          <h3>Reading grid settings</h3>
+          <p>
+            After the grid block, use <code>grid.left</code>, <code>grid.right</code>, <code>grid.bottom</code>,
+            <code>grid.top</code> (or the <code>xMin</code>/<code>xMax</code>/<code>yMin</code>/<code>yMax</code> names),
+            <code>grid.zoom</code>, <code>grid.aspect</code>, <code>grid.showGrid</code>, <code>grid.xAxis</code>,
+            <code>grid.yAxis</code>, and <code>grid.arrows</code> in expressions.
+            <code>grid.aspect</code> returns the configured numeric aspect, or the live graph canvas aspect when
+            <code>aspect = actual</code>, or the ratio of the x range to the y range when no aspect is set. With
+            <code>aspect = actual</code>, <code>grid.aspect</code> is read-only. Booleans read as <code>1</code> or <code>0</code>.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">grid</span> {
+  x = 0..10
+  y = 0..5
+}
+
+<span class="tok-k">let</span> width = grid.right - grid.left    <span class="tok-c"># 10</span>
+<span class="tok-k">let</span> ratio = grid.aspect               <span class="tok-c"># 2</span></code></pre>
+
+          <h3>Live grid changes with the ticker</h3>
+          <p>
+            Grid values can use variables that a tick loop changes, and a tick loop can set grid settings directly.
+            The playground moves the viewport live as the values change.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> shift = 0
+
+<span class="tok-k">grid</span> {
+  x = shift - 5..shift + 5
+  y = -3..3
+  showGrid = <span class="tok-k">false</span>
+}
+
+<span class="tok-k">tick</span> pan <span class="tok-k">auto</span> <span class="tok-k">every</span> 50 ms {
+  shift = shift + dt / 500
+}
+
+<span class="tok-c"># or update a grid setting directly:</span>
+<span class="tok-k">tick</span> zoomIn <span class="tok-k">auto</span> <span class="tok-k">every</span> 100 ms {
+  grid.zoom = grid.zoom + 0.05
+}</code></pre>
+          <ul class="docs-list">
+            <li>A grid setting can be updated by only one tick loop.</li>
+            <li>Direct grid updates compile to hidden Desmos variables stored in <code>result.grid.helpers</code>. The playground adds them as hidden expressions and watches them so the viewport moves on every tick.</li>
+            <li>In the CLI, <code>--json</code> includes <code>result.grid</code>; plain output prints a one-line grid summary on stderr.</li>
+          </ul>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 11. tickers -->
         <section class="docs-section" id="tickers">
-          <span class="section-kicker">09 · Tickers</span>
+          <span class="section-kicker">12 · Tickers</span>
           <h2>Ticker loops &amp; live variables</h2>
           <p>
             Desmos' <strong>ticker</strong> can run actions repeatedly. Desmoscript exposes it as
@@ -591,12 +891,15 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             </table>
           </div>
           <ul class="docs-list">
-            <li>A loop body updates top-level <code>let</code> variables that were defined earlier, and may use local <code>let</code> temporaries.</li>
+            <li>A loop body updates top-level <code>let</code> variables that were defined earlier, and may use local <code>let</code> temporaries. It can also reassign a color variable (emitting a new Desmos color variable row that uses the tick variables) or set a grid setting such as <code>grid.zoom</code>.</li>
             <li>Assignments in one loop run in order. The compiler folds them into simultaneous Desmos update actions such as <code>a\to a+1</code>.</li>
-            <li>A variable can be updated by only one tick loop. Updating an undefined variable, or using <code>dt</code> outside a tick loop, reports an error.</li>
+            <li>A variable or grid setting can be updated by only one tick loop. Updating an undefined variable, using an invalid grid setting, or using <code>dt</code> outside a tick loop reports an error.</li>
+            <li>A color assignment in a tick loop cannot use its own previous value; build the color from numeric variables that change in the loop.</li>
             <li><code>dt</code> is the time in milliseconds since the last tick.</li>
             <li>Desmos has one ticker per graph. Multiple loops share it; the interval is the shortest <code>every</code> (or every frame when omitted), and longer intervals or delays use generated timer variables like <code>s<sub>slowDelayClock</sub> = 0</code>.</li>
-            <li>The compiled result exposes <code>ticker</code> with <code>handlerLatex</code>, <code>minStepLatex</code>, and <code>playing</code>. The playground configures the live Desmos ticker from it automatically.</li>
+            <li><code>log</code> statements are allowed inside a tick loop body. They show live values in the playground debug console without changing the ticker update rules.</li>
+            <li>The combined ticker handler appears as a <strong>Ticker</strong> row in the output; use its copy button to copy the handler. The output list does not send this row to the graph as a normal expression.</li>
+            <li>The compiled result exposes <code>ticker</code> with <code>handlerLatex</code>, <code>minStepLatex</code>, and <code>playing</code>. Loop entries list direct grid updates in <code>updates</code> and color reassignments in <code>colorUpdates</code>. The playground configures the live Desmos ticker from it automatically.</li>
           </ul>
           <div class="docs-callout">
             <strong>Start values matter.</strong> The <code>let</code> line is the value the variable starts from. For example,
@@ -605,9 +908,43 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </div>
         </section>
 
-        <!-- ────────────────────────────────────────────── 10. builtins -->
+        <!-- ────────────────────────────────────────────── 13. debug logging -->
+        <section class="docs-section" id="debug-logging">
+          <span class="section-kicker">13 · Debugging</span>
+          <h2>Debug logging</h2>
+          <p>
+            Use a <code>log</code> statement to inspect a variable or expression while your program compiles and runs.
+            Logs appear in the playground's <strong>Debug console</strong> and on stderr in the CLI, and never add Desmos equation rows.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> radius = 2
+<span class="tok-k">let</span> area = pi * radius^2
+<span class="tok-k">log</span> radius
+<span class="tok-k">log</span> area, radius + 1</code></pre>
+          <ul class="docs-list">
+            <li><code>log value</code> logs one value. Separate several values with commas: <code>log a, b, c</code>.</li>
+            <li>Values can be numbers, lists, points, matrices, vectors, or colors. Expressions work too, such as <code>log area / 2</code>.</li>
+            <li>A <code>log</code> statement must be at the top level or inside a <code>tick</code> loop. It cannot be used inside a function block.</li>
+            <li>Inside math expressions, <code>log(x)</code> still means the base-10 logarithm. A debug statement starts with <code>log</code> at the start of a statement.</li>
+            <li>In the playground, the debug console shows initial or live values; number values update as Desmos variables and ticker loops change them. Click a log line number to jump to the source line.</li>
+            <li>The CLI prints each log on stderr as <code>Log line N: name = value</code> and includes <code>logs</code> in <code>--json</code> output.</li>
+            <li>Recompiling or pressing <strong>Reset</strong> resets all Desmos variables, slider values, ticker values, and grid helpers to their original source values.</li>
+          </ul>
+          <p><code>compile()</code> returns every log in <code>result.logs</code>:</p>
+          <pre class="docs-code is-output"><code>[
+  { name: 'radius', kind: 'number', latex: 'r_{radius}', value: 2, sourceLine: 2 }
+]</code></pre>
+          <div class="docs-callout">
+            Each entry has <code>name</code> (the source label), <code>kind</code> (<code>number</code>, <code>list</code>, <code>point</code>,
+            <code>matrix</code>, <code>vector</code>, <code>color</code>, or <code>unknown</code>), <code>latex</code> (the Desmos expression used
+            for live values), <code>value</code> (the compile-time value when known, otherwise <code>null</code>), and
+            <code>sourceLine</code>. A logged color also has <code>color</code> (a hex string). A log inside a tick loop
+            includes <code>loop</code> with the tick loop name.
+          </div>
+        </section>
+
+        <!-- ────────────────────────────────────────────── 14. builtins -->
         <section class="docs-section" id="builtins">
-          <span class="section-kicker">10 · Library</span>
+          <span class="section-kicker">14 · Library</span>
           <h2>Built-in functions &amp; constants</h2>
           <p>
             Built-ins cannot be redefined as variables, functions, or parameters. Aliases are listed next to their
@@ -663,7 +1000,7 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <tr><th>Function</th><th>Notes</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>length(list)</code> / <code>len(list)</code></td><td>number of elements</td></tr>
+                <tr><td><code>length(list)</code> / <code>len(list)</code></td><td>number of elements; <code>list.length</code> and <code>list.len</code> do the same</td></tr>
                 <tr><td><code>mean(list)</code>, <code>median(list)</code>, <code>total(list)</code></td><td>averages and sum</td></tr>
                 <tr><td><code>sort(list)</code>, <code>unique(list)</code>, <code>shuffle(list)</code></td><td>ordering and list operations</td></tr>
                 <tr><td><code>repeat(value, times)</code></td><td>repeat a value a number of times</td></tr>
@@ -673,6 +1010,24 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <tr><td><code>cov(list1, list2)</code>, <code>corr(list1, list2)</code></td><td>covariance / correlation</td></tr>
                 <tr><td><code>quantile(list, p)</code>, <code>quartile(list, q)</code></td><td>quantiles / quartiles</td></tr>
                 <tr><td><code>random()</code></td><td>a random number between 0 and 1</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Matrices and vectors</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Function</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>vector(a, b, ...)</code></td><td>create a column vector</td></tr>
+                <tr><td><code>transpose(M)</code></td><td>transpose a matrix or vector</td></tr>
+                <tr><td><code>det(M)</code></td><td>determinant of a square matrix</td></tr>
+                <tr><td><code>trace(M)</code></td><td>trace of a square matrix</td></tr>
+                <tr><td><code>rank(M)</code></td><td>rank of a matrix</td></tr>
+                <tr><td><code>rref(M)</code></td><td>reduced row echelon form</td></tr>
+                <tr><td><code>dot(u, v)</code></td><td>dot product of two vectors</td></tr>
               </tbody>
             </table>
           </div>
@@ -687,6 +1042,22 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <tr><td><code>sum(list)</code></td><td>total of a list; compiles to <code>\operatorname{total}(...)</code></td></tr>
                 <tr><td><code>sum(expr, i, lo, hi)</code></td><td>sigma notation, 4 arguments</td></tr>
                 <tr><td><code>prod(expr, i, lo, hi)</code></td><td>product notation, 4 arguments only</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Colors</h3>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead>
+                <tr><th>Function</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>rgb(r, g, b)</code> / <code>color(r, g, b)</code></td><td>create a color, channels <code>0</code>–<code>255</code></td></tr>
+                <tr><td><code>hsv(h, s, v)</code></td><td>create a color, hue <code>0</code>–<code>360</code>, saturation and value <code>0</code>–<code>100</code></td></tr>
+                <tr><td><code>mix(a, b, t)</code></td><td>blend two colors, <code>t</code> from <code>0</code> to <code>1</code></td></tr>
+                <tr><td><code>lighten(c, t)</code></td><td>mix a color toward white</td></tr>
+                <tr><td><code>darken(c, t)</code></td><td>mix a color toward black</td></tr>
               </tbody>
             </table>
           </div>
@@ -708,9 +1079,9 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </div>
         </section>
 
-        <!-- ────────────────────────────────────────────── 11. names -->
+        <!-- ────────────────────────────────────────────── 15. names -->
         <section class="docs-section" id="names">
-          <span class="section-kicker">11 · Naming</span>
+          <span class="section-kicker">15 · Naming</span>
           <h2>How names become Desmos identifiers</h2>
           <p>
             Desmos only accepts function names that are a single letter optionally followed by an alphanumeric
@@ -732,9 +1103,9 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </ul>
         </section>
 
-        <!-- ────────────────────────────────────────────── 12. errors -->
+        <!-- ────────────────────────────────────────────── 16. errors -->
         <section class="docs-section" id="errors">
-          <span class="section-kicker">12 · Diagnostics</span>
+          <span class="section-kicker">16 · Diagnostics</span>
           <h2>Errors</h2>
           <p>
             Compile errors point at the exact source location. In the playground they appear in the output pane
@@ -762,17 +1133,22 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <tr><td><code>E_ARG</code></td><td>Invalid argument, e.g. <code>sum</code>'s index is not a variable name.</td></tr>
                 <tr><td><code>E_NUMBER</code></td><td>Number too large for Desmos.</td></tr>
                 <tr><td><code>E_RANGE</code></td><td>Range with a zero step.</td></tr>
-                <tr><td><code>E_POINT</code>, <code>E_LIST</code>, <code>E_INDEX</code>, <code>E_MEMBER</code>, <code>E_FILTER</code></td><td>Point, list, index, member, or filter restrictions.</td></tr>
+                <tr><td><code>E_POINT</code>, <code>E_LIST</code>, <code>E_INDEX</code>, <code>E_MEMBER</code>, <code>E_FILTER</code></td><td>Point, list, index, member (including <code>.x</code>/<code>.y</code> on non-points and <code>.length</code>/<code>.len</code> on non-lists), or filter restrictions.</td></tr>
+                <tr><td><code>E_MATRIX</code></td><td>Matrix/vector misuse: ragged rows, wrong dimensions, invalid indexing or editing, or unsupported matrix operations.</td></tr>
                 <tr><td><code>E_PLOT</code></td><td>Invalid plot form: graphing <code>!=</code>, invalid <code>for</code> placement, or too many continuous intervals.</td></tr>
-                <tr><td><code>E_TICK</code></td><td>Invalid tick loop: no assignments, or a variable updated by more than one tick loop.</td></tr>
+                <tr><td><code>E_TICK</code></td><td>Invalid tick loop: no assignments, or a variable or grid setting updated by more than one tick loop.</td></tr>
+                <tr><td><code>E_COLOR</code></td><td>Color misuse: used in math, created inside a function, reading channels of a dynamic color, or a tick loop using its own previous color value.</td></tr>
+                <tr><td><code>E_GRID</code></td><td>Grid misuse: duplicate grid block, missing or invalid bounds, non-positive zoom/aspect, invalid option or update, updating read-only <code>grid.aspect</code> with <code>aspect = actual</code>, or reading a grid value before the grid block.</td></tr>
+                <tr><td><code>E_STYLE</code></td><td>Invalid plot style value or duplicate style option.</td></tr>
+                <tr><td><code>E_VERSION</code></td><td>Unknown language version in a version comment or option.</td></tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- ────────────────────────────────────────────── 13. limitations -->
+        <!-- ────────────────────────────────────────────── 17. limitations -->
         <section class="docs-section" id="limitations">
-          <span class="section-kicker">13 · Boundaries</span>
+          <span class="section-kicker">17 · Boundaries</span>
           <h2>Limitations &amp; unsupported features</h2>
           <p>
             Desmoscript targets 2D Desmos and stays within what Desmos expressions can express. If something isn't
@@ -783,10 +1159,12 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
               <h3>Not supported</h3>
               <ul>
                 <li><strong>Recursion</strong> — Desmos functions cannot reference themselves. Use <code>sum</code>, <code>prod</code>, or a comprehension.</li>
-                <li><strong>Strings, objects, nested lists, functions as values</strong> — values are numbers, booleans, flat lists, and 2D points.</li>
+                <li><strong>Strings, objects, arbitrary nested lists, functions as values</strong> — values are numbers, booleans, flat lists, matrices/vectors, and 2D points. Nested list literals are matrices of numbers; matrices cannot be iterated in comprehensions and are limited to 32 rows and 32 columns.</li>
                 <li><strong><code>while</code> loops or local functions</strong> — function blocks contain only <code>let</code> and one <code>return</code>. There is no <code>while</code> or nested <code>fn</code>; use <code>tick</code> loops for live updates.</li>
                 <li><strong>Implicit multiplication</strong> — write <code>2 * x</code>; <code>2x</code> is a syntax error.</li>
-                <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once. Use a <code>tick</code> loop to change a variable over time.</li>
+                <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once. Use a <code>tick</code> loop to change numeric variables over time, a bare assignment to edit a color variable, or whole/element assignments to edit matrix and vector variables (same size).</li>
+                <li><strong>Animated opacity and sizes</strong> — plot opacities, widths, and point sizes are fixed when the program compiles. Plot colors can be dynamic through changing variables and tick loops. Color definitions are real Desmos color variables included in copied LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not; choose the color variable in Desmos's color menu.</li>
+                <li><strong>Multiple grid blocks or invalid grid bounds</strong> — one <code>grid</code> block is allowed, bounds need both sides, and <code>zoom</code>/numeric <code>aspect</code> must be positive. <code>aspect = actual</code> uses the live graph canvas aspect, makes <code>grid.aspect</code> read-only, and uses <code>1</code> as the initial value in the CLI.</li>
                 <li><strong>Zero-argument functions</strong> — every function needs at least one parameter.</li>
                 <li><strong>Empty lists</strong>, slice steps like <code>xs[1..5..2]</code>, and numerical indexing of points.</li>
                 <li><strong><code>!=</code> or <code>not</code> in list filters</strong> — rewrite with an equivalent comparison.</li>
@@ -804,7 +1182,8 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <li><strong>Block functions</strong> — locals are inlined or lifted into helper functions automatically.</li>
                 <li><strong><code>where</code> restrictions</strong> — native Desmos domain windows when possible, with a reliable indicator fallback otherwise.</li>
                 <li><strong>Lists and loops</strong> — ranges, slices, filters, comprehensions, <code>\sum</code>, and <code>\prod</code>.</li>
-                <li><strong>Ticker loops</strong> — live variable updates with automatic start, per-loop intervals, and delayed starts.</li>
+                <li><strong>Ticker loops</strong> — live variable updates with automatic start, per-loop intervals, and delayed starts, including live grid settings and plot colors.</li>
+                <li><strong>Debug logging</strong> — <code>log</code> statements show values in a playground console and the CLI without adding Desmos rows.</li>
                 <li><strong>Friendly errors</strong> with exact columns, source excerpts, and spelling suggestions.</li>
               </ul>
             </div>
@@ -818,24 +1197,30 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           </ul>
         </section>
 
-        <!-- ────────────────────────────────────────────── 14. playground -->
+        <!-- ────────────────────────────────────────────── 18. playground -->
         <section class="docs-section" id="playground">
-          <span class="section-kicker">14 · Using it</span>
+          <span class="section-kicker">18 · Using it</span>
           <h2>Playground &amp; live graph tips</h2>
           <p>
             The <a href="./">playground</a> compiles as you type and shows three panes: the editor, the generated
             LaTeX rows, and a real embedded Desmos graph. Editing shortcuts: <strong>Ctrl/⌘ + Enter</strong> compiles
             immediately, <strong>Tab</strong> / <strong>Shift + Tab</strong> indents or outdents, and <strong>Enter</strong>
-            keeps the current indentation.
+            keeps the current indentation. Use the <strong>Load example</strong> bar at the top of the editor to pick a
+            sample program, and use <strong>Import</strong> and <strong>Export</strong> in the editor header to load a
+            <code>.desmo</code> file or save the current program. <strong>Reset &amp; run</strong> recompiles and executes
+            the current program from its starting values. Use the <strong>−</strong> button in any pane header to
+            minimize the editor, compiled output, or live graph. Use <strong>Output tab</strong> in the header to open the
+            equations and live graph in a separate tab; both tabs stay connected while you edit. Logged values appear in the
+            <strong>Debug console</strong> below the compiled equations.
           </p>
           <div class="docs-two-col">
             <div class="docs-card">
               <h3>Live graph</h3>
               <ul>
-                <li>Every <code>plot</code> statement is drawn in the embedded Desmos calculator as soon as the program compiles.</li>
-                <li>Ticker loops run in the live graph; <code>auto</code> starts the ticker when the program compiles. If a loop is not automatic, use the <strong>Run ticker</strong> button in the graph header to start or pause it.</li>
+                <li>Every <code>plot</code> statement is drawn in the embedded Desmos calculator as soon as the program compiles. Plot styles such as <code>color</code>, <code>fill</code>, and <code>outline</code> are applied to the graph automatically.</li>
+                <li>Ticker loops run in the live graph; <code>auto</code> starts the ticker when the program compiles. If a loop is not automatic, use the <strong>Run ticker</strong> button in the graph header to start or pause it. Grid settings and dynamic colors update live as the ticker runs.</li>
                 <li><code>let</code>, <code>fn</code>, and helper rows are loaded so plots can use them, but only <code>plot</code> rows are drawn. Copying still gives you every row.</li>
-                <li>Use <strong>Reset view</strong> to restore the example's framing, and <strong>Fullscreen</strong> to expand the graph to the whole window.</li>
+                <li>Use <strong>Reset</strong> to reset the graph's view, settings, variables, and ticker values to the program's starting values. Recompiling also resets variables and ticker values completely. Use <strong>Fullscreen</strong> to expand the graph to the whole window.</li>
                 <li>Drag to pan and use the +/− buttons to zoom.</li>
               </ul>
             </div>
@@ -843,7 +1228,8 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
               <h3>Copy &amp; paste</h3>
               <ul>
                 <li><strong>Copy all equations</strong> puts the complete program on your clipboard; the copy icon on each row copies just that expression.</li>
-                <li>Paste into <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">desmos.com/calculator</a>. Each row becomes one Desmos expression.</li>
+                <li>Paste normal rows into <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">desmos.com/calculator</a>. Each row becomes one Desmos expression. Paste the Ticker row into the ticker's Run field instead.</li>
+                <li>Color definitions paste as real Desmos color variables. Edit a color variable in Desmos or choose it by name in a plot's color menu to color that plot.</li>
                 <li>In the full calculator, click a value row's color dot to turn a <code>let</code> binding into a draggable slider.</li>
                 <li>Every expression is plain LaTeX in canonical Desmos form, so nothing needs editing after pasting.</li>
               </ul>
@@ -862,8 +1248,8 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
         </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v0.1.0 · MIT License</span>
-          <span><a href="./">← Back to the playground</a> · <a href="../docs/language.md">Markdown reference</a></span>
+          <span>Desmoscript v1.10 · MIT License</span>
+          <span><a href="./">← Back to the playground</a> · <a href="./docs/index.html">All version docs</a></span>
         </footer>
       </main>
     </div>

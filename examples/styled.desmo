@@ -1,0 +1,16 @@
+# Styled plots: colors, fill opacity, outline opacity, and width.
+let ocean = rgb(45, 112, 179)
+let coral = mix(ocean, rgb(255, 120, 80), 0.75)
+let softCoral = lighten(coral, 0.35)
+let fadedOcean = darken(ocean, 0.25)
+let outline = 0.75
+
+# A shaded circle with a custom outline.
+plot x^2 + y^2 <= 4 with color = fadedOcean, fill = 0.25, outline = outline, width = 3
+
+# Edit a color variable, then use the new shade on a dashed wave.
+coral = darken(coral, 0.15)
+plot y = 1.2 * sin(3 * x) with color = coral, lineStyle = dashed, width = 2.5
+
+# Points with a custom size and point opacity.
+plot (n, 0.6 * cos(n)) for n in 0..6..1 with color = softCoral, pointSize = 10, pointOpacity = 0.8

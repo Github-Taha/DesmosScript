@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How the saved Desmoscript compiler snapshots are organised and how to load old programs." />
+    <title>Saved compiler versions · Desmoscript</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1c17'/%3E%3Cpath d='M10 44c8-22 16-28 22-18s14 8 22-12' fill='none' stroke='%235eead4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../docs.css" />
+  </head>
+  <body class="docs-page">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="Desmoscript playground">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="9" fill="#0e1c17" />
+            <path d="M5 25c4.5-12.5 9-16 12.5-10.5S24 19 31 7.5" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" />
+            <circle cx="11" cy="25" r="2.2" fill="#f4b860" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Desmoscript</span>
+          <span class="brand-tag">write math · get Desmos</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a class="btn btn-ghost" href="../index.html">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5 10 4l6 11.5M6.4 11.5h7.2"/></svg>
+          Playground
+        </a>
+        <a class="btn btn-dark" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">
+          Open Desmos
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <div class="docs-layout">
+      <aside class="docs-sidebar" aria-label="On this page">
+        <div class="docs-side-card">
+          <span class="docs-side-title">Versions</span>
+          <nav class="docs-toc docs-version-nav" aria-label="Documentation versions">
+            <a href="v1.0.html">v1.0</a>
+            <a href="v1.1.html">v1.1</a>
+            <a href="v1.2.html">v1.2</a>
+            <a href="v1.3.html">v1.3</a>
+            <a href="v1.4.html">v1.4</a>
+            <a href="v1.5.html">v1.5</a>
+            <a href="v1.6.html">v1.6</a>
+            <a href="v1.7.html">v1.7</a>
+            <a href="v1.8.html">v1.8</a>
+            <a href="v1.9.html">v1.9</a>
+            <a href="v1.10.html">v1.10</a>
+          </nav>
+          <span class="docs-side-title docs-side-title-sep">On this page</span>
+          <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#loading-an-old-program">Loading an old program</a>
+            <a href="#adding-a-new-version">Adding a new version</a>
+          </nav>
+          <div class="docs-side-foot">
+            <span>Desmoscript v1.10</span>
+            <a href="index.html">All version docs</a>
+            <a href="../docs.html">Current reference (v1.10)</a>
+            <a href="../index.html">Playground</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="docs-main">
+        <header class="docs-hero">
+          <span class="eyebrow">Saved compilers</span>
+          <h1>Saved compiler versions</h1>
+          <div class="docs-hero-actions">
+            <a class="btn btn-primary" href="../index.html">Open the playground</a>
+            <a class="btn btn-outline" href="index.html">All version docs</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.10)</a>
+          </div>
+        </header>
+
+        <section class="docs-section">
+<p>Each folder here is a complete, self-contained snapshot of an old compiler:</p>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Folder</th><th>Version</th><th>Reference</th><th>What it supports</th></tr>
+</thead>
+<tbody>
+<tr><td><code>v1.0/</code></td><td>v1.0</td><td><a href="v1.0.html">v1.0 reference</a></td><td>Core language only</td></tr>
+<tr><td><code>v1.1/</code></td><td>v1.1</td><td><a href="v1.1.html">v1.1 reference</a></td><td>Adds ticker loops</td></tr>
+<tr><td><code>v1.2/</code></td><td>v1.2</td><td><a href="v1.2.html">v1.2 reference</a></td><td>Adds colors, HSV, plot styles, and the visible ticker row</td></tr>
+<tr><td><code>v1.3/</code></td><td>v1.3</td><td><a href="v1.3.html">v1.3 reference</a></td><td>Adds version comments and version selection; still allows <code>.x</code>/<code>.y</code> on non-points</td></tr>
+<tr><td><code>v1.4/</code></td><td>v1.4</td><td><a href="v1.4.html">v1.4 reference</a></td><td>Adds strict <code>.x</code>/<code>.y</code> errors; rejects <code>.length</code>/<code>.len</code> on lists</td></tr>
+<tr><td><code>v1.5/</code></td><td>v1.5</td><td><a href="v1.5.html">v1.5 reference</a></td><td>Adds list length members; rejects <code>grid</code> blocks and dynamic tick loop colors/grid updates</td></tr>
+<tr><td><code>v1.6/</code></td><td>v1.6</td><td><a href="v1.6.html">v1.6 reference</a></td><td>Adds grid control, live grid updates, and dynamic colors; rejects matrix/vector syntax</td></tr>
+<tr><td><code>v1.7/</code></td><td>v1.7</td><td><a href="v1.7.html">v1.7 reference</a></td><td>Adds matrices and vectors: literals, indexing, editing, arithmetic, and matrix built-ins; rejects <code>aspect = actual</code></td></tr>
+<tr><td><code>v1.8/</code></td><td>v1.8</td><td><a href="v1.8.html">v1.8 reference</a></td><td>Adds live canvas aspect (<code>aspect = actual</code>); color definitions still do not create Desmos rows</td></tr>
+<tr><td><code>v1.9/</code></td><td>v1.9</td><td><a href="v1.9.html">v1.9 reference</a></td><td>Adds real Desmos color variables for color definitions, dynamic colors, blends, and edits; rejects <code>log</code> statements</td></tr>
+</tbody>
+</table>
+</div>
+<p>The current version (v1.10) reference is <a href="v1.10.html">v1.10 reference</a>.</p>
+<p>The current compiler (v1.10) lives in <code>../src/</code>. Do not edit the saved snapshots; they must keep compiling old programs the same way forever.</p>
+</section>
+<section class="docs-section" id="loading-an-old-program">
+<h2>Loading an old program</h2>
+<p>Put a version comment at the top of the program:</p>
+<pre class="docs-code"><code># desmoscript v1.2
+let ocean = rgb(45, 112, 179)
+plot y = sin(x) with color = ocean</code></pre>
+<p>The compiler reads the comment and uses the matching saved compiler. v1.10 adds <code>log</code> statements, the playground debug console, live logged values, and full variable reset on recompile or reset; v1.9 and older reject <code>log</code> statements. v1.9 makes color definitions real Desmos color variables; v1.8 and older keep colors compile-time only and do not emit color rows. v1.8 adds <code>aspect = actual</code> so grid bounds can follow the live graph canvas aspect; v1.7 and older reject <code>aspect = actual</code>. v1.7 adds matrices and vectors with indexing, editing, arithmetic, and matrix built-ins; v1.6 and older reject matrix/vector syntax. v1.6 adds <code>grid { ... }</code> and dynamic colors that can change from tick loops; v1.5 and older reject grid blocks and dynamic tick loop color/grid updates. v1.5 adds <code>.length</code> and <code>.len</code> on lists; v1.4 and older reject those members. v1.4 reports <code>E_MEMBER</code> when <code>.x</code> or <code>.y</code> is used on a value that is not a point; v1.3 and older still compile such programs. You can also pick a version with:</p>
+<ul class="docs-list">
+<li>CLI: <code>node src/cli.js old.desmo --lang-version 1.2</code></li>
+<li>API: <code>compile(source, { version: '1.2' })</code></li>
+<li>Playground: the <strong>Version</strong> menu in the editor header.</li>
+</ul>
+<p>Without a comment or option, the current version is used. Comments are ignored by every old compiler, so an old program with a version comment still parses.</p>
+</section>
+<section class="docs-section" id="adding-a-new-version">
+<h2>Adding a new version</h2>
+<ol class="docs-list">
+<li>Change the feature code in <code>src/</code>.</li>
+<li>Bump <code>CURRENT_VERSION</code> and add an entry to <code>VERSIONS</code> in <code>src/versioning.js</code>.</li>
+<li>Copy the previous <code>src/</code> files into <code>versions/v&lt;previous&gt;/</code> and add them to <code>LEGACY_COMPILERS</code> in <code>src/versioning.js</code>.</li>
+<li>Update <code>package.json</code>, <code>CHANGELOG.md</code>, the README, and the language docs.</li>
+<li>Add a standalone reference in <code>docs/versions/v&lt;new&gt;.md</code> and link it from <code>docs/versions/README.md</code>, the README, and the web docs.</li>
+<li>Add a test in <code>test/versions.test.mjs</code> that loads a program with the old version comment and checks the new version reference.</li>
+</ol>
+</section>
+
+        <footer class="docs-footer">
+          <span>Desmoscript v1.10 · MIT License</span>
+          <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="../docs.js"></script>
+  </body>
+</html>

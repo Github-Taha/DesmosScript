@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Reference for Desmoscript v1.1: what the saved v1.1 compiler supports." />
+    <title>Desmoscript v1.1 Reference · Desmoscript</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1c17'/%3E%3Cpath d='M10 44c8-22 16-28 22-18s14 8 22-12' fill='none' stroke='%235eead4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../docs.css" />
+  </head>
+  <body class="docs-page">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="Desmoscript playground">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="9" fill="#0e1c17" />
+            <path d="M5 25c4.5-12.5 9-16 12.5-10.5S24 19 31 7.5" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" />
+            <circle cx="11" cy="25" r="2.2" fill="#f4b860" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Desmoscript</span>
+          <span class="brand-tag">write math · get Desmos</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a class="btn btn-ghost" href="../index.html">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5 10 4l6 11.5M6.4 11.5h7.2"/></svg>
+          Playground
+        </a>
+        <a class="btn btn-dark" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">
+          Open Desmos
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <div class="docs-layout">
+      <aside class="docs-sidebar" aria-label="On this page">
+        <div class="docs-side-card">
+          <span class="docs-side-title">Versions</span>
+          <nav class="docs-toc docs-version-nav" aria-label="Documentation versions">
+            <a href="v1.0.html">v1.0</a>
+            <a href="v1.1.html" class="active" aria-current="page">v1.1</a>
+            <a href="v1.2.html">v1.2</a>
+            <a href="v1.3.html">v1.3</a>
+            <a href="v1.4.html">v1.4</a>
+            <a href="v1.5.html">v1.5</a>
+            <a href="v1.6.html">v1.6</a>
+            <a href="v1.7.html">v1.7</a>
+            <a href="v1.8.html">v1.8</a>
+            <a href="v1.9.html">v1.9</a>
+            <a href="v1.10.html">v1.10</a>
+          </nav>
+          <span class="docs-side-title docs-side-title-sep">On this page</span>
+          <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#using-v1-1">Using v1.1</a>
+            <a href="#quick-example">Quick example</a>
+            <a href="#what-v1-1-includes">What v1.1 includes</a>
+            <a href="#not-available-in-v1-1">Not available in v1.1</a>
+            <a href="#programs-comments-identifiers">Programs, comments, identifiers</a>
+            <a href="#values-and-types">Values and types</a>
+            <a href="#variables-and-functions">Variables and functions</a>
+            <a href="#operators-and-conditionals">Operators and conditionals</a>
+            <a href="#lists-ranges-comprehensions-and-points">Lists, ranges, comprehensions, and points</a>
+            <a href="#sums-and-products">Sums and products</a>
+            <a href="#plots">Plots</a>
+            <a href="#ticker-loops-and-live-variables">Ticker loops and live variables</a>
+            <a href="#built-in-functions-and-constants">Built-in functions and constants</a>
+            <a href="#how-names-become-desmos-identifiers">How names become Desmos identifiers</a>
+            <a href="#errors">Errors</a>
+            <a href="#limitations">Limitations</a>
+          </nav>
+          <div class="docs-side-foot">
+            <span>Desmoscript v1.1</span>
+            <a href="index.html">All version docs</a>
+            <a href="../docs.html">Current reference (v1.10)</a>
+            <a href="../index.html">Playground</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="docs-main">
+        <header class="docs-hero">
+          <span class="eyebrow">Language reference · v1.1</span>
+          <h1>Desmoscript v1.1 Reference</h1>
+          <div class="docs-hero-actions">
+            <a class="btn btn-primary" href="../index.html">Open the playground</a>
+            <a class="btn btn-outline" href="index.html">All version docs</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.10)</a>
+          </div>
+        </header>
+
+        <section class="docs-section">
+<p><strong>Ticker loops.</strong> v1.1 adds <code>tick</code> loops and live variables to the v1.0 core language. A <code>tick</code> loop reassigns top-level variables on each Desmos ticker tick, with optional automatic start, timing intervals, and start delay.</p>
+<p>There are no colors or plot styles yet. The combined ticker handler is available in the compiled <code>ticker</code> metadata (and CLI hint), but v1.1 does not add a visible Ticker row to the output list; that row was added in v1.2.</p>
+</section>
+<section class="docs-section" id="using-v1-1">
+<h2>Using v1.1</h2>
+<ul class="docs-list">
+<li><strong>Playground:</strong> choose <strong>v1.1</strong> in the <strong>Version</strong> menu.</li>
+<li><strong>CLI:</strong> <code>node src/cli.js program.desmo --lang-version 1.1</code></li>
+<li><strong>Library:</strong> <code>compile(source, { version: '1.1' })</code></li>
+<li><strong>Version comment:</strong> put <code># desmoscript v1.1</code> on the first line. The current toolchain reads this comment; the saved v1.1 compiler treats it as a normal comment.</li>
+<li><strong>Saved compiler:</strong> <code>versions/v1.1/</code></li>
+</ul>
+<p>Other references: <a href="index.html">Version docs index</a>, <a href="../docs.html">current reference</a>, <a href="changelog.html">compiler history</a>.</p>
+</section>
+<section class="docs-section" id="quick-example">
+<h2>Quick example</h2>
+<pre class="docs-code"><code>let angle = 0
+let pulse = 0
+
+tick orbit auto every 50 ms {
+  angle = angle + dt / 1000 * 2
+}
+
+tick follow delay 1000 ms {
+  pulse = pulse + 0.05
+}
+
+plot (2 * cos(angle), 2 * sin(angle))
+plot (1.2 * cos(pulse), 1.2 * sin(pulse))</code></pre>
+</section>
+<section class="docs-section" id="what-v1-1-includes">
+<h2>What v1.1 includes</h2>
+<p>Everything in <a href="v1.0.html">v1.0</a>, plus:</p>
+<ul class="docs-list">
+<li><code>tick [name] [auto] [every &lt;time&gt;] [delay &lt;time&gt;] { ... }</code> loops.</li>
+<li>Update assignments to existing top-level <code>let</code> variables, with updates running in order inside one loop body.</li>
+<li>Local temporaries with <code>let</code> inside a tick body.</li>
+<li><code>dt</code>, the milliseconds since the last tick, available inside tick loops.</li>
+<li>Generated timer variables for loops with a longer <code>every</code> interval or a <code>delay</code>.</li>
+<li>A <code>ticker</code> object on the compiled result with <code>handlerLatex</code>, <code>minStepLatex</code>, <code>playing</code>, and <code>loops</code>.</li>
+<li><code>E_TICK</code> errors for invalid tick loops.</li>
+</ul>
+</section>
+<section class="docs-section" id="not-available-in-v1-1">
+<h2>Not available in v1.1</h2>
+<ul class="docs-list">
+<li><strong>Colors and plot styles</strong> (<code>rgb</code>, <code>hsv</code>, <code>with color = ...</code>, opacity, width, point size, line style) were added in v1.2.</li>
+<li><strong>Visible Ticker output row</strong> was added in v1.2. In v1.1 the handler is in <code>result.ticker.handlerLatex</code> and in the CLI hint, not as an output row.</li>
+<li><strong>Version selection inside the compiler</strong> was added in v1.3.</li>
+<li><strong>Strict <code>.x</code>/<code>.y</code> checks</strong> were added in v1.4.</li>
+</ul>
+</section>
+<section class="docs-section" id="programs-comments-identifiers">
+<h2>Programs, comments, identifiers</h2>
+<p>A program is a sequence of top-level statements: <code>let</code>, <code>fn</code>, <code>plot</code>, or <code>tick</code>. Newlines and semicolons separate statements. Comments use <code>#</code>, <code>//</code>, or <code>/* ... */</code> and never appear in the output.</p>
+<p>Identifiers start with an ASCII letter and may contain letters, digits, and underscores. Names are case-sensitive. Top-level names must be defined before use and may only be defined once.</p>
+<p>v1.1 keywords: <code>let</code>, <code>fn</code>, <code>plot</code>, <code>tick</code>, <code>where</code>, <code>for</code>, <code>in</code>, <code>if</code>, <code>then</code>, <code>else</code>, <code>and</code>, <code>or</code>, <code>not</code>, <code>true</code>, <code>false</code>, <code>return</code>.</p>
+<p><code>x</code> and <code>y</code> are reserved for graph axes at top level. <code>dt</code> is a reserved ticker value. Built-in function and constant names are reserved too.</p>
+</section>
+<section class="docs-section" id="values-and-types">
+<h2>Values and types</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Kind</th><th>Examples</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>Number</td><td><code>3</code>, <code>-2.5</code>, <code>.5</code>, <code>6.02e23</code>, <code>pi</code>, <code>e</code></td><td>Double-precision numbers; very large literals are rejected.</td></tr>
+<tr><td>Boolean</td><td><code>true</code>, <code>false</code>, comparisons, logic</td><td>Compiled to <code>1</code> or <code>0</code> as a value.</td></tr>
+<tr><td>List</td><td><code>[1, 2, 3]</code>, <code>0..1..0.25</code>, <code>[n^2 for n in 1..5]</code></td><td>Flat lists of numbers or points; 1-based indexing.</td></tr>
+<tr><td>Point</td><td><code>(3, 4)</code></td><td>2D only; read coordinates with <code>.x</code> and <code>.y</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>There are no strings, nested lists, colors, or implicit multiplication.</p>
+</section>
+<section class="docs-section" id="variables-and-functions">
+<h2>Variables and functions</h2>
+<pre class="docs-code"><code>let radius = 2
+let area = pi * radius^2
+speed = 5          # same as: let speed = 5
+
+fn square(x) = x^2
+fn distance(x1, y1, x2, y2) = sqrt((x2 - x1)^2 + (y2 - y1)^2)
+
+fn smoothstep(x) {
+  let t = clamp(x, 0, 1)
+  return t * t * (3 - 2 * t)
+}</code></pre>
+<p>Functions need at least one parameter, check arity, and reject recursion with <code>E_RECURSION</code>. Block functions contain zero or more local <code>let</code> statements followed by one <code>return</code>. Locals are inlined or lifted into helper functions. Local names may shadow parameters or globals.</p>
+<p>A top-level name may only be defined once. To change a numeric variable over time, define it once and update it in a <code>tick</code> loop.</p>
+</section>
+<section class="docs-section" id="operators-and-conditionals">
+<h2>Operators and conditionals</h2>
+<p>Arithmetic: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> (remainder), <code>^</code> (right-associative), unary <code>-</code> and <code>+</code>. <code>^</code> binds tighter than unary minus, so <code>-x^2</code> means <code>-(x^2)</code>.</p>
+<p>Comparisons: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, plus chained comparisons such as <code>0 &lt;= x &lt;= 1</code> (same direction only; equality cannot be chained).</p>
+<p>Logic: <code>not</code>/<code>!</code>, <code>and</code>/<code>&amp;&amp;</code>, <code>or</code>/<code>||</code>.</p>
+<p><code>if condition then value else value</code> is an expression and needs both branches. <code>else if</code> chains work. Comparisons and logic become Desmos conditions or <code>1</code>/<code>0</code> values.</p>
+</section>
+<section class="docs-section" id="lists-ranges-comprehensions-and-points">
+<h2>Lists, ranges, comprehensions, and points</h2>
+<pre class="docs-code"><code>let xs = [1, 2, 3, 4, 5]
+let ints = 1..10
+let steps = 0..1..0.25
+let squares = [n^2 for n in 1..10]
+let big = squares[squares &gt; 50]
+let part = squares[2..4]
+let total = sum(squares)
+let sigma = sum(n^2, n, 1, 10)
+let fact = prod(k, k, 1, 5)
+let p = (3, 4)
+let px = p.x
+let py = p.y
+let path = [(n, n^2) for n in 1..5]
+let start = path[1]</code></pre>
+<ul class="docs-list">
+<li>Lists are flat and 1-based. Ranges use <code>a..b</code> or <code>a..b..step</code>; a zero step is an error.</li>
+<li>Comprehensions are <code>[expression for v in iterable]</code>; multiple clauses use commas and form a Cartesian product. The body must be a number or a point.</li>
+<li><code>list[index]</code> selects one element, <code>list[start..end]</code> slices (no step), and <code>list[condition]</code> filters.</li>
+<li>Filters cannot use <code>!=</code> or <code>not</code> directly; conditions inside <code>if</code> can.</li>
+<li>Points support <code>.x</code> and <code>.y</code> only. Other member names report <code>E_MEMBER</code>. Indexing and slicing are intended for lists.</li>
+</ul>
+</section>
+<section class="docs-section" id="sums-and-products">
+<h2>Sums and products</h2>
+<ul class="docs-list">
+<li><code>sum(list)</code> compiles to <code>total(list)</code>.</li>
+<li><code>sum(expression, variable, start, end)</code> and <code>prod(expression, variable, start, end)</code> compile to sigma and product notation.</li>
+<li>The second argument must be a bare variable name and is scoped to the expression.</li>
+<li><code>prod(list)</code> is not available.</li>
+</ul>
+</section>
+<section class="docs-section" id="plots">
+<h2>Plots</h2>
+<pre class="docs-code"><code>plot y = x^2
+plot y == x^2
+plot x^2 + y^2 &lt;= 25
+plot (3, 4)
+plot y = sin(x) where 0 &lt;= x &lt;= 2*pi
+plot (cos(t), sin(t)) for t in 0..2*pi
+plot (n, n^2) for n in 1..10..1
+plot (x, y) for x in 1..3..1, y in 1..3..1</code></pre>
+<p>Inside plots, <code>x</code>, <code>y</code>, and an undeclared <code>t</code> refer to graph variables.</p>
+<ul class="docs-list">
+<li><code>plot left = right</code> is an equation; <code>plot left == right</code> is accepted as the same equation.</li>
+<li>Inequalities use <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>. Plotting <code>!=</code> is an error.</li>
+<li><code>where condition</code> restricts the plot. It cannot be combined with <code>for</code>, and only one <code>where</code> clause is allowed.</li>
+<li><code>for</code> can follow any plot expression that is not an equation or inequality. A range without a step (<code>a..b</code>) is a continuous interval; ranges with a step and lists are discrete. Only one continuous interval is allowed per plot.</li>
+<li>Loop variables are scoped to the plot body and may reuse a global name with a distinct Desmos name.</li>
+<li>There are no plot styles in v1.1. There is no <code>with</code> clause.</li>
+</ul>
+</section>
+<section class="docs-section" id="ticker-loops-and-live-variables">
+<h2>Ticker loops and live variables</h2>
+<pre class="docs-code"><code>let angle = 0
+
+tick orbit auto every 50 ms {
+  let step = dt / 1000 * 2
+  angle = angle + step
+}</code></pre>
+<p>Syntax:</p>
+<pre class="docs-code"><code>tick [name] [auto] [every &lt;time&gt;] [delay &lt;time&gt;] {
+  let temporary = expression
+  variable = expression
+}</code></pre>
+<p>Options may appear in any order before <code>{</code>:</p>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Option</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>auto</code></td><td>Start the Desmos ticker automatically when the graph loads. If any loop uses <code>auto</code>, the whole ticker starts automatically.</td></tr>
+<tr><td><code>every &lt;time&gt;</code></td><td>Run this loop at most once every <code>&lt;time&gt;</code>. Units are <code>ms</code> (default) and <code>s</code>, for example <code>every 100 ms</code> or <code>every 2 s</code>.</td></tr>
+<tr><td><code>delay &lt;time&gt;</code></td><td>Wait <code>&lt;time&gt;</code> after the ticker starts before this loop runs.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Rules:</p>
+<ul class="docs-list">
+<li>Every updated variable must be a top-level <code>let</code> defined earlier in the program. Its <code>let</code> line is the initial value.</li>
+<li>Assignments in one loop body run in order. Desmos applies all ticker actions from the pre-tick values at the same time, so the compiler folds the sequence into final update actions.</li>
+<li>A variable can be updated by only one tick loop. Two loops that update the same variable report <code>E_TICK</code>.</li>
+<li><code>let</code> inside a tick body creates a temporary for the rest of that loop body. Temporaries are inlined and are not exported to Desmos.</li>
+<li><code>dt</code> is available inside tick loops only. It is the time in milliseconds since the last tick.</li>
+<li>The ticker interval (<code>minStepLatex</code>) is the shortest <code>every</code> interval, or <code>0</code> (every frame) when no loop sets <code>every</code>.</li>
+<li>Loops with a longer <code>every</code> interval or a <code>delay</code> get generated timer variables such as <code>s_{slowDelayClock}=0</code>. Timer variables appear as output rows with a <code>ticker timer</code> note.</li>
+<li>v1.1 does not emit a combined ticker handler as a normal output row. The handler LaTeX is on <code>result.ticker.handlerLatex</code> (and the CLI prints a ticker hint), and the playground uses it to configure the live ticker.</li>
+<li>In the full Desmos calculator, add a ticker, paste <code>handlerLatex</code> into its Run field, set its interval to <code>minStepLatex</code> ms (or <code>0</code> for every frame), and start it automatically if <code>playing</code> is true.</li>
+</ul>
+<p>The compiled result includes:</p>
+<pre class="docs-code is-output"><code>result.ticker = {
+  handlerLatex: 'a_{angle}\\to a_{angle}+\\frac{\\operatorname{dt}}{1000}\\cdot 2',
+  minStepLatex: '50',
+  playing: true,
+  loops: [
+    { name: 'orbit', sourceLine: 3, auto: true, every: 50, delay: null, updates: ['angle'] },
+  ],
+};</code></pre>
+<p><code>compile()</code> returns <code>ticker: null</code> when there is no <code>tick</code> statement.</p>
+</section>
+<section class="docs-section" id="built-in-functions-and-constants">
+<h2>Built-in functions and constants</h2>
+<p>v1.1 built-ins cannot be redefined.</p>
+<ul class="docs-list">
+<li><strong>Trigonometry:</strong> <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>csc</code>, <code>sec</code>, <code>cot</code>, <code>arcsin</code>/<code>asin</code>, <code>arccos</code>/<code>acos</code>, <code>arctan</code>/<code>atan</code>, <code>arccsc</code>/<code>acsc</code>, <code>arcsec</code>/<code>asec</code>, <code>arccot</code>/<code>acot</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code>, <code>csch</code>, <code>sech</code>, <code>coth</code>, <code>arcsinh</code>/<code>asinh</code>, <code>arccosh</code>/<code>acosh</code>, <code>arctanh</code>/<code>atanh</code>, <code>nthroot(x, n)</code>.</li>
+<li><strong>Powers, logs, rounding:</strong> <code>sqrt</code>, <code>exp</code>, <code>ln</code>, <code>log(x)</code> or <code>log(x, base)</code>, <code>log2</code>, <code>log10</code>, <code>abs</code>, <code>floor</code>, <code>ceil</code>, <code>round(x)</code> or <code>round(x, digits)</code>, <code>sign</code>, <code>mod(a, b)</code>, <code>gcd(a, b)</code>, <code>lcm(a, b)</code>, <code>hypot(a, b)</code>, <code>min(...)</code>, <code>max(...)</code>, <code>clamp(x, lo, hi)</code>.</li>
+<li><strong>Lists and statistics:</strong> <code>length</code>/<code>len</code>, <code>mean</code>, <code>median</code>, <code>total</code>, <code>sort</code>, <code>unique</code>, <code>shuffle</code>, <code>repeat(value, times)</code>, <code>join(...)</code>, <code>stdev</code>, <code>stdevp</code>, <code>mad</code>, <code>var</code>/<code>variance</code>, <code>cov</code>, <code>corr</code>, <code>quantile</code>, <code>quartile</code>, <code>random()</code>.</li>
+<li><strong>Special forms:</strong> <code>sum(list)</code>, <code>sum(expr, i, lo, hi)</code>, <code>prod(expr, i, lo, hi)</code>.</li>
+<li><strong>Constants:</strong> <code>pi</code>, <code>tau</code>, <code>e</code>, <code>inf</code>, <code>infinity</code>.</li>
+</ul>
+<p>There are no color functions (<code>rgb</code>, <code>color</code>, <code>hsv</code>, <code>mix</code>, <code>lighten</code>, <code>darken</code>) in v1.1.</p>
+</section>
+<section class="docs-section" id="how-names-become-desmos-identifiers">
+<h2>How names become Desmos identifiers</h2>
+<p>Single-letter names stay as-is. Multi-letter names become their first letter plus a camelCase subscript (<code>radius</code> becomes <code>r_{radius}</code>, <code>max_speed</code> becomes <code>m_{maxSpeed}</code>). Collisions get a numeric suffix. Parameters, locals, loop variables, and sum indices share the namespace and never collide with top-level names. Generated helpers use <code>h_{&lt;Function&gt;&lt;Local&gt;}</code>.</p>
+</section>
+<section class="docs-section" id="errors">
+<h2>Errors</h2>
+<p>The API exposes <code>errors</code> as objects with <code>message</code>, <code>code</code>, <code>line</code>, and <code>col</code>.</p>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Code</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>E_LEX</code></td><td>Invalid character, unterminated comment, string literal, malformed number.</td></tr>
+<tr><td><code>E_PARSE</code></td><td>Syntax error.</td></tr>
+<tr><td><code>E_NAME</code></td><td>Invalid or reserved name, duplicate definition, repeated parameter, <code>x</code>/<code>y</code>/<code>dt</code> misuse.</td></tr>
+<tr><td><code>E_UNDEFINED</code></td><td>Unknown variable or function, with suggestions when close.</td></tr>
+<tr><td><code>E_ARITY</code></td><td>Wrong number of arguments, zero-parameter function, bad <code>sum</code>/<code>prod</code> shape.</td></tr>
+<tr><td><code>E_CALL</code></td><td>Calling a non-function or using a function without calling it.</td></tr>
+<tr><td><code>E_RECURSION</code></td><td>A function calls itself.</td></tr>
+<tr><td><code>E_ARG</code></td><td>Invalid argument, such as a <code>sum</code> index that is not a variable name.</td></tr>
+<tr><td><code>E_NUMBER</code></td><td>Number too large for Desmos.</td></tr>
+<tr><td><code>E_RANGE</code></td><td>Range with a zero step.</td></tr>
+<tr><td><code>E_POINT</code>, <code>E_LIST</code>, <code>E_INDEX</code>, <code>E_MEMBER</code>, <code>E_FILTER</code></td><td>Point, list, index, member, and filter restrictions.</td></tr>
+<tr><td><code>E_PLOT</code></td><td>Invalid plot form, such as graphing <code>!=</code> or using too many continuous intervals.</td></tr>
+<tr><td><code>E_TICK</code></td><td>Invalid tick loop, such as no assignments or a variable updated by more than one loop.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>E_COLOR</code>, <code>E_STYLE</code>, and <code>E_VERSION</code> do not exist in v1.1.</p>
+</section>
+<section class="docs-section" id="limitations">
+<h2>Limitations</h2>
+<ul class="docs-list">
+<li>No recursion, strings, objects, nested lists, or functions as values.</li>
+<li>No user-defined local functions; blocks contain only <code>let</code> and one <code>return</code>.</li>
+<li>Ticker loops need an initial top-level <code>let</code>, and each variable can belong to only one tick loop. Multiple loops share Desmos' single ticker.</li>
+<li>No implicit multiplication: write <code>2 * x</code>.</li>
+<li><code>x</code> and <code>y</code> are reserved at top level; <code>dt</code> is reserved for ticker loops.</li>
+<li>List filters cannot use <code>!=</code> or <code>not</code>; rewrite with equivalent comparisons.</li>
+<li>At most one continuous <code>for</code> interval per plot.</li>
+<li><code>where</code> and <code>for</code> cannot be used together on one plot; <code>for</code> cannot follow an equation or inequality.</li>
+<li>Top-level names are unique and must be defined before use.</li>
+<li><code>.x</code> and <code>.y</code> are only meaningful for points; v1.1 does not check that the value is a point (v1.4 adds that error).</li>
+</ul>
+</section>
+
+        <footer class="docs-footer">
+          <span>Desmoscript v1.1 · MIT License</span>
+          <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="../docs.js"></script>
+  </body>
+</html>

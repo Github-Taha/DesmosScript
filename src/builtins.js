@@ -110,6 +110,19 @@ B.join = {
   emit: (a) => call('join', a),
 };
 B.cov = { minArgs: 2, maxArgs: 2, emit: (a) => call('cov', a) };
+
+// Matrices and vectors.
+B.transpose = unaryOp('transpose');
+B.det = unaryOp('det');
+B.trace = unaryOp('trace');
+B.rank = unaryOp('rank');
+B.rref = unaryOp('rref');
+B.dot = {
+  minArgs: 2,
+  maxArgs: 2,
+  emit: (a) =>
+    `\\left(\\operatorname{transpose}\\left(${a[0]}\\right)\\cdot \\left(${a[1]}\\right)\\right)\\left[1;1\\right]`,
+};
 B.corr = { minArgs: 2, maxArgs: 2, emit: (a) => call('corr', a) };
 B.quantile = { minArgs: 2, maxArgs: 2, emit: (a) => call('quantile', a) };
 B.quartile = { minArgs: 2, maxArgs: 2, emit: (a) => call('quartile', a) };
@@ -125,13 +138,18 @@ export const BUILTIN_CONSTANTS = new Map([
 ]);
 
 /** Built-in names that are handled specially by the compiler rather than emitted directly. */
-export const SPECIAL_BUILTINS = new Set(['sum', 'prod']);
+export const SPECIAL_BUILTINS = new Set(['sum', 'prod', 'vector']);
+
+/** Built-in color constructors and helpers (compile-time values, not Desmos expressions). */
+export const COLOR_BUILTIN_NAMES = new Set(['color', 'rgb', 'hsv', 'mix', 'lighten', 'darken']);
 
 /** Every name that user declarations may not reuse. */
 export const RESERVED_BUILTIN_NAMES = new Set([
   ...Object.keys(B),
   ...BUILTIN_CONSTANTS.keys(),
   ...SPECIAL_BUILTINS,
+  ...COLOR_BUILTIN_NAMES,
+  'grid',
 ]);
 
 export { B as BUILTINS };

@@ -76,6 +76,21 @@ html {
   color: var(--green-dark);
 }
 
+.docs-side-title-sep {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.docs-version-nav {
+  margin-bottom: 4px;
+}
+
+.docs-version-nav a {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
 .docs-side-foot {
   display: flex;
   flex-direction: column;
@@ -241,6 +256,14 @@ html {
   line-height: 1.68;
 }
 
+.docs-section img {
+  max-width: 100%;
+  height: auto;
+  margin: 8px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
 .docs-section p a,
 .docs-list a,
 .docs-table a,
@@ -321,21 +344,17 @@ html {
   box-shadow: 0 10px 24px -18px rgba(10, 20, 16, 0.5);
 }
 
-.docs-code code,
-.docs-code code * {
+.docs-code code {
   padding: 0;
   background: transparent;
   color: inherit;
   font: inherit;
 }
 
-.docs-code .tok-k {
-  color: var(--amber);
-  font-weight: 600;
-}
-
-.docs-code .tok-c {
-  color: #7e9c8d;
+.docs-code code * {
+  padding: 0;
+  background: transparent;
+  font: inherit;
 }
 
 .docs-code.is-output {

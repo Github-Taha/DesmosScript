@@ -1,0 +1,16 @@
+# Matrices and vectors: define, edit, and calculate.
+let A = [[2, 1], [1, 3]]
+let v = vector(2, 3)
+let step = 0
+
+# Edit one entry, then use the matrix in calculations.
+A[1, 2] = 0.5
+
+tick spin auto every 80 ms {
+  step = step + dt / 1000
+  v[2] = 3 + sin(step)
+}
+
+let w = A * v
+plot (w[1], w[2]) with color = rgb(45, 112, 179), pointSize = 10
+plot (A[1, 1] * t, A[2, 1] * t) for t in -3..3

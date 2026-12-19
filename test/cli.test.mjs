@@ -83,20 +83,26 @@ test('cli: --json prints structured output', () => {
 
 test('cli: ticker programs print LaTeX and expose ticker metadata in --json', () => {
   const source = 'let a = 0\ntick auto every 100 ms { a = a + 1 }\n';
+  const expectedLines = ['a=0', String.raw`a\to a+1`];
   const plain = runCli(['-'], { input: source });
   assert.equal(plain.status, 0, plain.stderr);
-  assert.equal(plain.stdout, 'a=0\n');
+  assert.equal(plain.stdout, `${expectedLines.join('\n')}\n`);
   assert.match(plain.stderr, /Ticker: starts automatically, every 100 ms\./);
+  assert.doesNotMatch(plain.stderr, /--json for the handler/);
 
   const json = runCli(['-', '--json'], { input: source });
   assert.equal(json.status, 0, json.stderr);
   const payload = JSON.parse(json.stdout);
   assert.equal(payload.ok, true);
-  assert.equal(payload.text, 'a=0');
-  assert.equal(payload.ticker.handlerLatex, 'a\\to a+1');
+  assert.equal(payload.text, expectedLines.join('\n'));
+  assert.equal(payload.ticker.handlerLatex, expectedLines[1]);
   assert.equal(payload.ticker.minStepLatex, '100');
   assert.equal(payload.ticker.playing, true);
   assert.equal(payload.ticker.loops[0].name, 'tick1');
+  const tickerLine = payload.lines.find((line) => line.kind === 'ticker');
+  assert.equal(tickerLine.latex, payload.ticker.handlerLatex);
+  assert.equal(tickerLine.sourceLine, 2);
+  assert.equal(tickerLine.note, 'ticker handler');
 });
 
 test('cli: --json reports compile errors as JSON and exits 1', () => {
@@ -157,4 +163,46 @@ test('cli: a piped compile works with any working directory', () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'y=x^{2}\n');
+});
+
+test('cli: log statements print to stderr and are included in --json', () => {
+  const source = 'let a = 2\nlet b = 3\nlog a, b, a + b\n';
+  const plain = runCli(['-'], { input: source });
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(plain.stdout, 'a=2\nb=3\n');
+  assert.match(plain.stderr, /Log line 3: a = 2\nLog line 3: b = 3\nLog line 3: a \+ b = 5\n/);
+
+  const json = runCli(['-', '--json'], { input: source });
+  assert.equal(json.status, 0, json.stderr);
+  const payload = JSON.parse(json.stdout);
+  assert.equal(payload.logs.length, 3);
+  assert.deepEqual(payload.logs.map((log) => log.value), [2, 3, 5]);
+});
+
+test('cli: grid settings are reported on stderr and in JSON', () => {
+  const source = 'grid { x = -5..5; y = -3..3; zoom = 2 }\nplot y = x\n';
+  const plain = runCli(['-'], { input: source });
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(plain.stdout, 'y=x\n');
+  assert.match(plain.stderr, /Grid: left=-5, right=5, bottom=-3, top=3, zoom=2\./);
+
+  const json = runCli(['-', '--json'], { input: source });
+  assert.equal(json.status, 0, json.stderr);
+  const payload = JSON.parse(json.stdout);
+  assert.deepEqual(payload.grid.options.left, { value: -5 });
+  assert.deepEqual(payload.grid.options.right, { value: 5 });
+  assert.deepEqual(payload.grid.options.bottom, { value: -3 });
+  assert.deepEqual(payload.grid.options.top, { value: 3 });
+  assert.deepEqual(payload.grid.options.zoom, { value: 2 });
+  assert.deepEqual(payload.grid.helpers, []);
+
+  const direct = runCli(['-', '--json'], {
+    input: 'grid { x = -5..5; y = -3..3 }\ntick auto { grid.zoom = grid.zoom + 0.1 }\n',
+  });
+  assert.equal(direct.status, 0, direct.stderr);
+  const directPayload = JSON.parse(direct.stdout);
+  assert.deepEqual(directPayload.grid.helpers, [
+    { desmos: 'g_{gridZoom}', latex: 'g_{gridZoom}=1' },
+  ]);
+  assert.equal(directPayload.grid.options.zoom.dynamic, true);
 });

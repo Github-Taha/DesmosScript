@@ -1,0 +1,1746 @@
+import { DesmoError } from './errors.js';
+import {
+  BUILTINS,
+  BUILTIN_CONSTANTS,
+  RESERVED_BUILTIN_NAMES,
+  COLOR_BUILTIN_NAMES,
+  arityText,
+} from './builtins.js';
+
+// ------------------------------------------------------------------ helpers
+
+function levenshtein(a, b) {
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+  }
+  return dp[m][n];
+}
+
+function suggestName(name, candidates) {
+  let best = null;
+  let bestD = Infinity;
+  const lower = name.toLowerCase();
+  for (const c of new Set(candidates)) {
+    if (!c || c === name) continue;
+    const d = levenshtein(lower, c.toLowerCase());
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  const limit = Math.max(1, Math.floor(name.length / 3));
+  // Very short names are too easy to confuse with unrelated ones; only suggest
+  // an exact case-insensitive match for them.
+  if (!best || bestD > limit) return '';
+  if (name.length < 3 && bestD > 0) return '';
+  return ` Did you mean '${best}'?`;
+}
+
+function lookupEnv(env, name) {
+  for (let frame = env; frame; frame = frame.parent) {
+    if (frame.vars.has(name)) return frame.vars.get(name);
+  }
+  return undefined;
+}
+
+function extendEnv(parent, name, binding) {
+  return { parent, vars: new Map([[name, binding]]) };
+}
+
+function boundDesmosNames(env) {
+  const out = new Set();
+  for (let frame = env; frame; frame = frame.parent) {
+    for (const binding of frame.vars.values()) {
+      if (binding.desmos) out.add(binding.desmos);
+    }
+  }
+  return out;
+}
+
+function isBooleanAst(node) {
+  return (
+    node.type === 'Compare' ||
+    node.type === 'CompareChain' ||
+    node.type === 'Logical' ||
+    node.type === 'Bool' ||
+    (node.type === 'Unary' && node.op === 'not')
+  );
+}
+
+function isRelationAst(node) {
+  return node.type === 'Compare' || node.type === 'CompareChain';
+}
+
+function precedence(node) {
+  if (node.type === 'Binary') {
+    if (node.op === '+' || node.op === '-') return 1;
+    if (node.op === '*' || node.op === '/' || node.op === '%') return 2;
+    if (node.op === '^') return 4;
+    return 5;
+  }
+  if (node.type === 'Unary') return 3;
+  return 5;
+}
+
+const CONSTANT_VALUES = new Map([
+  ['pi', Math.PI],
+  ['tau', Math.PI * 2],
+  ['e', Math.E],
+]);
+
+function clampByte(value) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+function makeColorNode(r, g, b, loc) {
+  const red = clampByte(r);
+  const green = clampByte(g);
+  const blue = clampByte(b);
+  const hex = `#${[red, green, blue].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  return { type: 'Color', r: red, g: green, b: blue, hex, loc };
+}
+
+function blendColorNodes(a, b, t, loc) {
+  const mix = (x, y) => x * (1 - t) + y * t;
+  return makeColorNode(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b), loc);
+}
+
+function makeHsvColorNode(h, s, v, loc) {
+  const hue = ((h % 360) + 360) % 360;
+  const saturation = Math.max(0, Math.min(100, s)) / 100;
+  const value = Math.max(0, Math.min(100, v)) / 100;
+  const c = value * saturation;
+  const hp = hue / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  switch (Math.floor(hp)) {
+    case 0:
+      r = c;
+      g = x;
+      break;
+    case 1:
+      r = x;
+      g = c;
+      break;
+    case 2:
+      g = c;
+      b = x;
+      break;
+    case 3:
+      g = x;
+      b = c;
+      break;
+    case 4:
+      r = x;
+      b = c;
+      break;
+    default:
+      r = c;
+      b = x;
+  }
+  const m = value - c;
+  return makeColorNode((r + m) * 255, (g + m) * 255, (b + m) * 255, loc);
+}
+
+function rgbToHsv(color) {
+  const r = color.r / 255;
+  const g = color.g / 255;
+  const b = color.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return {
+    h,
+    s: max === 0 ? 0 : (d / max) * 100,
+    v: max * 100,
+  };
+}
+
+/** Numbers become plain decimals or a clean a·10^b expression. */
+export function formatNumber(raw, value = Number(raw)) {
+  const s = String(value);
+  if (!/[eE]/.test(s)) return s;
+  const [mantissa, expPart] = s.toLowerCase().split('e');
+  const exp = Number(expPart);
+  if (mantissa === '1') return `10^{${exp}}`;
+  if (mantissa === '-1') return `-10^{${exp}}`;
+  return `${mantissa}\\cdot 10^{${exp}}`;
+}
+
+// ----------------------------------------------------------------- compiler
+
+export class Compiler {
+  constructor(source = '') {
+    this.source = String(source);
+    /** Top-level source names: let values and functions. */
+    this.globals = new Map();
+    /** Every Desmos identifier (global variable, function, helper) handed out. */
+    this.usedDesmos = new Set();
+    this.lines = [];
+    this.currentFunction = null;
+    this.localId = 0;
+    /** Tick loops collected from `tick` statements, finalized after all statements. */
+    this.tickLoops = [];
+    this.tickLoopNames = new Map();
+    this.tickLoopCounter = 0;
+    this.updatedByTick = new Map();
+    /** Public ticker description for the compiled result, or null when there is none. */
+    this.ticker = null;
+  }
+
+  // -------------------------------------------------------------- names/IDs
+
+  error(message, loc, code = 'E_SEMANTIC') {
+    throw new DesmoError(message, loc, code);
+  }
+
+  sanitizeSubscript(name) {
+    const parts = String(name).split('_').filter(Boolean);
+    let s = parts.map((p, i) => (i === 0 ? p : p[0].toUpperCase() + p.slice(1))).join('');
+    if (!s) s = 'x';
+    return s;
+  }
+
+  /** Preferred Desmos identifier for a source name. */
+  preferredName(name) {
+    if (name.length === 1) return name;
+    return `${name[0]}_{${this.sanitizeSubscript(name)}}`;
+  }
+
+  withSuffix(preferred, n) {
+    if (/^[A-Za-z]_\{[A-Za-z0-9]+\}$/.test(preferred)) return preferred.replace(/\}$/, `${n}}`);
+    if (/^[A-Za-z]$/.test(preferred)) return `${preferred}_{${n}}`;
+    return `${preferred}${n}`;
+  }
+
+  /** Return an unused name, and reserve it in `used`. */
+  freshName(preferred, used) {
+    if (!used.has(preferred)) {
+      used.add(preferred);
+      return preferred;
+    }
+    for (let n = 2; ; n++) {
+      const candidate = this.withSuffix(preferred, n);
+      if (!used.has(candidate)) {
+        used.add(candidate);
+        return candidate;
+      }
+    }
+  }
+
+  allocateGlobal(preferred) {
+    return this.freshName(preferred, this.usedDesmos);
+  }
+
+  checkNameFormat(name, loc, what = 'name') {
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
+      this.error(
+        `The ${what} '${name}' must start with a letter and contain only letters, digits, and underscores.`,
+        loc,
+        'E_NAME',
+      );
+    }
+  }
+
+  checkNotReserved(name, loc, what = 'name') {
+    if (name === 'dt') {
+      this.error("'dt' is a ticker value, so it cannot be used as a name.", loc, 'E_NAME');
+    }
+    if (BUILTIN_CONSTANTS.has(name)) {
+      this.error(`'${name}' is built-in, so it cannot be used as a ${what}.`, loc, 'E_NAME');
+    }
+    if (RESERVED_BUILTIN_NAMES.has(name)) {
+      this.error(`'${name}' is built-in, so it cannot be used as a ${what}.`, loc, 'E_NAME');
+    }
+  }
+
+  validateGlobalName(name, loc, what) {
+    this.checkNameFormat(name, loc, what);
+    if (name === 'x' || name === 'y') {
+      this.error(
+        `'${name}' is reserved for the graph axes. Choose another ${what}.`,
+        loc,
+        'E_NAME',
+      );
+    }
+    this.checkNotReserved(name, loc, what);
+    if (this.globals.has(name)) {
+      const prev = this.globals.get(name);
+      this.error(`'${name}' is already defined on line ${prev.sourceLine}. Choose a different name.`, loc, 'E_NAME');
+    }
+  }
+
+  // ------------------------------------------------------------- statements
+
+  compileProgram(ast) {
+    for (const stmt of ast.statements) {
+      if (stmt.type === 'LetStmt') this.compileTopLet(stmt);
+      else if (stmt.type === 'FnStmt') this.compileFn(stmt);
+      else if (stmt.type === 'PlotStmt') this.compilePlot(stmt);
+      else if (stmt.type === 'TickStmt') this.compileTick(stmt);
+      else this.error(`Unknown statement '${stmt.type}'.`, stmt.loc);
+    }
+    this.finalizeTicker();
+    return this.lines;
+  }
+
+  compileTopLet(stmt) {
+    // A bare assignment can edit an existing color variable, just like a
+    // regular assignment updates a value in a tick loop.
+    if (stmt.bare && this.globals.has(stmt.name)) {
+      const previous = this.globals.get(stmt.name);
+      if (previous.kind === 'color') {
+        const value = this.resolveExpr(stmt.value, { env: null, allowGraphVars: false });
+        if (value.type !== 'Color') {
+          this.error(
+            `'${stmt.name}' is a color, so it can only be assigned another color.`,
+            stmt.value.loc ?? stmt.loc,
+            'E_COLOR',
+          );
+        }
+        previous.color = { r: value.r, g: value.g, b: value.b, hex: value.hex };
+        return;
+      }
+    }
+
+    this.validateGlobalName(stmt.name, stmt.nameLoc, 'variable name');
+    const value = this.resolveExpr(stmt.value, { env: null, allowGraphVars: false });
+
+    if (value.type === 'Color') {
+      this.globals.set(stmt.name, {
+        kind: 'color',
+        name: stmt.name,
+        color: { r: value.r, g: value.g, b: value.b, hex: value.hex },
+        sourceLine: stmt.loc.line,
+      });
+      return;
+    }
+
+    const latex = this.emit(value);
+    const desmos = this.allocateGlobal(this.preferredName(stmt.name));
+    const constant = this.resolvedConstantNumber(value);
+    const symbol = {
+      kind: 'let',
+      name: stmt.name,
+      desmos,
+      constant: Number.isFinite(constant) ? constant : null,
+      sourceLine: stmt.loc.line,
+    };
+    this.globals.set(stmt.name, symbol);
+    this.lines.push({
+      latex: `${desmos}=${latex}`,
+      kind: 'let',
+      sourceLine: stmt.loc.line,
+      note: `let ${stmt.name}`,
+    });
+  }
+
+  resolvedConstantNumber(node) {
+    switch (node.type) {
+      case 'Num':
+        return node.value;
+      case 'Bool':
+        return node.value ? 1 : 0;
+      case 'Unary': {
+        const operand = this.resolvedConstantNumber(node.operand);
+        if (operand === null) return null;
+        return node.op === '-' ? -operand : operand;
+      }
+      case 'Binary': {
+        const left = this.resolvedConstantNumber(node.left);
+        const right = this.resolvedConstantNumber(node.right);
+        if (left === null || right === null) return null;
+        let result;
+        switch (node.op) {
+          case '+': result = left + right; break;
+          case '-': result = left - right; break;
+          case '*': result = left * right; break;
+          case '/': result = left / right; break;
+          case '%': result = left % right; break;
+          case '^': result = left ** right; break;
+          default: return null;
+        }
+        return Number.isFinite(result) ? result : null;
+      }
+      default:
+        return null;
+    }
+  }
+
+  compileFn(stmt) {
+    this.validateGlobalName(stmt.name, stmt.nameLoc, 'function name');
+    if (stmt.params.length === 0) {
+      this.error(
+        `Desmos functions need at least one parameter. Try 'fn ${stmt.name}(x) = ...'.`,
+        stmt.nameLoc,
+        'E_ARITY',
+      );
+    }
+
+    const fnDesmos = this.allocateGlobal(this.preferredName(stmt.name));
+    const symbol = {
+      kind: 'fn',
+      name: stmt.name,
+      desmos: fnDesmos,
+      arity: stmt.params.length,
+      sourceLine: stmt.loc.line,
+      params: [],
+    };
+    this.globals.set(stmt.name, symbol);
+
+    // Parameters live in a local scope. Avoid collisions with globals and each other.
+    const paramUsed = new Set(this.usedDesmos);
+    const seenParams = new Map();
+    let env = null;
+    const paramBindings = [];
+    paramBindings.length = 0;
+    for (const p of stmt.params) {
+      this.checkNameFormat(p.name, p.loc, 'parameter name');
+      this.checkNotReserved(p.name, p.loc, 'parameter name');
+      if (seenParams.has(p.name)) {
+        this.error(
+          `Parameter '${p.name}' is repeated. Each parameter needs a different name. (First used on column ${seenParams.get(p.name)}.)`,
+          p.loc,
+          'E_NAME',
+        );
+      }
+      seenParams.set(p.name, p.loc.col);
+      const desmos = this.freshName(this.preferredName(p.name), paramUsed);
+      paramBindings.push({ name: p.name, desmos, loc: p.loc });
+      env = extendEnv(env, p.name, { kind: 'param', name: p.name, desmos });
+    }
+    symbol.params = paramBindings.map((p) => p.desmos);
+
+    const previousFunction = this.currentFunction;
+    this.currentFunction = symbol;
+    const baseCtx = { env, allowGraphVars: false, inFunction: true };
+    const helpers = [];
+    let bodyResolved;
+
+    try {
+      if (stmt.body.kind === 'expr') {
+        bodyResolved = this.resolveExpr(stmt.body.expr, baseCtx);
+      } else {
+        const records = [];
+        let blockEnv = env;
+        for (const binding of stmt.body.bindings) {
+          this.checkNameFormat(binding.name, binding.nameLoc, 'local variable name');
+          this.checkNotReserved(binding.name, binding.nameLoc, 'local variable name');
+          const rhs = this.resolveExpr(binding.value, { ...baseCtx, env: blockEnv });
+          const record = {
+            id: ++this.localId,
+            name: binding.name,
+            loc: binding.nameLoc,
+            sourceLine: binding.loc.line,
+            rhs,
+            refCount: 0,
+          };
+          records.push(record);
+          blockEnv = extendEnv(blockEnv, binding.name, {
+            kind: 'local',
+            name: binding.name,
+            id: record.id,
+            record,
+          });
+        }
+        const result = this.resolveExpr(stmt.body.result, { ...baseCtx, env: blockEnv });
+
+        const replacements = new Map();
+        const paramRefs = paramBindings.map((p) => ({ type: 'Var', desmos: p.desmos, name: p.name }));
+        const paramList = paramBindings.map((p) => p.desmos).join(',');
+
+        for (const record of records) {
+          const rhs = this.replaceLocals(record.rhs, replacements);
+          if (record.refCount === 0) continue;
+
+          if (record.refCount === 1 || this.isInlineSafe(rhs)) {
+            replacements.set(record.id, rhs);
+            continue;
+          }
+
+          // Reused, non-trivial value: lift it into a helper function so the
+          // exported Desmos stays compact and readable.
+          const helperBase =
+            `h_{${this.sanitizeSubscript(stmt.name)}` +
+            `${this.sanitizeSubscript(record.name)[0].toUpperCase()}${this.sanitizeSubscript(record.name).slice(1)}}`;
+          const helperDesmos = this.allocateGlobal(helperBase);
+          const helperSymbol = {
+            kind: 'fn',
+            name: `${stmt.name}.${record.name}`,
+            desmos: helperDesmos,
+            arity: paramBindings.length,
+            sourceLine: record.sourceLine,
+            internal: true,
+            params: paramBindings.map((p) => p.desmos),
+          };
+          helpers.push({
+            latex: `${helperDesmos}\\left(${paramList}\\right)=${this.emit(rhs)}`,
+            kind: 'helper',
+            sourceLine: record.sourceLine,
+            note: `local '${record.name}' from fn ${stmt.name}`,
+          });
+          replacements.set(record.id, {
+            type: 'UserCall',
+            symbol: helperSymbol,
+            args: paramRefs.map((r) => ({ ...r })),
+            loc: record.loc,
+          });
+        }
+
+        bodyResolved = this.replaceLocals(result, replacements);
+      }
+    } finally {
+      this.currentFunction = previousFunction;
+    }
+
+    for (const helper of helpers) this.lines.push(helper);
+    this.lines.push({
+      latex: `${fnDesmos}\\left(${paramBindings.map((p) => p.desmos).join(',')}\\right)=${this.emit(bodyResolved)}`,
+      kind: 'fn',
+      sourceLine: stmt.loc.line,
+      note: `fn ${stmt.name}`,
+    });
+  }
+
+  isInlineSafe(node) {
+    if (node.type === 'Num' || node.type === 'Const' || node.type === 'Var') return true;
+    if (node.type === 'Unary' && node.op === '-') {
+      return node.operand.type === 'Num' || node.operand.type === 'Const' || node.operand.type === 'Var';
+    }
+    return false;
+  }
+
+  replaceLocals(node, replacements) {
+    if (Array.isArray(node)) return node.map((item) => this.replaceLocals(item, replacements));
+    if (!node || typeof node !== 'object') return node;
+    if (node.type === 'LocalRef') {
+      const replacement = replacements.get(node.id);
+      if (!replacement) {
+        this.error(`Internal compiler error: unresolved local '${node.name}'.`, node.loc, 'E_INTERNAL');
+      }
+      return replacement;
+    }
+    const out = {};
+    for (const [key, value] of Object.entries(node)) {
+      out[key] = this.replaceLocals(value, replacements);
+    }
+    return out;
+  }
+
+  compileTick(stmt) {
+    let name = stmt.name;
+    if (name) {
+      this.checkNameFormat(name, stmt.nameLoc, 'tick loop name');
+      this.checkNotReserved(name, stmt.nameLoc, 'tick loop name');
+      if (this.tickLoopNames.has(name)) {
+        const prev = this.tickLoopNames.get(name);
+        this.error(`Tick loop '${name}' is already defined on line ${prev}. Choose a different name.`, stmt.nameLoc, 'E_NAME');
+      }
+    } else {
+      do {
+        this.tickLoopCounter++;
+        name = `tick${this.tickLoopCounter}`;
+      } while (this.tickLoopNames.has(name));
+    }
+    this.tickLoopNames.set(name, stmt.loc.line);
+
+    const tickCtx = {
+      env: null,
+      allowGraphVars: false,
+      inFunction: false,
+      inTick: true,
+      tickLocals: new Map(),
+      tickState: new Map(),
+    };
+    const touched = [];
+    const seenTouched = new Set();
+
+    for (const inner of stmt.body) {
+      if (inner.type === 'LetStmt') {
+        this.checkNameFormat(inner.name, inner.nameLoc, 'local variable name');
+        this.checkNotReserved(inner.name, inner.nameLoc, 'local variable name');
+        if (this.globals.has(inner.name)) {
+          this.error(
+            `'${inner.name}' is already a top-level name. Use '${inner.name} = ...' to update it, or choose a different local name.`,
+            inner.nameLoc,
+            'E_NAME',
+          );
+        }
+        if (tickCtx.tickLocals.has(inner.name)) {
+          this.error(`Local '${inner.name}' is already defined in this tick loop.`, inner.nameLoc, 'E_NAME');
+        }
+        const value = this.resolveExpr(inner.value, tickCtx);
+        tickCtx.tickLocals.set(inner.name, value);
+        continue;
+      }
+
+      if (inner.type !== 'UpdateStmt') {
+        this.error(`Unknown statement '${inner.type}' inside a tick loop.`, inner.loc);
+      }
+
+      this.checkNameFormat(inner.name, inner.nameLoc, 'variable name');
+      if (inner.name === 'dt') {
+        this.error("'dt' is a ticker value, so it cannot be used as a name.", inner.nameLoc, 'E_NAME');
+      }
+      if (BUILTIN_CONSTANTS.has(inner.name) || RESERVED_BUILTIN_NAMES.has(inner.name)) {
+        this.error(`'${inner.name}' is built-in, so it cannot be updated.`, inner.nameLoc, 'E_NAME');
+      }
+
+      // Updating a local temporary only changes the rest of this tick body.
+      if (tickCtx.tickLocals.has(inner.name)) {
+        const value = this.resolveExpr(inner.value, tickCtx);
+        tickCtx.tickLocals.set(inner.name, value);
+        continue;
+      }
+
+      const symbol = this.globals.get(inner.name);
+      if (!symbol) {
+        this.error(
+          `Cannot update '${inner.name}' because it is not a top-level variable. Define it first with 'let ${inner.name} = ...'.`,
+          inner.nameLoc,
+          'E_UNDEFINED',
+        );
+      }
+      if (symbol.kind === 'color') {
+        this.error(
+          `Color '${inner.name}' cannot be changed by a tick loop. Set colors when the program compiles.`,
+          inner.nameLoc,
+          'E_COLOR',
+        );
+      }
+      if (symbol.kind !== 'let') {
+        this.error(`'${inner.name}' is a function, not a variable, so it cannot be updated.`, inner.nameLoc, 'E_NAME');
+      }
+      if (this.updatedByTick.has(inner.name)) {
+        const other = this.updatedByTick.get(inner.name);
+        this.error(
+          `Variable '${inner.name}' is already updated by tick loop '${other}'. Each variable can be updated by only one tick loop.`,
+          inner.nameLoc,
+          'E_TICK',
+        );
+      }
+
+      const value = this.resolveExpr(inner.value, tickCtx);
+      tickCtx.tickState.set(inner.name, value);
+      if (!seenTouched.has(inner.name)) {
+        seenTouched.add(inner.name);
+        touched.push(inner.name);
+      }
+    }
+
+    if (touched.length === 0) {
+      this.error(
+        `Tick loop '${name}' needs at least one variable assignment, like 'a = a + 1'.`,
+        stmt.loc,
+        'E_TICK',
+      );
+    }
+
+    for (const varName of touched) this.updatedByTick.set(varName, name);
+    this.tickLoops.push({
+      name,
+      sourceLine: stmt.loc.line,
+      loc: stmt.loc,
+      auto: stmt.auto,
+      every: stmt.every ? stmt.every.ms : null,
+      delay: stmt.delay ? stmt.delay.ms : null,
+      updates: touched.map((varName) => ({
+        name: varName,
+        desmos: this.globals.get(varName).desmos,
+        expr: tickCtx.tickState.get(varName),
+      })),
+    });
+  }
+
+  finalizeTicker() {
+    if (this.tickLoops.length === 0) return;
+    const intervals = this.tickLoops.map((loop) => loop.every).filter((value) => value !== null);
+    const minStep = intervals.length > 0 ? Math.min(...intervals) : 0;
+    const handlerActions = [];
+
+    for (const loop of this.tickLoops) {
+      const gates = [];
+      if (loop.delay !== null && loop.delay > 0) {
+        const clock = this.makeTickTimer(loop, 'DelayClock', loop.delay);
+        const clockUpdate = this.emitTickClockUpdate(clock, loop, 'min', loop.delay);
+        handlerActions.push(clockUpdate);
+        gates.push(this.tickTimerCondition(clock, loop.delay));
+      }
+      if (loop.every !== null && loop.every > minStep) {
+        const clock = this.makeTickTimer(loop, 'EveryClock', loop.every);
+        const clockUpdate = this.emitTickClockUpdate(clock, loop, 'mod', loop.every);
+        handlerActions.push(clockUpdate);
+        gates.push(this.tickTimerCondition(clock, loop.every));
+      }
+
+      let gate = null;
+      if (gates.length === 1) gate = gates[0];
+      else if (gates.length > 1) {
+        gate = gates
+          .map((g) => `\\left(${g}\\right)`)
+          .join('\\operatorname{and}');
+      }
+
+      for (const update of loop.updates) {
+        const action = `${update.desmos}\\to ${this.emit(update.expr)}`;
+        if (gate) {
+          handlerActions.push(
+            `\\left\\{${gate}: ${action}, ${update.desmos}\\to ${update.desmos}\\right\\}`,
+          );
+        } else {
+          handlerActions.push(action);
+        }
+      }
+    }
+
+    this.ticker = {
+      handlerLatex: handlerActions.join(','),
+      minStepLatex: formatNumber(String(minStep), minStep),
+      playing: this.tickLoops.some((loop) => loop.auto),
+      loops: this.tickLoops.map((loop) => ({
+        name: loop.name,
+        sourceLine: loop.sourceLine,
+        auto: loop.auto,
+        every: loop.every,
+        delay: loop.delay,
+        updates: loop.updates.map((update) => update.name),
+      })),
+    };
+    this.lines.push({
+      latex: this.ticker.handlerLatex,
+      kind: 'ticker',
+      sourceLine: this.tickLoops[0].sourceLine,
+      note: 'ticker handler',
+    });
+  }
+
+  makeTickTimer(loop, suffix, amount) {
+    const preferred = this.preferredName(`${loop.name}${suffix}`);
+    const clock = this.allocateGlobal(preferred);
+    this.lines.push({
+      latex: `${clock}=0`,
+      kind: 'let',
+      sourceLine: loop.sourceLine,
+      note: `ticker timer for loop '${loop.name}'`,
+    });
+    void amount;
+    return clock;
+  }
+
+  emitTickClockUpdate(clock, loop, mode, threshold) {
+    const loc = loop.loc;
+    const dt = { type: 'Const', desmos: '\\operatorname{dt}', name: 'dt', loc };
+    const clockVar = { type: 'Var', desmos: clock, name: clock, loc };
+    const sum = { type: 'Binary', op: '+', left: clockVar, right: dt, loc };
+    const limit = { type: 'Num', raw: String(threshold), value: threshold, loc };
+    const rhs =
+      mode === 'min'
+        ? { type: 'BuiltinCall', name: 'min', args: [sum, limit], loc }
+        : { type: 'BuiltinCall', name: 'mod', args: [sum, limit], loc };
+    return `${clock}\\to ${this.emit(rhs)}`;
+  }
+
+  tickTimerCondition(clock, threshold) {
+    const limit = formatNumber(String(threshold), threshold);
+    return `\\left(${clock}+\\operatorname{dt}\\right)\\ge ${limit}`;
+  }
+
+  compilePlot(stmt) {
+    const baseCtx = { env: null, allowGraphVars: true, inFunction: false };
+    const primary = stmt.primary;
+    let latex;
+
+    if (stmt.fors.length > 0) {
+      if (primary.type === 'Equation' || isRelationAst(primary)) {
+        this.error(
+          "A 'for' clause can only follow a plot expression, not an equation or inequality.",
+          stmt.loc,
+          'E_PLOT',
+        );
+      }
+      const env = null;
+      const reservedLoopNames = new Set(this.usedDesmos);
+      const clauseParts = [];
+      const clauseEnv = env;
+      const seen = new Set();
+      let continuousIntervals = 0;
+      for (const clause of stmt.fors) {
+        this.checkNameFormat(clause.name, clause.nameLoc, 'loop variable');
+        this.checkNotReserved(clause.name, clause.nameLoc, 'loop variable');
+        if (seen.has(clause.name)) {
+          this.error(`Loop variable '${clause.name}' is used more than once in this plot's 'for' clauses.`, clause.nameLoc, 'E_NAME');
+        }
+        seen.add(clause.name);
+
+        const loopDesmos = this.freshName(this.preferredName(clause.name), reservedLoopNames);
+
+        if (clause.iterable.type === 'Range' && clause.iterable.step === null) {
+          continuousIntervals++;
+          if (continuousIntervals > 1) {
+            this.error(
+              "Desmos can only parameterize a 2D plot with one continuous interval (a..b). For a grid or multiple discrete loops, give each range a step, like 1..3..1.",
+              clause.loc,
+              'E_PLOT',
+            );
+          }
+          const lo = this.resolveExpr(clause.iterable.start, { ...baseCtx, env: clauseEnv });
+          const hi = this.resolveExpr(clause.iterable.end, { ...baseCtx, env: clauseEnv });
+          clauseParts.push({
+            kind: 'interval',
+            name: clause.name,
+            desmos: loopDesmos,
+            lo,
+            hi,
+          });
+        } else {
+          const iterable = this.resolveExpr(clause.iterable, { ...baseCtx, env: clauseEnv });
+          clauseParts.push({ kind: 'list', name: clause.name, desmos: loopDesmos, iterable });
+        }
+        // The body sees all loop variables; later iterables still resolve in the outer scope.
+      }
+
+      let bodyEnv = env;
+      for (const part of clauseParts) {
+        bodyEnv = extendEnv(bodyEnv, part.name, { kind: 'loop', name: part.name, desmos: part.desmos });
+      }
+      const resolvedBody = this.resolveExpr(primary, { ...baseCtx, env: bodyEnv });
+      const clausesText = clauseParts
+        .map((part) => {
+          if (part.kind === 'interval') {
+            return `${this.atomicWrap(part.lo, this.emit(part.lo))}\\le ${part.desmos}\\le ${this.atomicWrap(part.hi, this.emit(part.hi))}`;
+          }
+          return `${part.desmos}=${this.emit(part.iterable)}`;
+        })
+        .join(',');
+      latex = `${this.emit(resolvedBody)}\\operatorname{for}${clausesText}`;
+    } else {
+      if (primary.type === 'Equation') {
+        const left = this.resolveExpr(primary.left, baseCtx);
+        const right = this.resolveExpr(primary.right, baseCtx);
+        latex = `${this.emit(left)}=${this.emit(right)}`;
+      } else if (primary.type === 'Compare') {
+        if (primary.op === '==') {
+          // 'plot y == x^2' is accepted as a friendly synonym for an equation.
+          const left = this.resolveExpr(primary.left, baseCtx);
+          const right = this.resolveExpr(primary.right, baseCtx);
+          latex = `${this.emit(left)}=${this.emit(right)}`;
+        } else if (primary.op === '!=') {
+          this.error(
+            "Desmos cannot graph '!='. Plot an equation or an inequality instead.",
+            primary.loc,
+            'E_PLOT',
+          );
+        } else {
+          const resolved = this.resolveExpr(primary, baseCtx);
+          const condition = this.condFor(resolved, true);
+          if (condition === null) this.error('This comparison cannot be graphed.', primary.loc, 'E_PLOT');
+          latex = condition;
+        }
+      } else if (primary.type === 'CompareChain') {
+        const resolved = this.resolveExpr(primary, baseCtx);
+        const condition = this.condFor(resolved, true);
+        if (condition === null) this.error('This comparison cannot be graphed.', primary.loc, 'E_PLOT');
+        latex = condition;
+      } else {
+        const resolved = this.resolveExpr(primary, baseCtx);
+        latex = this.emit(resolved);
+      }
+
+      if (stmt.where) {
+        const condition = this.resolveExpr(stmt.where, baseCtx);
+        latex += this.restrictionFor(condition);
+      }
+    }
+
+    const style = this.resolvePlotStyle(stmt.style || [], baseCtx);
+    this.lines.push({
+      latex,
+      kind: 'plot',
+      sourceLine: stmt.loc.line,
+      note: 'plot',
+      ...(style ? { style } : {}),
+    });
+  }
+
+  resolvePlotStyle(options, ctx) {
+    if (options.length === 0) return null;
+    const style = {};
+    const duplicate = (canonical, option) => {
+      this.error(`Plot style '${option.key}' is set more than once.`, option.keyLoc ?? option.value.loc, 'E_STYLE');
+    };
+
+    for (const option of options) {
+      const loc = option.keyLoc ?? option.value.loc ?? {};
+      switch (option.key) {
+        case 'color': {
+          if ('color' in style) duplicate('color', option);
+          const value = this.resolveExpr(option.value, ctx);
+          if (value.type !== 'Color') {
+            this.error(
+              "Plot style 'color' needs a color, like rgb(255, 0, 0) or a color variable.",
+              option.value.loc ?? loc,
+              'E_STYLE',
+            );
+          }
+          style.color = value.hex;
+          break;
+        }
+        case 'fill':
+        case 'fillOpacity': {
+          if ('fillOpacity' in style) duplicate('fillOpacity', option);
+          const value = this.constantNumber(option.value, ctx, 'fill opacity');
+          this.checkOpacity(value, 'Fill opacity', option.value.loc ?? loc);
+          style.fillOpacity = value;
+          break;
+        }
+        case 'outline':
+        case 'lineOpacity': {
+          if ('lineOpacity' in style) duplicate('lineOpacity', option);
+          const value = this.constantNumber(option.value, ctx, 'outline opacity');
+          this.checkOpacity(value, 'Outline opacity', option.value.loc ?? loc);
+          style.lineOpacity = value;
+          break;
+        }
+        case 'width':
+        case 'lineWidth': {
+          if ('lineWidth' in style) duplicate('lineWidth', option);
+          const value = this.constantNumber(option.value, ctx, 'line width');
+          if (!(value > 0)) {
+            this.error(`Line width must be greater than 0, but got ${value}.`, option.value.loc ?? loc, 'E_STYLE');
+          }
+          style.lineWidth = value;
+          break;
+        }
+        case 'pointSize': {
+          if ('pointSize' in style) duplicate('pointSize', option);
+          const value = this.constantNumber(option.value, ctx, 'point size');
+          if (!(value > 0)) {
+            this.error(`Point size must be greater than 0, but got ${value}.`, option.value.loc ?? loc, 'E_STYLE');
+          }
+          style.pointSize = value;
+          break;
+        }
+        case 'pointOpacity': {
+          if ('pointOpacity' in style) duplicate('pointOpacity', option);
+          const value = this.constantNumber(option.value, ctx, 'point opacity');
+          this.checkOpacity(value, 'Point opacity', option.value.loc ?? loc);
+          style.pointOpacity = value;
+          break;
+        }
+        case 'lineStyle': {
+          if ('lineStyle' in style) duplicate('lineStyle', option);
+          const value = option.value;
+          const name = value.type === 'Identifier' ? value.name : null;
+          if (name !== 'solid' && name !== 'dashed' && name !== 'dotted') {
+            this.error(
+              "Plot style 'lineStyle' must be solid, dashed, or dotted.",
+              value.loc ?? loc,
+              'E_STYLE',
+            );
+          }
+          style.lineStyle = name;
+          break;
+        }
+        default:
+          this.error(`Unknown plot style '${option.key}'.`, loc, 'E_STYLE');
+      }
+    }
+    return style;
+  }
+
+  checkOpacity(value, label, loc) {
+    if (!(value >= 0 && value <= 1)) {
+      this.error(`${label} must be between 0 and 1, but got ${value}.`, loc, 'E_STYLE');
+    }
+  }
+
+  constantNumber(node, ctx, what) {
+    switch (node.type) {
+      case 'Number': {
+        if (!Number.isFinite(node.value)) {
+          this.error(`The number '${node.raw}' is too large for Desmos to store.`, node.loc, 'E_NUMBER');
+        }
+        return node.value;
+      }
+      case 'Unary': {
+        if (node.op !== '-' && node.op !== '+') {
+          this.error(`The ${what} must be a fixed number.`, node.loc, 'E_STYLE');
+        }
+        const value = this.constantNumber(node.operand, ctx, what);
+        return node.op === '-' ? -value : value;
+      }
+      case 'Binary': {
+        const left = this.constantNumber(node.left, ctx, what);
+        const right = this.constantNumber(node.right, ctx, what);
+        let result;
+        switch (node.op) {
+          case '+': result = left + right; break;
+          case '-': result = left - right; break;
+          case '*': result = left * right; break;
+          case '/': result = left / right; break;
+          case '%': result = left % right; break;
+          case '^': result = left ** right; break;
+          default:
+            this.error(`The ${what} must be a fixed number.`, node.loc, 'E_STYLE');
+        }
+        if (!Number.isFinite(result)) {
+          this.error(`The ${what} must be a finite number.`, node.loc, 'E_STYLE');
+        }
+        return result;
+      }
+      case 'Member': {
+        const value = this.resolveExpr(node, ctx);
+        if (value.type === 'Num') return value.value;
+        this.error(`The ${what} must be a fixed number.`, node.loc, 'E_STYLE');
+        break;
+      }
+      case 'Identifier': {
+        const name = node.name;
+        if (BUILTIN_CONSTANTS.has(name)) {
+          const value = CONSTANT_VALUES.get(name);
+          if (Number.isFinite(value)) return value;
+          this.error(`'${name}' is not a finite number.`, node.loc, 'E_STYLE');
+        }
+        const symbol = this.globals.get(name);
+        if (symbol) {
+          if (symbol.kind === 'color') {
+            this.error(`'${name}' is a color, not a number.`, node.loc, 'E_STYLE');
+          }
+          if (symbol.kind === 'fn') {
+            this.error(`'${name}' is a function, not a number.`, node.loc, 'E_STYLE');
+          }
+          if (Number.isFinite(symbol.constant)) return symbol.constant;
+          this.error(`The ${what} must be a fixed number, but '${name}' is not constant.`, node.loc, 'E_STYLE');
+        }
+        this.error(`I don't know what '${name}' means here. Top-level names must be defined before they are used.`, node.loc, 'E_UNDEFINED');
+        break;
+      }
+      default:
+        this.error(`The ${what} must be a fixed number, such as 0.5 or a constant.`, node.loc ?? {}, 'E_STYLE');
+    }
+  }
+
+  resolveColorCall(node, ctx, name) {
+    if (ctx.inFunction || ctx.inTick) {
+      this.error('Colors can only be created at the top level and used in plot styles.', node.loc, 'E_COLOR');
+    }
+    if (name === 'rgb' || name === 'color') {
+      if (node.args.length !== 3) {
+        this.error(`'${name}' expects 3 arguments: ${name}(red, green, blue).`, node.loc, 'E_ARITY');
+      }
+      const r = this.constantNumber(node.args[0], ctx, 'red channel');
+      const g = this.constantNumber(node.args[1], ctx, 'green channel');
+      const b = this.constantNumber(node.args[2], ctx, 'blue channel');
+      return makeColorNode(r, g, b, node.loc);
+    }
+    if (name === 'hsv') {
+      if (node.args.length !== 3) {
+        this.error("'hsv' expects 3 arguments: hsv(hue, saturation, value).", node.loc, 'E_ARITY');
+      }
+      const h = this.constantNumber(node.args[0], ctx, 'hue');
+      const s = this.constantNumber(node.args[1], ctx, 'saturation');
+      const v = this.constantNumber(node.args[2], ctx, 'value');
+      return makeHsvColorNode(h, s, v, node.loc);
+    }
+    if (name === 'mix') {
+      if (node.args.length !== 3) {
+        this.error("'mix' expects 3 arguments: mix(color1, color2, amount).", node.loc, 'E_ARITY');
+      }
+      const a = this.resolveColorArg(node.args[0], ctx, 'mix');
+      const b = this.resolveColorArg(node.args[1], ctx, 'mix');
+      const t = this.constantNumber(node.args[2], ctx, 'mix amount');
+      this.checkOpacity(t, 'Mix amount', node.args[2].loc ?? node.loc);
+      return blendColorNodes(a, b, t, node.loc);
+    }
+    if (name === 'lighten' || name === 'darken') {
+      if (node.args.length !== 2) {
+        this.error(`'${name}' expects 2 arguments: ${name}(color, amount).`, node.loc, 'E_ARITY');
+      }
+      const color = this.resolveColorArg(node.args[0], ctx, name);
+      const amount = this.constantNumber(node.args[1], ctx, `${name} amount`);
+      this.checkOpacity(amount, `${name} amount`, node.args[1].loc ?? node.loc);
+      const target = name === 'lighten' ? makeColorNode(255, 255, 255, node.loc) : makeColorNode(0, 0, 0, node.loc);
+      return blendColorNodes(color, target, amount, node.loc);
+    }
+    this.error(`Unknown color helper '${name}'.`, node.loc, 'E_COLOR');
+  }
+
+  resolveColorArg(node, ctx, name) {
+    const value = this.resolveExpr(node, ctx);
+    if (value.type !== 'Color') {
+      this.error(
+        `'${name}' expects a color value, like rgb(255, 0, 0) or a color variable.`,
+        node.loc ?? value.loc,
+        'E_COLOR',
+      );
+    }
+    return value;
+  }
+
+  // -------------------------------------------------------------- resolving
+
+  resolveExpr(node, ctx) {
+    switch (node.type) {
+      case 'Number': {
+        if (!Number.isFinite(node.value)) {
+          this.error(`The number '${node.raw}' is too large for Desmos to store.`, node.loc, 'E_NUMBER');
+        }
+        return { type: 'Num', raw: node.raw, value: node.value, loc: node.loc };
+      }
+      case 'Bool':
+        return { type: 'Bool', value: node.value, loc: node.loc };
+      case 'Identifier':
+        return this.resolveIdentifier(node, ctx);
+      case 'Unary': {
+        if (node.op === 'not') {
+          return { type: 'Not', expr: this.resolveExpr(node.operand, ctx), loc: node.loc };
+        }
+        if (node.op === '+') return this.resolveExpr(node.operand, ctx);
+        return { type: 'Unary', op: '-', operand: this.resolveExpr(node.operand, ctx), loc: node.loc };
+      }
+      case 'Binary': {
+        const left = this.resolveExpr(node.left, ctx);
+        const right = this.resolveExpr(node.right, ctx);
+        if (node.op === '%') {
+          return { type: 'BuiltinCall', name: 'mod', args: [left, right], loc: node.loc };
+        }
+        return { type: 'Binary', op: node.op, left, right, loc: node.loc };
+      }
+      case 'Compare':
+        return {
+          type: 'Compare',
+          op: node.op,
+          left: this.resolveExpr(node.left, ctx),
+          right: this.resolveExpr(node.right, ctx),
+          loc: node.loc,
+        };
+      case 'CompareChain':
+        return {
+          type: 'CompareChain',
+          operands: node.operands.map((o) => this.resolveExpr(o, ctx)),
+          ops: node.ops,
+          loc: node.loc,
+        };
+      case 'Logical':
+        return {
+          type: 'Logical',
+          op: node.op,
+          left: this.resolveExpr(node.left, ctx),
+          right: this.resolveExpr(node.right, ctx),
+          loc: node.loc,
+        };
+      case 'If':
+        return {
+          type: 'If',
+          cond: this.resolveExpr(node.cond, ctx),
+          then: this.resolveExpr(node.then, ctx),
+          else: this.resolveExpr(node.else, ctx),
+          loc: node.loc,
+        };
+      case 'Range': {
+        const step = node.step ? this.resolveExpr(node.step, ctx) : null;
+        if (
+          step &&
+          ((step.type === 'Num' && step.value === 0) ||
+            (step.type === 'Unary' && step.operand.type === 'Num' && step.operand.value === 0))
+        ) {
+          this.error('A range step cannot be zero.', node.step.loc, 'E_RANGE');
+        }
+        return {
+          type: 'Range',
+          start: this.resolveExpr(node.start, ctx),
+          end: this.resolveExpr(node.end, ctx),
+          step,
+          loc: node.loc,
+        };
+      }
+      case 'Point': {
+        if (node.coords.length !== 2) {
+          this.error(
+            'Desmoscript targets the 2D graphing calculator, so a point needs exactly two coordinates: (x, y).',
+            node.loc,
+            'E_POINT',
+          );
+        }
+        return { type: 'Point', coords: node.coords.map((c) => this.resolveExpr(c, ctx)), loc: node.loc };
+      }
+      case 'ListLiteral': {
+        for (const el of node.elements) {
+          if (el.type === 'ListLiteral' || el.type === 'Range' || el.type === 'ListComp') {
+            this.error(
+              'Desmos lists cannot contain other lists. Use a list of points like [(1, 2), (3, 4)] instead.',
+              el.loc ?? node.loc,
+              'E_LIST',
+            );
+          }
+        }
+        return { type: 'List', items: node.elements.map((e) => this.resolveExpr(e, ctx)), loc: node.loc };
+      }
+      case 'ListComp': {
+        if (
+          node.body.type === 'ListLiteral' ||
+          node.body.type === 'Range' ||
+          node.body.type === 'ListComp'
+        ) {
+          this.error(
+            'Desmos lists cannot contain other lists. A comprehension body must be a number or a point.',
+            node.body.loc ?? node.loc,
+            'E_LIST',
+          );
+        }
+        const reserved = new Set([...this.usedDesmos, ...boundDesmosNames(ctx.env)]);
+        const seen = new Set();
+        const clauses = [];
+        // Iterables are resolved in the surrounding scope; the body sees all loop variables.
+        for (const clause of node.clauses) {
+          this.checkNameFormat(clause.name, clause.nameLoc, 'loop variable');
+          this.checkNotReserved(clause.name, clause.nameLoc, 'loop variable');
+          if (seen.has(clause.name)) {
+            this.error(`Loop variable '${clause.name}' is repeated in this comprehension.`, clause.nameLoc, 'E_NAME');
+          }
+          seen.add(clause.name);
+          const iterable = this.resolveExpr(clause.iterable, ctx);
+          const desmos = this.freshName(this.preferredName(clause.name), reserved);
+          clauses.push({ name: clause.name, desmos, iterable });
+        }
+        let bodyEnv = ctx.env;
+        for (const clause of clauses) {
+          bodyEnv = extendEnv(bodyEnv, clause.name, { kind: 'loop', name: clause.name, desmos: clause.desmos });
+        }
+        const body = this.resolveExpr(node.body, { ...ctx, env: bodyEnv });
+        return { type: 'ListComp', body, clauses, loc: node.loc };
+      }
+      case 'Index': {
+        const target = this.resolveExpr(node.target, ctx);
+        if (node.index.type === 'Range') {
+          if (node.index.step) {
+            this.error(
+              'List slices do not take a step. Write L[start..end].',
+              node.index.loc,
+              'E_INDEX',
+            );
+          }
+          return {
+            type: 'Slice',
+            target,
+            start: this.resolveExpr(node.index.start, ctx),
+            end: this.resolveExpr(node.index.end, ctx),
+            loc: node.loc,
+          };
+        }
+        const filter = isBooleanAst(node.index);
+        const index = this.resolveExpr(node.index, ctx);
+        return { type: 'Index', target, index, filter, loc: node.loc };
+      }
+      case 'Member': {
+        const object = this.resolveExpr(node.object, ctx);
+        if (object.type === 'Color') {
+          const channels = ['r', 'g', 'b', 'h', 's', 'v'];
+          if (!channels.includes(node.property)) {
+            this.error(
+              "A color has only '.r', '.g', '.b', '.h', '.s', and '.v' channels, not '.${node.property}'.",
+              node.propLoc ?? node.loc,
+              'E_MEMBER',
+            );
+          }
+          const channel =
+            node.property === 'h' || node.property === 's' || node.property === 'v'
+              ? rgbToHsv(object)[node.property]
+              : object[node.property];
+          return { type: 'Num', raw: String(channel), value: channel, loc: node.loc };
+        }
+        if (node.property !== 'x' && node.property !== 'y') {
+          this.error(
+            `A 2D point has only '.x' and '.y', not '.${node.property}'.`,
+            node.propLoc ?? node.loc,
+            'E_MEMBER',
+          );
+        }
+        return { type: 'Member', object, property: node.property, loc: node.loc };
+      }
+      case 'Call':
+        return this.resolveCall(node, ctx);
+      default:
+        this.error(`Internal compiler error: unknown expression '${node.type}'.`, node.loc, 'E_INTERNAL');
+    }
+  }
+
+  resolveIdentifier(node, ctx) {
+    const name = node.name;
+    const binding = lookupEnv(ctx.env, name);
+    if (binding) {
+      if (binding.kind === 'fn') {
+        this.error(`Function '${name}' must be called with arguments, like ${name}(x).`, node.loc, 'E_CALL');
+      }
+      if (binding.kind === 'local') {
+        binding.record.refCount++;
+        return { type: 'LocalRef', id: binding.id, name, loc: node.loc };
+      }
+      return { type: 'Var', desmos: binding.desmos, name, loc: node.loc };
+    }
+
+    if (ctx.inTick) {
+      if (ctx.tickLocals.has(name)) return ctx.tickLocals.get(name);
+      if (ctx.tickState.has(name)) return ctx.tickState.get(name);
+      if (name === 'dt') {
+        return { type: 'Const', desmos: '\\operatorname{dt}', name: 'dt', loc: node.loc };
+      }
+    }
+    if (name === 'dt') {
+      this.error(
+        "'dt' is only available inside a tick loop. It is the time in milliseconds since the last tick.",
+        node.loc,
+        'E_NAME',
+      );
+    }
+
+    if (BUILTIN_CONSTANTS.has(name)) {
+      return { type: 'Const', desmos: BUILTIN_CONSTANTS.get(name), name, loc: node.loc };
+    }
+    if (this.globals.has(name)) {
+      const symbol = this.globals.get(name);
+      if (symbol.kind === 'fn') {
+        this.error(`Function '${name}' must be called with arguments, like ${name}(x).`, node.loc, 'E_CALL');
+      }
+      if (symbol.kind === 'color') {
+        if (ctx.inFunction) {
+          this.error('Colors can only be used at the top level and in plot styles.', node.loc, 'E_COLOR');
+        }
+        return { type: 'Color', r: symbol.color.r, g: symbol.color.g, b: symbol.color.b, hex: symbol.color.hex, loc: node.loc };
+      }
+      return { type: 'Var', desmos: symbol.desmos, name, loc: node.loc };
+    }
+    if (name === 'x' || name === 'y') {
+      if (ctx.allowGraphVars) return { type: 'Var', desmos: name, name, loc: node.loc };
+      this.error(
+        `'${name}' is a graph variable; it can only be used inside plot statements (or as a function parameter).`,
+        node.loc,
+        'E_NAME',
+      );
+    }
+    if (name === 't' && ctx.allowGraphVars) {
+      return { type: 'Var', desmos: 't', name, loc: node.loc };
+    }
+
+    const candidates = [
+      ...this.globals.keys(),
+      ...BUILTIN_CONSTANTS.keys(),
+      ...Object.keys(BUILTINS),
+      ...(ctx.allowGraphVars ? ['x', 'y', 't'] : []),
+      ...(ctx.inFunction ? ['x', 'y'] : []),
+    ];
+    const hint = suggestName(name, candidates);
+    this.error(
+      `I don't know what '${name}' means here.${hint}${hint ? '' : ' Top-level names must be defined before they are used.'}`,
+      node.loc,
+      'E_UNDEFINED',
+    );
+  }
+
+  resolveCall(node, ctx) {
+    const name = node.callee.name;
+
+    if (COLOR_BUILTIN_NAMES.has(name)) {
+      return this.resolveColorCall(node, ctx, name);
+    }
+
+    if (name === 'sum' || name === 'prod') {
+      return this.resolveReduction(node, ctx, name === 'prod');
+    }
+
+    if (Object.prototype.hasOwnProperty.call(BUILTINS, name)) {
+      const def = BUILTINS[name];
+      if (node.args.length < def.minArgs || node.args.length > def.maxArgs) {
+        this.error(
+          `'${name}' expects ${arityText(def.minArgs, def.maxArgs)}, but got ${node.args.length}.`,
+          node.loc,
+          'E_ARITY',
+        );
+      }
+      return {
+        type: 'BuiltinCall',
+        name,
+        args: node.args.map((a) => this.resolveExpr(a, ctx)),
+        loc: node.loc,
+      };
+    }
+
+    // A local/parameter with this name shadows any global function.
+    const binding = lookupEnv(ctx.env, name);
+    if (binding) {
+      this.error(`'${name}' is a value, not a function, so it cannot be called with ( ).`, node.loc, 'E_CALL');
+    }
+
+    const symbol = this.globals.get(name);
+    if (!symbol) {
+      const candidates = [
+        ...[...this.globals.values()].filter((s) => s.kind === 'fn').map((s) => s.name),
+        ...Object.keys(BUILTINS),
+        'sum',
+        'prod',
+      ];
+      const hint = suggestName(name, candidates);
+      this.error(
+        `I don't know a function called '${name}'.${hint}${hint ? '' : ' Top-level names must be defined before they are used.'}`,
+        node.loc,
+        'E_UNDEFINED',
+      );
+    }
+    if (symbol.kind !== 'fn') {
+      this.error(`'${name}' is a value, not a function, so it cannot be called with ( ).`, node.loc, 'E_CALL');
+    }
+    if (symbol === this.currentFunction) {
+      this.error(
+        `Recursive functions are not supported by Desmos. Rewrite '${name}' with a list comprehension, or use sum(expression, i, start, end) for a running total.`,
+        node.loc,
+        'E_RECURSION',
+      );
+    }
+    if (symbol.arity !== node.args.length) {
+      this.error(
+        `Function '${name}' expects ${symbol.arity} argument${symbol.arity === 1 ? '' : 's'}, but got ${node.args.length}.`,
+        node.loc,
+        'E_ARITY',
+      );
+    }
+    return {
+      type: 'UserCall',
+      symbol,
+      args: node.args.map((a) => this.resolveExpr(a, ctx)),
+      loc: node.loc,
+    };
+  }
+
+  resolveReduction(node, ctx, isProd) {
+    const args = node.args;
+    const name = isProd ? 'prod' : 'sum';
+    if (!isProd && args.length === 1) {
+      // sum(list) is Desmos' total(list)
+      return { type: 'BuiltinCall', name: 'total', args: [this.resolveExpr(args[0], ctx)], loc: node.loc };
+    }
+    if (args.length !== 4) {
+      this.error(
+        isProd
+          ? "prod() takes four arguments: prod(expression, variable, start, end), like prod(k, k, 1, 5)."
+          : "sum() takes a list, or four arguments: sum(expression, variable, start, end), like sum(k^2, k, 1, 10).",
+        node.loc,
+        'E_ARITY',
+      );
+    }
+    const varArg = args[1];
+    if (varArg.type !== 'Identifier') {
+      this.error(
+        `The second argument to ${name}() must be a variable name, like i in ${name}(i^2, i, 1, 5).`,
+        varArg.loc ?? node.loc,
+        'E_ARG',
+      );
+    }
+    this.checkNameFormat(varArg.name, varArg.loc, 'sum variable');
+    this.checkNotReserved(varArg.name, varArg.loc, 'sum variable');
+
+    const start = this.resolveExpr(args[2], ctx);
+    const end = this.resolveExpr(args[3], ctx);
+    const reserved = new Set([...this.usedDesmos, ...boundDesmosNames(ctx.env)]);
+    const desmos = this.freshName(this.preferredName(varArg.name), reserved);
+    const bodyEnv = extendEnv(ctx.env, varArg.name, { kind: 'loop', name: varArg.name, desmos });
+    const body = this.resolveExpr(args[0], { ...ctx, env: bodyEnv });
+    return {
+      type: isProd ? 'Prod' : 'Sum',
+      index: { name: varArg.name, desmos },
+      start,
+      end,
+      body,
+      loc: node.loc,
+    };
+  }
+
+  // -------------------------------------------------------------- emitting
+
+  emit(node) {
+    switch (node.type) {
+      case 'Num':
+        return formatNumber(node.raw, node.value);
+      case 'Const':
+        return node.desmos;
+      case 'Var':
+        return node.desmos;
+      case 'Bool':
+        return node.value ? '1' : '0';
+      case 'Color':
+        this.error(
+          'A color cannot be used in a math expression. Use it with a plot style such as with color = accent.',
+          node.loc ?? {},
+          'E_COLOR',
+        );
+        break;
+      case 'Unary': {
+        const inner = this.emit(node.operand);
+        if (precedence(node.operand) < 4) return `-\\left(${inner}\\right)`;
+        return `-${inner}`;
+      }
+      case 'Binary':
+        return this.emitBinary(node);
+      case 'BuiltinCall': {
+        const def = BUILTINS[node.name];
+        return def.emit(node.args.map((a) => this.emit(a)));
+      }
+      case 'UserCall':
+        return `${node.symbol.desmos}\\left(${node.args.map((a) => this.emit(a)).join(',')}\\right)`;
+      case 'Sum':
+      case 'Prod': {
+        const start = this.atomicWrap(node.start, this.emit(node.start));
+        const end = this.atomicWrap(node.end, this.emit(node.end));
+        const macro = node.type === 'Sum' ? '\\sum' : '\\prod';
+        return `${macro}_{${node.index.desmos}=${start}}^{${end}}\\left(${this.emit(node.body)}\\right)`;
+      }
+      case 'Point':
+        return `\\left(${node.coords.map((c) => this.emit(c)).join(',')}\\right)`;
+      case 'List':
+        return `\\left[${node.items.map((i) => this.emit(i)).join(',')}\\right]`;
+      case 'Range':
+        return this.emitRange(node);
+      case 'Slice': {
+        const base = this.atomicWrap(node.target, this.emit(node.target));
+        const start = this.atomicWrap(node.start, this.emit(node.start));
+        const end = this.atomicWrap(node.end, this.emit(node.end));
+        return `${base}\\left[${start}...${end}\\right]`;
+      }
+      case 'Index': {
+        const base = this.atomicWrap(node.target, this.emit(node.target));
+        if (node.filter) {
+          const condition = this.condFor(node.index, true);
+          if (condition === null) {
+            this.error(
+              "Desmos cannot filter a list with this condition. Use a comparison without '!=', such as xs > 0.",
+              node.index.loc ?? node.loc,
+              'E_FILTER',
+            );
+          }
+          return `${base}\\left[${condition}\\right]`;
+        }
+        return `${base}\\left[${this.emit(node.index)}\\right]`;
+      }
+      case 'Member': {
+        const base = this.atomicWrap(node.object, this.emit(node.object));
+        return `${base}.${node.property}`;
+      }
+      case 'ListComp': {
+        const clauses = node.clauses.map((c) => `${c.desmos}=${this.emit(c.iterable)}`).join(',');
+        return `\\left(${this.emit(node.body)}\\operatorname{for}${clauses}\\right)`;
+      }
+      case 'If':
+        return this.emitIf(node.cond, this.emit(node.then), this.emit(node.else), node.loc);
+      case 'Compare':
+      case 'CompareChain':
+      case 'Logical':
+      case 'Not':
+        return this.emitIf(node, '1', '0', node.loc ?? { line: null, col: null });
+      default:
+        this.error(`Internal compiler error: cannot emit '${node.type}'.`, node.loc ?? {}, 'E_INTERNAL');
+    }
+  }
+
+  emitBinary(node) {
+    const { op, left, right } = node;
+    const leftStr = this.emit(left);
+    const rightStr = this.emit(right);
+
+    if (op === '+' || op === '-') {
+      // Adding or subtracting a negated value flips the sign. This keeps
+      // generated LaTeX tidy ("a + -b" becomes "a-b").
+      if (right.type === 'Unary' && right.op === '-') {
+        const inner = right.operand;
+        const innerStr = this.emit(inner);
+        const needsParens = precedence(inner) <= 1 || inner.type === 'Unary';
+        const wrapped = needsParens ? `\\left(${innerStr}\\right)` : innerStr;
+        const flipped = op === '+' ? '-' : '+';
+        return `${leftStr}${flipped}${wrapped}`;
+      }
+      const wrapped = precedence(right) <= 1 ? `\\left(${rightStr}\\right)` : rightStr;
+      return `${leftStr}${op}${wrapped}`;
+    }
+
+    if (op === '*') {
+      const l = left.type === 'Unary' || precedence(left) < 2 ? `\\left(${leftStr}\\right)` : leftStr;
+      const r =
+        right.type === 'Unary' || precedence(right) < 3 ? `\\left(${rightStr}\\right)` : rightStr;
+      return `${l}\\cdot ${r}`;
+    }
+
+    if (op === '/') {
+      return `\\frac{${leftStr}}{${rightStr}}`;
+    }
+
+    if (op === '%') {
+      return `\\operatorname{mod}\\left(${leftStr},${rightStr}\\right)`;
+    }
+
+    if (op === '^') {
+      const base = precedence(left) < 5 ? `\\left(${leftStr}\\right)` : leftStr;
+      return `${base}^{${rightStr}}`;
+    }
+
+    this.error(`Internal compiler error: unknown binary operator '${op}'.`, node.loc ?? {}, 'E_INTERNAL');
+  }
+
+  emitRange(node) {
+    const startStr = this.emit(node.start);
+    const endStr = this.emit(node.end);
+    const startWrapped = this.atomicWrap(node.start, startStr);
+    const endWrapped = this.atomicWrap(node.end, endStr);
+
+    if (!node.step || (node.step.type === 'Num' && node.step.value === 1)) {
+      return `\\left[${startWrapped}...${endWrapped}\\right]`;
+    }
+    // [a, a + step ... b]
+    const second = { type: 'Binary', op: '+', left: node.start, right: node.step };
+    const secondStr = this.emit(second);
+    return `\\left[${startWrapped},${this.atomicWrap(second, secondStr)}...${endWrapped}\\right]`;
+  }
+
+  /** Wrap a node in parentheses unless it is already atomic. */
+  atomicWrap(node, text) {
+    return precedence(node) < 5 ? `\\left(${text}\\right)` : text;
+  }
+
+  // ------------------------------------------------------------- conditions
+  // Desmos conditions are inequalities/equalities with and/or (no general not,
+  // and no != in piecewise conditions). condFor returns a native Desmos
+  // condition that is true exactly when `node` has truthiness `truth`, or null
+  // when no single native condition exists.
+
+  condFor(node, truth) {
+    switch (node.type) {
+      case 'Bool':
+        if (node.value === truth) return '1=1';
+        return '1=0';
+
+      case 'Compare': {
+        const l = this.emit(node.left);
+        const r = this.emit(node.right);
+        switch (node.op) {
+          case '<':
+            return truth ? `${l}<${r}` : `${l}\\ge ${r}`;
+          case '<=':
+            return truth ? `${l}\\le ${r}` : `${l}>${r}`;
+          case '>':
+            return truth ? `${l}>${r}` : `${l}\\le ${r}`;
+          case '>=':
+            return truth ? `${l}\\ge ${r}` : `${l}<${r}`;
+          case '==':
+            return truth ? `${l}=${r}` : null;
+          case '!=':
+            return truth ? null : `${l}=${r}`;
+          default:
+            this.error(`Unknown comparison '${node.op}'.`, node.loc ?? {}, 'E_INTERNAL');
+        }
+        break;
+      }
+
+      case 'CompareChain': {
+        const operands = node.operands.map((o) => this.emit(o));
+        const opLatex = (op) =>
+          op === '<=' ? '\\le ' : op === '>=' ? '\\ge ' : op;
+        const flip = (op) =>
+          op === '<' ? '\\ge ' : op === '<=' ? '>' : op === '>' ? '\\le ' : '<';
+        if (truth) {
+          let out = operands[0];
+          for (let i = 0; i < node.ops.length; i++) {
+            out += `${opLatex(node.ops[i])}${operands[i + 1]}`;
+          }
+          return out;
+        }
+        const parts = [];
+        for (let i = 0; i < node.ops.length; i++) {
+          parts.push(this.wrapCondition(`${operands[i]}${flip(node.ops[i])}${operands[i + 1]}`));
+        }
+        return parts.join('\\operatorname{or}');
+      }
+
+      case 'Logical': {
+        if (node.op === 'and') {
+          const a = this.condFor(node.left, truth);
+          const b = this.condFor(node.right, truth);
+          if (a === null || b === null) return null;
+          const joiner = truth ? '\\operatorname{and}' : '\\operatorname{or}';
+          return `${this.wrapCondition(a)}${joiner}${this.wrapCondition(b)}`;
+        }
+        const a = this.condFor(node.left, truth);
+        const b = this.condFor(node.right, truth);
+        if (a === null || b === null) return null;
+        const joiner = truth ? '\\operatorname{or}' : '\\operatorname{and}';
+        return `${this.wrapCondition(a)}${joiner}${this.wrapCondition(b)}`;
+      }
+
+      case 'Not':
+        return this.condFor(node.expr, !truth);
+
+      default: {
+        if (truth) return null;
+        const value = this.emit(node);
+        return `${this.atomicWrap(node, value)}=0`;
+      }
+    }
+  }
+
+  wrapCondition(text) {
+    return `\\left(${text}\\right)`;
+  }
+
+  emitIf(cond, thenStr, elseStr, loc) {
+    const whenTrue = this.condFor(cond, true);
+    if (whenTrue !== null) {
+      return `\\left\\{${whenTrue}: ${thenStr}, ${elseStr}\\right\\}`;
+    }
+    const whenFalse = this.condFor(cond, false);
+    if (whenFalse !== null) {
+      return `\\left\\{${whenFalse}: ${elseStr}, ${thenStr}\\right\\}`;
+    }
+    // Neither polarity has one native condition. Split and/or/not structurally.
+    if (cond.type === 'Logical') {
+      if (cond.op === 'and') {
+        const nested = this.emitIf(cond.right, thenStr, elseStr, loc);
+        return this.emitIf(cond.left, nested, elseStr, loc);
+      }
+      const nested = this.emitIf(cond.right, thenStr, elseStr, loc);
+      return this.emitIf(cond.left, thenStr, nested, loc);
+    }
+    if (cond.type === 'Not') {
+      return this.emitIf(cond.expr, elseStr, thenStr, loc);
+    }
+    this.error('Internal compiler error: could not build an if expression.', loc ?? {}, 'E_INTERNAL');
+  }
+
+  restrictionFor(cond) {
+    const native = this.condFor(cond, true);
+    if (native !== null) return `\\left\\{${native}\\right\\}`;
+    const booleanValue = this.emitIf(cond, '1', '0', cond.loc);
+    return `\\left\\{${booleanValue}=1\\right\\}`;
+  }
+}
+
+/** Compile a parsed AST (or source string) to an array of Desmos lines. */
+export function compileAst(ast, source = '') {
+  return new Compiler(source).compileProgram(ast);
+}

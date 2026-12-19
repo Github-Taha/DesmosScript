@@ -404,6 +404,18 @@ function colorValueLatex(color) {
   return `\\operatorname{rgb}\\left(${color.r},${color.g},${color.b}\\right)`;
 }
 
+function compareStaticValues(op, left, right) {
+  switch (op) {
+    case '==': return left === right;
+    case '!=': return left !== right;
+    case '<': return left < right;
+    case '<=': return left <= right;
+    case '>': return left > right;
+    case '>=': return left >= right;
+    default: return false;
+  }
+}
+
 function staticNumberOf(node) {
   switch (node.type) {
     case 'Num':
@@ -420,6 +432,10 @@ function staticNumberOf(node) {
       if (value === null) return null;
       return node.op === '-' ? -value : value;
     }
+    case 'Not': {
+      const value = staticNumberOf(node.expr);
+      return value === null ? null : value === 0 ? 1 : 0;
+    }
     case 'Binary': {
       const left = staticNumberOf(node.left);
       const right = staticNumberOf(node.right);
@@ -433,6 +449,27 @@ function staticNumberOf(node) {
         case '^': return left ** right;
         default: return null;
       }
+    }
+    case 'Compare': {
+      const left = staticNumberOf(node.left);
+      const right = staticNumberOf(node.right);
+      if (left === null || right === null) return null;
+      return compareStaticValues(node.op, left, right) ? 1 : 0;
+    }
+    case 'CompareChain': {
+      const values = node.operands.map(staticNumberOf);
+      if (values.some((value) => value === null)) return null;
+      for (let i = 0; i < node.ops.length; i++) {
+        if (!compareStaticValues(node.ops[i], values[i], values[i + 1])) return 0;
+      }
+      return 1;
+    }
+    case 'Logical': {
+      const left = staticNumberOf(node.left);
+      const right = staticNumberOf(node.right);
+      if (left === null || right === null) return null;
+      if (node.op === 'and') return left !== 0 && right !== 0 ? 1 : 0;
+      return left !== 0 || right !== 0 ? 1 : 0;
     }
     case 'Var':
       if (node.dynamic) return null;
@@ -2102,6 +2139,27 @@ export class Compiler {
         const value = valueOf(node.expr);
         return typeof value === 'number' ? (value === 0 ? 1 : 0) : undefined;
       }
+      case 'Compare': {
+        const left = valueOf(node.left);
+        const right = valueOf(node.right);
+        if (typeof left !== 'number' || typeof right !== 'number') return undefined;
+        return compareStaticValues(node.op, left, right) ? 1 : 0;
+      }
+      case 'CompareChain': {
+        const values = node.operands.map(valueOf);
+        if (values.some((value) => typeof value !== 'number')) return undefined;
+        for (let i = 0; i < node.ops.length; i++) {
+          if (!compareStaticValues(node.ops[i], values[i], values[i + 1])) return 0;
+        }
+        return 1;
+      }
+      case 'Logical': {
+        const left = valueOf(node.left);
+        const right = valueOf(node.right);
+        if (typeof left !== 'number' || typeof right !== 'number') return undefined;
+        if (node.op === 'and') return left !== 0 && right !== 0 ? 1 : 0;
+        return left !== 0 || right !== 0 ? 1 : 0;
+      }
       case 'Binary': {
         const left = valueOf(node.left);
         const right = valueOf(node.right);
@@ -2445,11 +2503,41 @@ export class Compiler {
           style.lineStyle = name;
           break;
         }
+        case 'visible':
+        case 'draggable': {
+          const key = option.key;
+          if (key in style || `${key}Dynamic` in style) duplicate(key, option);
+          this.applyBooleanStyle(style, key, option, ctx);
+          break;
+        }
         default:
           this.error(`Unknown plot style '${option.key}'.`, loc, 'E_STYLE');
       }
     }
     return style;
+  }
+
+  applyBooleanStyle(style, key, option, ctx) {
+    const loc = option.value.loc ?? option.keyLoc ?? {};
+    const boolCtx = { ...ctx, allowGraphVars: false };
+    const value = this.resolveExpr(option.value, boolCtx);
+    if (value.type === 'Color' || (value.shape && value.shape !== 'number' && value.shape !== 'unknown')) {
+      this.error(
+        `Plot style '${key}' needs true or false, like true, false, or show > 0.`,
+        loc,
+        'E_STYLE',
+      );
+    }
+    const staticValue = staticNumberOf(value);
+    if (staticValue !== null) {
+      style[key] = staticValue !== 0;
+      return;
+    }
+    const initialRaw = this.staticLogValue(value);
+    const initial =
+      typeof initialRaw === 'number' && Number.isFinite(initialRaw) ? initialRaw !== 0 : null;
+    if (initial !== null) style[key] = initial;
+    style[`${key}Dynamic`] = { latex: this.emit(value), initial };
   }
 
   checkOpacity(value, label, loc) {

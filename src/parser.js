@@ -551,6 +551,8 @@ export class Parser {
       'pointSize',
       'pointOpacity',
       'lineStyle',
+      'visible',
+      'draggable',
     ]);
     const options = [];
     for (;;) {
@@ -561,7 +563,7 @@ export class Parser {
       if (!STYLE_KEYS.has(keyTok.value)) {
         this.error(
           keyTok,
-          `Unknown plot style '${keyTok.value}'. Use color, fill, outline, width, pointSize, pointOpacity, or lineStyle.`,
+          `Unknown plot style '${keyTok.value}'. Use color, fill, outline, width, pointSize, pointOpacity, lineStyle, visible, or draggable.`,
         );
       }
       this.consume();

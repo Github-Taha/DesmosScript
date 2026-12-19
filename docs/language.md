@@ -1,8 +1,8 @@
 # Desmoscript Language Reference
 
-This is the complete reference for Desmoscript v1.10. For a quick tour and setup instructions, see the [README](../README.md).
+This is the complete reference for Desmoscript v1.11. For a quick tour and setup instructions, see the [README](../README.md).
 
-Desmoscript v1.10 adds `log` statements and a debug console so you can inspect variable values while your program compiles and runs. It also keeps real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.9; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
+Desmoscript v1.11 adds `visible` and `draggable` plot styles so you can hide or show lines and points, lock points so they cannot be dragged, and change both while the program runs. It keeps debug logging, real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.10; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
 
 ## 1. Programs
 
@@ -47,7 +47,7 @@ Comments are ignored by the compiler and never appear in the output. A comment a
 
 ### Versions
 
-The current language version is **v1.10**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
+The current language version is **v1.11**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
 
 ```desmos
 # desmoscript v1.2
@@ -78,6 +78,7 @@ You can also choose a version by hand:
 | v1.8 | [v1.8.md](versions/v1.8.md) | Live canvas aspect (`aspect = actual`) and live `grid.aspect` reads, plus saved v1.7 compiler. |
 | v1.9 | [v1.9.md](versions/v1.9.md) | Desmos color variables for color definitions, plus editable dynamic colors, blends, and saved v1.8 compiler. |
 | v1.10 | [v1.10.md](versions/v1.10.md) | Debug logging with `log` statements, the playground debug console, live logged values, and saved v1.9 compiler. |
+| v1.11 | [v1.11.md](versions/v1.11.md) | Plot styles `visible` and `draggable` for lines and points, live visibility and dragging from variables, and saved v1.10 compiler. |
 
 ### Identifiers and keywords
 
@@ -481,7 +482,8 @@ let coral = mix(ocean, rgb(255, 120, 80), 0.75)
 let opacity = 0.75
 
 plot y = sin(x) with color = coral, fill = 0.2, outline = opacity, width = 3
-plot (n, n^2) for n in 1..5..1 with color = ocean, pointSize = 10
+plot (n, n^2) for n in 1..5..1 with color = ocean, pointSize = 10, draggable = false
+plot y = cos(x) with visible = false
 ```
 
 | Option | Aliases | Values | Desmos property |
@@ -493,12 +495,31 @@ plot (n, n^2) for n in 1..5..1 with color = ocean, pointSize = 10
 | `pointSize` | — | Number greater than `0` | `pointSize` |
 | `pointOpacity` | — | `0`–`1` | `pointOpacity` |
 | `lineStyle` | — | `solid`, `dashed`, `dotted` | `lineStyle` |
+| `visible` | — | `true`, `false`, or a boolean expression | `hidden` (inverted) |
+| `draggable` | — | `true`, `false`, or a boolean expression | `dragMode` (`AUTO` or `NONE`) |
 
 - Options are separated by commas. The `=` is optional: `with fill 0.2, outline 0.8` works.
 - Opacity, width, and point size values must be fixed numbers or constant expressions, such as literals, `pi`, or a top-level `let` with a constant value. They are captured when the program compiles.
 - A color cannot be used in a math expression or inside a function.
 - The `color` option can use a fixed color or a dynamic color that depends on changing variables (see [Colors](#colors)). The playground updates the live plot color when those variables change.
-- Styles are sent to the embedded Desmos graph by the playground and included in each plot line as `line.style` (also in CLI `--json`). Dynamic colors also include a `colorDynamic` specification. Copying the LaTeX equations includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, opacities, widths, or sizes. In Desmos, open a plot's color menu and choose the color variable by name.
+- `visible = false` hides a line or a point, like Desmos's visibility button. `visible = true` shows it. Plots are visible by default.
+- `draggable = false` makes points stay in place. `draggable = true` is the default. It has no effect on lines.
+- `visible` and `draggable` accept boolean expressions, including variables that a `tick` loop changes. The playground hides, shows, locks, or unlocks the plot live:
+
+  ```desmos
+  let show = 1
+  let movable = 1
+
+  plot y = sin(x) with visible = show > 0
+  plot (2, 1) with visible = show > 0, draggable = movable > 0
+
+  tick toggle auto every 1 s {
+    show = 1 - show
+    movable = 1 - movable
+  }
+  ```
+
+- Styles are sent to the embedded Desmos graph by the playground and included in each plot line as `line.style` (also in CLI `--json`). Dynamic colors include a `colorDynamic` specification; live visibility and dragging include `visibleDynamic` and `draggableDynamic` specifications with the live expression and initial value. Copying the LaTeX equations includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, visibility, dragging, opacities, widths, or sizes. In Desmos, use the row's visibility button and drag settings, or open a plot's color menu to choose the color variable by name.
 
 ### Colors
 
@@ -774,6 +795,7 @@ The loop name is optional. Named loops give clearer errors and timer names; unna
 - A variable can be updated by only **one** tick loop. Two loops that update the same variable report `E_TICK`.
 - A color variable can be reassigned in a tick loop; its right-hand side runs with the other updates in order. A color assignment cannot use its own previous value (for example `accent = darken(accent, 0.2)` in a tick loop reports `E_COLOR`). Use a numeric variable for the changing value and build the color from it.
 - A grid setting can be updated with `grid.left = ...`, `grid.zoom = ...`, and so on after a `grid` block. Each grid setting can be updated by only one tick loop. The ticker updates a hidden Desmos variable for that setting, and the playground moves the grid live.
+- A variable can control a plot's `visible` or `draggable` style. When a tick loop changes that variable, the playground shows, hides, locks, or unlocks the plot live.
 - `let` inside a tick body creates a temporary used only by the rest of that loop body. Temporaries are inlined and are not exported to Desmos.
 - `dt` is available inside tick loops. It is the time in milliseconds since the last tick (a Desmos ticker variable). It is not available outside a tick loop.
 - `log` statements are allowed inside a tick loop body. They do not change the ticker update rules; they show the current live value in the playground debug console and the CLI.

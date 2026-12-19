@@ -1,6 +1,6 @@
 # Desmoscript
 
-**Desmoscript v1.10 · Write math, get Desmos equations.**
+**Desmoscript v1.11 · Write math, get Desmos equations.**
 
 Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the [Desmos Graphing Calculator](https://www.desmos.com/calculator). Write readable programs with named variables, functions, pieces, lists, matrices, vectors, loops, and ticker-driven live variables — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.
 
@@ -61,7 +61,7 @@ CLI options:
 
 | Option | Meaning |
 | --- | --- |
-| `--lang-version <v>` | Compile with a specific language version (`1.0`, `1.1`, `1.2`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`, or `1.10`). |
+| `--lang-version <v>` | Compile with a specific language version (`1.0`, `1.1`, `1.2`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`, `1.10`, or `1.11`). |
 | `--json` | Print a JSON object with `lines`, `symbols`, `logs`, version metadata, and errors, useful for tools. |
 | `--check` | Compile only; print errors and exit with a status code. |
 | `--no-color` | Disable ANSI colors in error output. |
@@ -72,7 +72,7 @@ Exit codes: `0` success, `1` compile/read error, `2` bad command-line usage.
 
 ## Versions and older programs
 
-The current language version is **Desmoscript v1.10**. Every new language addition gets a new version, and the previous compiler is saved in `versions/` so old programs keep working.
+The current language version is **Desmoscript v1.11**. Every new language addition gets a new version, and the previous compiler is saved in `versions/` so old programs keep working.
 
 | Version | Reference | Additions |
 | --- | --- | --- |
@@ -87,6 +87,7 @@ The current language version is **Desmoscript v1.10**. Every new language additi
 | v1.8 | [v1.8 reference](docs/versions/v1.8.md) | Live canvas aspect (`aspect = actual`) and live `grid.aspect` reads, plus saved v1.7 compiler. |
 | v1.9 | [v1.9 reference](docs/versions/v1.9.md) | Desmos color variables for color definitions, plus editable dynamic colors, blends, and saved v1.8 compiler. |
 | v1.10 | [v1.10 reference](docs/versions/v1.10.md) | `log` debug statements, the playground debug console, live logged values, full variable reset on recompile or reset, and saved v1.9 compiler. |
+| v1.11 | [v1.11 reference](docs/versions/v1.11.md) | Plot `visible` and point `draggable` styles, live visibility and dragging from variables, and saved v1.10 compiler. |
 
 Each version has its own standalone reference in [the version docs](docs/versions/README.md). Use it when you work with an older compiler. Each reference is also a webpage: with the server running, open `http://localhost:5173/web/docs/` (or click the version links in the playground or docs page). Run `npm run docs:build` after editing the Markdown references.
 
@@ -108,7 +109,7 @@ node src/cli.js old-program.desmo --lang-version 1.2
 const result = compile(source, { version: '1.2' });
 ```
 
-In the playground, the **Version** menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.10) is used. Unknown versions report an `E_VERSION` error. See [the changelog](CHANGELOG.md) and [the saved compiler guide](versions/README.md).
+In the playground, the **Version** menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.11) is used. Unknown versions report an `E_VERSION` error. See [the changelog](CHANGELOG.md) and [the saved compiler guide](versions/README.md).
 
 ## A taste of the language
 
@@ -263,15 +264,15 @@ desmos-lang/
 │   ├── output.html     opens the output-only tab view
 │   ├── highlight.js    syntax highlighting for the editor and code blocks
 │   ├── app.js          editing, compiling, copy buttons, live graph sync
-│   ├── docs.html       current (v1.10) language reference page
+│   ├── docs.html       current (v1.11) language reference page
 │   ├── docs.css        documentation page styles
 │   ├── docs.js         docs table of contents and highlighting
 │   ├── docs/           built HTML reference page for each version
 │   └── style.css       responsive three-pane layout
 ├── examples/           sample programs + manifest.json
 ├── docs/
-│   ├── language.md     complete language reference (v1.10)
-│   └── versions/       separate reference for each version (v1.0–v1.10)
+│   ├── language.md     complete language reference (v1.11)
+│   └── versions/       separate reference for each version (v1.0–v1.11)
 ├── scripts/
 │   ├── serve.mjs       tiny static server for the playground
 │   ├── build-docs.mjs  builds the per-version HTML reference pages
@@ -292,7 +293,7 @@ if (result.ok) {
   console.log(result.symbols);       // { radius: { kind: 'let', desmos: 'r_{radius}' } }
   console.log(result.ticker);        // ticker settings for `tick` loops, or null
   console.log(result.logs);          // [{ name, kind, latex, value, sourceLine, ... }, ...]
-  console.log(result.version);       // '1.10'
+  console.log(result.version);       // '1.11'
   console.log(result.sourceVersion); // null, or '1.2' from a version comment
 } else {
   console.error(result.error);       // formatted, with source line and caret
@@ -308,7 +309,7 @@ const old = compile(oldProgramSource, { version: '1.2' });
 ## Testing
 
 ```bash
-npm test               # 130 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
+npm test               # 132 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
 npm run check:examples # compile every example and summarize generated expressions
 ```
 

@@ -14,10 +14,11 @@ Each folder here is a complete, self-contained snapshot of an old compiler:
 | `v1.7/` | v1.7 | [v1.7 reference](../docs/versions/v1.7.md) | Adds matrices and vectors: literals, indexing, editing, arithmetic, and matrix built-ins; rejects `aspect = actual` |
 | `v1.8/` | v1.8 | [v1.8 reference](../docs/versions/v1.8.md) | Adds live canvas aspect (`aspect = actual`); color definitions still do not create Desmos rows |
 | `v1.9/` | v1.9 | [v1.9 reference](../docs/versions/v1.9.md) | Adds real Desmos color variables for color definitions, dynamic colors, blends, and edits; rejects `log` statements |
+| `v1.10/` | v1.10 | [v1.10 reference](../docs/versions/v1.10.md) | Adds `log` statements, debug console values, and full variable reset; rejects `visible` and `draggable` plot styles |
 
-The current version (v1.10) reference is [v1.10 reference](../docs/versions/v1.10.md).
+The current version (v1.11) reference is [v1.11 reference](../docs/versions/v1.11.md).
 
-The current compiler (v1.10) lives in `../src/`. Do not edit the saved snapshots;
+The current compiler (v1.11) lives in `../src/`. Do not edit the saved snapshots;
 they must keep compiling old programs the same way forever.
 
 ## Loading an old program
@@ -30,10 +31,12 @@ let ocean = rgb(45, 112, 179)
 plot y = sin(x) with color = ocean
 ```
 
-The compiler reads the comment and uses the matching saved compiler. v1.10
-adds `log` statements, the playground debug console, live logged values, and
-full variable reset on recompile or reset; v1.9 and older reject `log`
-statements. v1.9 makes color definitions real Desmos color variables; v1.8 and older keep colors
+The compiler reads the comment and uses the matching saved compiler. v1.11
+adds plot `visible` and point `draggable` styles, including live visibility and
+dragging from variables; v1.10 and older reject those styles. v1.10 adds `log`
+statements, the playground debug console, live logged values, and full variable
+reset on recompile or reset; v1.9 and older reject `log` statements. v1.9 makes
+color definitions real Desmos color variables; v1.8 and older keep colors
 compile-time only and do not emit color rows. v1.8 adds `aspect = actual` so grid
 bounds can follow the live graph canvas aspect; v1.7 and older reject
 `aspect = actual`. v1.7 adds matrices and vectors with

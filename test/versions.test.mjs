@@ -28,20 +28,20 @@ function runCli(args, options = {}) {
 }
 
 test('versions: current version and saved compiler table', () => {
-  assert.equal(CURRENT_VERSION, '1.10');
+  assert.equal(CURRENT_VERSION, '1.11');
   assert.equal(VERSION, CURRENT_VERSION);
-  assert.deepEqual(VERSIONS.map((entry) => entry.version), ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10']);
-  for (const version of ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9']) {
+  assert.deepEqual(VERSIONS.map((entry) => entry.version), ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11']);
+  for (const version of ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10']) {
     assert.equal(typeof getLegacyCompiler(version), 'function', version);
   }
-  assert.equal(getLegacyCompiler('1.10'), null);
+  assert.equal(getLegacyCompiler('1.11'), null);
   assert.equal(getLegacyCompiler('9.9'), null);
 });
 
 test('versions: compile result includes version and sourceVersion', () => {
   const plain = compile('let a = 1\nplot y = a * x');
   assert.equal(plain.ok, true);
-  assert.equal(plain.version, '1.10');
+  assert.equal(plain.version, '1.11');
   assert.equal(plain.sourceVersion, null);
 
   const pinned = compile('# desmoscript v1.4\nplot y = x');
@@ -75,8 +75,8 @@ test('versions: version comment forms and detection rules', () => {
 
   assert.equal(normalizeVersion('v1.2'), '1.2');
   assert.equal(normalizeVersion('1.2.9'), '1.2');
-  assert.equal(normalizeVersion('latest'), '1.10');
-  assert.equal(normalizeVersion('current'), '1.10');
+  assert.equal(normalizeVersion('latest'), '1.11');
+  assert.equal(normalizeVersion('current'), '1.11');
   assert.equal(normalizeVersion('nope'), null);
 });
 
@@ -212,6 +212,28 @@ test('versions: saved compilers keep old language behavior', () => {
   assert.equal(logInV110.version, '1.10');
   assert.deepEqual(logInV110.logs.map((entry) => entry.value), [2]);
 
+  const visibleInV110 = compile('# desmoscript v1.10\nplot y = x with visible = false');
+  assert.equal(visibleInV110.ok, false);
+  assert.equal(visibleInV110.version, '1.10');
+  assert.match(visibleInV110.error, /Unknown plot style 'visible'/);
+
+  const draggableInV110 = compile('# desmoscript v1.10\nplot (2, 3) with draggable = false');
+  assert.equal(draggableInV110.ok, false);
+  assert.equal(draggableInV110.version, '1.10');
+  assert.match(draggableInV110.error, /Unknown plot style 'draggable'/);
+
+  const visibleInV111 = compile(
+    'let show = 0\ntick blink auto { show = 1 - show }\nplot y = x with visible = show\nplot (2, 3) with draggable = false',
+  );
+  assert.equal(visibleInV111.ok, true, visibleInV111.error);
+  assert.equal(visibleInV111.version, '1.11');
+  const v111Plots = visibleInV111.lines.filter((line) => line.kind === 'plot');
+  assert.deepEqual(v111Plots[0].style, {
+    visible: false,
+    visibleDynamic: { latex: 's_{show}', initial: false },
+  });
+  assert.deepEqual(v111Plots[1].style, { draggable: false });
+
   const gridColorTickInV15 = compile(
     '# desmoscript v1.5\nlet hue = 0\ntick auto { grid.zoom = 2; hue = hue + 1 }',
   );
@@ -235,7 +257,7 @@ test('versions: explicit option overrides a directive and unknown versions fail'
   assert.equal(badDirective.errors[0].code, 'E_VERSION');
   assert.equal(badDirective.errors[0].line, 1);
   assert.equal(badDirective.errors[0].col, 1);
-  assert.match(badDirective.error, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10/);
+  assert.match(badDirective.error, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10, 1\.11/);
 
   const badOption = compile('let a = 1', { version: '9.9' });
   assert.equal(badOption.ok, false);
@@ -308,7 +330,7 @@ test('versions: CLI selects versions from comments, flags, and JSON output', () 
   const unknown = runCli(['-'], { input: '# desmoscript v9.9\nlet a = 1\n' });
   assert.equal(unknown.status, 1);
   assert.match(unknown.stderr, /Unknown Desmoscript version '9\.9'/);
-  assert.match(unknown.stderr, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10/);
+  assert.match(unknown.stderr, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10, 1\.11/);
 
   const help = runCli(['--help']);
   assert.match(help.stdout, /--lang-version/);

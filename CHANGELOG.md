@@ -3,6 +3,18 @@
 Desmoscript uses a language version (`vX.Y`). Every new language addition gets
 a new version, and the previous compiler is saved in `versions/`.
 
+## v1.11 — Plot visibility and point dragging
+
+- Added the `visible` plot style for lines and points. `visible = false` hides
+  the plot, like Desmos's visibility button; `visible = true` is the default.
+- Added the `draggable` plot style for points. `draggable = false` locks points
+  in place with Desmos `dragMode = NONE`; `draggable = true` is the default.
+- Made both styles accept boolean expressions, including variables changed by
+  tick loops. The playground updates visibility and dragging live.
+- Added `visibleDynamic` and `draggableDynamic` style details to compiled lines
+  and CLI `--json` output when a style depends on changing variables.
+- Saved the v1.10 compiler snapshot in `versions/v1.10/`.
+
 ## v1.10 — Debug logging and reset fixes
 
 - Added contextual `log value` and `log a, b, c` debug statements. They work

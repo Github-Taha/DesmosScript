@@ -9,6 +9,7 @@ import { compile as compileV16 } from '../versions/v1.6/index.js';
 import { compile as compileV17 } from '../versions/v1.7/index.js';
 import { compile as compileV18 } from '../versions/v1.8/index.js';
 import { compile as compileV19 } from '../versions/v1.9/index.js';
+import { compile as compileV110 } from '../versions/v1.10/index.js';
 
 /**
  * Every feature addition bumps the language version and saves a snapshot of
@@ -135,9 +136,20 @@ export const VERSIONS = [
       'Saved the v1.9 compiler snapshot.',
     ],
   },
+  {
+    version: '1.11',
+    label: 'v1.11',
+    title: 'Plot visibility and dragging',
+    summary: 'Show or hide plots and points, lock point dragging, and change both live.',
+    changes: [
+      'Added plot style options visible and draggable for lines and points.',
+      'Made visible and draggable accept expressions that update while ticker variables change.',
+      'Saved the v1.10 compiler snapshot.',
+    ],
+  },
 ];
 
-export const CURRENT_VERSION = '1.10';
+export const CURRENT_VERSION = '1.11';
 export const SUPPORTED_VERSION_NUMBERS = VERSIONS.map((entry) => entry.version);
 const SUPPORTED_VERSION_SET = new Set(SUPPORTED_VERSION_NUMBERS);
 
@@ -239,6 +251,7 @@ export const LEGACY_COMPILERS = new Map([
   ['1.7', compileV17],
   ['1.8', compileV18],
   ['1.9', compileV19],
+  ['1.10', compileV110],
 ]);
 
 export function getLegacyCompiler(version) {

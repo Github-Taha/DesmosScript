@@ -24,6 +24,8 @@ const STYLE_KEYS = new Set([
   'pointSize',
   'pointOpacity',
   'lineStyle',
+  'visible',
+  'draggable',
 ]);
 const LINE_STYLES = new Set(['solid', 'dashed', 'dotted']);
 

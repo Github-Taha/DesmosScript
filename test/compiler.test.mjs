@@ -718,6 +718,33 @@ plot y = x
   assert.equal(plots[2].style, undefined);
 });
 
+test('plot styles: visibility and point dragging can be fixed or live', () => {
+  const r = program(String.raw`
+let show = 0
+let movable = 1
+tick toggle auto every 500 ms {
+  show = 1 - show
+  movable = 0
+}
+plot y = sin(x) with visible = false
+plot y = cos(x) with visible = 1 > 0, draggable = not false
+plot y = x with visible = show
+plot (2, 3) with draggable = movable
+`);
+  assert.equal(r.ok, true, r.error);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.deepEqual(plots[0].style, { visible: false });
+  assert.deepEqual(plots[1].style, { visible: true, draggable: true });
+  assert.deepEqual(plots[2].style, {
+    visible: false,
+    visibleDynamic: { latex: 's_{show}', initial: false },
+  });
+  assert.deepEqual(plots[3].style, {
+    draggable: true,
+    draggableDynamic: { latex: 'm_{movable}', initial: true },
+  });
+});
+
 test('errors: color values and plot styles', () => {
   const cases = [
     ['plot y = x with color = 5', 'E_STYLE', /needs a color/],
@@ -726,6 +753,10 @@ test('errors: color values and plot styles', () => {
     ['plot y = x with width = 0', 'E_STYLE', /greater than 0/],
     ['plot y = x with fill = 0.2, fillOpacity = 0.3', 'E_STYLE', /set more than once/],
     ['plot y = x with lineStyle = wavy', 'E_STYLE', /solid, dashed, or dotted/],
+    ['plot y = x with visible = rgb(1, 2, 3)', 'E_STYLE', /needs true or false/],
+    ['plot y = x with draggable = (1, 2)', 'E_STYLE', /needs true or false/],
+    ['plot y = x with visible = false, visible = true', 'E_STYLE', /set more than once/],
+    ['plot y = x with draggable = false, draggable = true', 'E_STYLE', /set more than once/],
     ['let c = rgb(255, 0, 0)\nplot y = c * x', 'E_COLOR', /cannot be used in a math expression/],
     ['let c = rgb(255, 0, 0)\nlet a = c.x', 'E_MEMBER', /only '.r', '.g', '.b', '.h', '.s', and '.v'/],
     ['let c = rgb(255, 0, 0)\ntick t { c = c }', 'E_COLOR', /cannot be changed by a tick loop/],

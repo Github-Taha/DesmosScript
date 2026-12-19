@@ -744,6 +744,20 @@ function renderResult(result, source) {
       if (line.style.lineWidth != null) parts.push(`width ${line.style.lineWidth}`);
       if (line.style.pointSize != null) parts.push(`point size ${line.style.pointSize}`);
       if (line.style.lineStyle) parts.push(line.style.lineStyle);
+      if (line.style.visibleDynamic) {
+        parts.push(`visible ${line.style.visible === false ? 'off' : 'on'} (live)`);
+      } else if (line.style.visible === false) {
+        parts.push('invisible');
+      } else if (line.style.visible === true) {
+        parts.push('visible');
+      }
+      if (line.style.draggableDynamic) {
+        parts.push(`draggable ${line.style.draggable === false ? 'off' : 'on'} (live)`);
+      } else if (line.style.draggable === false) {
+        parts.push('not draggable');
+      } else if (line.style.draggable === true) {
+        parts.push('draggable');
+      }
       chip.appendChild(document.createTextNode(parts.join(' · ')));
       meta.appendChild(chip);
     }
@@ -1688,6 +1702,61 @@ function applyDynamicColors() {
   });
 }
 
+function applyPlotVisibility(index, visible) {
+  if (!graph || !graphReady) return;
+  try {
+    graph.setExpression({ id: `${GRAPH_ID_PREFIX}${index}`, hidden: !visible });
+  } catch (err) {
+    console.warn('Desmoscript: could not update a plot visibility', err);
+  }
+}
+
+function applyPlotDraggable(index, draggable) {
+  if (!graph || !graphReady) return;
+  try {
+    graph.setExpression({
+      id: `${GRAPH_ID_PREFIX}${index}`,
+      dragMode: draggable ? 'AUTO' : 'NONE',
+    });
+  } catch (err) {
+    console.warn('Desmoscript: could not update point dragging', err);
+  }
+}
+
+function syncPlotPropertyWatches(result) {
+  const watches = new Map();
+  const lines = result && result.ok ? result.lines.filter((line) => line.kind !== 'ticker') : [];
+  lines.forEach((line, i) => {
+    const style = line.style;
+    if (!style) return;
+    if (style.visibleDynamic && typeof style.visibleDynamic.latex === 'string') {
+      watches.set(`visible:${i}`, {
+        latex: style.visibleDynamic.latex,
+        fn: (next) => applyPlotVisibility(i, next !== 0),
+      });
+    }
+    if (style.draggableDynamic && typeof style.draggableDynamic.latex === 'string') {
+      watches.set(`draggable:${i}`, {
+        latex: style.draggableDynamic.latex,
+        fn: (next) => applyPlotDraggable(i, next !== 0),
+      });
+    }
+  });
+  updateLiveWatches('plotProperties', watches);
+  lines.forEach((line, i) => {
+    const style = line.style;
+    if (!style) return;
+    if (style.visibleDynamic) {
+      const live = liveNumber(style.visibleDynamic.latex);
+      applyPlotVisibility(i, live !== null ? live !== 0 : style.visible !== false);
+    }
+    if (style.draggableDynamic) {
+      const live = liveNumber(style.draggableDynamic.latex);
+      applyPlotDraggable(i, live !== null ? live !== 0 : style.draggable !== false);
+    }
+  });
+}
+
 function syncGraph(result, { forceReset = false } = {}) {
   if (!graph || !graphReady) return;
   if (!result || !result.ok) {
@@ -1712,12 +1781,13 @@ function syncGraph(result, { forceReset = false } = {}) {
     // old rows first and let Desmos evaluate them again from the source values.
     clearProgramExpressions();
     const expressions = lines.map((line, i) => {
+      const style = line.style;
+      const hidden = line.kind === 'fn' || line.kind === 'helper' || (style && style.visible === false);
       const expression = {
         id: `${GRAPH_ID_PREFIX}${i}`,
         latex: line.latex,
-        hidden: line.kind === 'fn' || line.kind === 'helper',
+        hidden,
       };
-      const style = line.style;
       if (style) {
         if (style.color) expression.color = style.color;
         if (style.fillOpacity != null) expression.fillOpacity = style.fillOpacity;
@@ -1726,6 +1796,7 @@ function syncGraph(result, { forceReset = false } = {}) {
         if (style.lineWidth != null) expression.lineWidth = style.lineWidth;
         if (style.pointSize != null) expression.pointSize = style.pointSize;
         if (style.lineStyle) expression.lineStyle = style.lineStyle;
+        if (style.draggable === false) expression.dragMode = 'NONE';
       }
       return expression;
     });
@@ -1746,11 +1817,12 @@ function syncGraph(result, { forceReset = false } = {}) {
   } catch (err) {
     console.warn('Desmoscript: could not update graph', err);
   }
-  applyTicker(result);
-  syncGrid(result);
-  syncColorWatches(result);
-  applyDynamicColors();
-  refreshGraphStatus();
+      applyTicker(result);
+    syncGrid(result);
+    syncColorWatches(result);
+    applyDynamicColors();
+    syncPlotPropertyWatches(result);
+    refreshGraphStatus();
 }
 
 // ------------------------------------------------------------------ examples

@@ -255,6 +255,11 @@ test('parse: plot forms', () => {
   assert.equal(compact.style[0].key, 'outline');
   assert.equal(compact.style[0].value.value, 0.8);
   assert.equal(compact.style[1].value.value, 3);
+
+  const visible = firstStmt('plot (3, 4) with visible = false, draggable = show');
+  assert.deepEqual(visible.style.map((s) => s.key), ['visible', 'draggable']);
+  assert.equal(visible.style[0].value.value, false);
+  assert.equal(visible.style[1].value.name, 'show');
 });
 
 test('parse: bare assignment is marked separately from let', () => {

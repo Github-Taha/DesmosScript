@@ -52,7 +52,8 @@
             <a href="./docs/v1.7.html">v1.7</a>
             <a href="./docs/v1.8.html">v1.8</a>
             <a href="./docs/v1.9.html">v1.9</a>
-            <a href="./docs.html" class="active" aria-current="page">v1.10</a>
+            <a href="./docs/v1.10.html">v1.10</a>
+            <a href="./docs.html" class="active" aria-current="page">v1.11</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -76,7 +77,7 @@
             <a href="#playground">Playground tips</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.10</span>
+            <span>Desmoscript v1.11</span>
             <a href="./docs/index.html">All version docs</a>
           </div>
         </div>
@@ -85,12 +86,12 @@
       <!-- ────────────────────────────────────────────── article -->
       <main class="docs-main">
         <header class="docs-hero" id="overview">
-          <span class="eyebrow">Language reference · v1.10</span>
+          <span class="eyebrow">Language reference · v1.11</span>
           <h1>Everything Desmoscript supports</h1>
           <p class="docs-lead">
             Desmoscript is a friendly programming language that compiles straight to plain Desmos LaTeX.
             This page is the full tour of what the language can do: variables, functions, logic, lists,
-            matrices and vectors, sums, plots, grid control, editable Desmos color variables, debug logging, built-ins, and the few things Desmos itself can't express.
+            matrices and vectors, sums, plots, plot visibility and point dragging, grid control, editable Desmos color variables, debug logging, built-ins, and the few things Desmos itself can't express.
           </p>
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="./">Open the playground</a>
@@ -174,7 +175,7 @@
 
           <h3>Versions</h3>
           <p>
-            The current language version is <strong>v1.10</strong>. Every new language addition bumps the version, and the
+            The current language version is <strong>v1.11</strong>. Every new language addition bumps the version, and the
             previous compiler is saved in <code>versions/</code> so old programs keep working. Put a version comment before the
             first statement to load a program with its original compiler:
           </p>
@@ -193,7 +194,8 @@
             <a href="./docs/v1.3.html">v1.3</a>, <a href="./docs/v1.4.html">v1.4</a>,
             <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>,
             <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>,
-            <a href="./docs/v1.9.html">v1.9</a>, and <a href="./docs/v1.10.html">v1.10</a>.
+            <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>,
+            and <a href="./docs/v1.11.html">v1.11</a>.
             See <a href="./docs/index.html">all version docs</a>.
           </p>
           <div class="docs-table-wrap">
@@ -213,6 +215,7 @@
                 <tr><td><a href="./docs/v1.8.html">v1.8</a></td><td>Live canvas aspect (<code>aspect = actual</code>) and live <code>grid.aspect</code> reads, plus the saved v1.7 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.9.html">v1.9</a></td><td>Real Desmos color variables for color definitions, dynamic colors, blends, and edits, plus the saved v1.8 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.10.html">v1.10</a></td><td>Debug logging with <code>log</code> statements, the playground debug console, live logged values, full variable reset on recompile or reset, and the saved v1.9 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.11.html">v1.11</a></td><td>Plot styles <code>visible</code> and <code>draggable</code> for lines and points, live visibility and dragging from variables, and the saved v1.10 compiler.</td></tr>
               </tbody>
             </table>
           </div>
@@ -649,7 +652,8 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
 <span class="tok-k">let</span> opacity = 0.75
 
 <span class="tok-k">plot</span> y = sin(x) <span class="tok-k">with</span> color = coral, fill = 0.2, outline = opacity, width = 3
-<span class="tok-k">plot</span> (n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..5..1 <span class="tok-k">with</span> color = ocean, pointSize = 10</code></pre>
+<span class="tok-k">plot</span> (n, n^2) <span class="tok-k">for</span> n <span class="tok-k">in</span> 1..5..1 <span class="tok-k">with</span> color = ocean, pointSize = 10, draggable = false
+<span class="tok-k">plot</span> y = cos(x) <span class="tok-k">with</span> visible = false</code></pre>
           <div class="docs-table-wrap">
             <table class="docs-table is-compact">
               <thead>
@@ -663,6 +667,8 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <tr><td><code>pointSize</code></td><td>—</td><td>point diameter greater than <code>0</code></td></tr>
                 <tr><td><code>pointOpacity</code></td><td>—</td><td>point opacity, <code>0</code>–<code>1</code></td></tr>
                 <tr><td><code>lineStyle</code></td><td>—</td><td><code>solid</code>, <code>dashed</code>, or <code>dotted</code></td></tr>
+                <tr><td><code>visible</code></td><td>—</td><td><code>true</code>, <code>false</code>, or a boolean expression (default <code>true</code>)</td></tr>
+                <tr><td><code>draggable</code></td><td>—</td><td><code>true</code>, <code>false</code>, or a boolean expression (default <code>true</code>)</td></tr>
               </tbody>
             </table>
           </div>
@@ -670,8 +676,11 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             <li>Separate options with commas. The <code>=</code> is optional: <code>with fill 0.2, outline 0.8</code> works.</li>
             <li>Opacity, width, and point size values must be fixed numbers or constant expressions. They are captured when the program compiles.</li>
             <li>The <code>color</code> option can use a fixed color or a dynamic color built from changing variables (see Colors below). The playground updates the live plot color when those variables change.</li>
-            <li>The live playground graph receives these styles and shows a small swatch and summary on each styled row. Styles are also included as <code>line.style</code> in CLI <code>--json</code>; dynamic colors include a <code>colorDynamic</code> specification.</li>
-            <li>Copied LaTeX includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, opacities, widths, or sizes. In Desmos, open a plot's color menu and choose the color variable by name.</li>
+            <li><code>visible = false</code> hides a line or a point, like Desmos's visibility button. <code>visible = true</code> shows it. Plots are visible by default.</li>
+            <li><code>draggable = false</code> makes points stay in place. <code>draggable = true</code> is the default. It has no effect on lines.</li>
+            <li><code>visible</code> and <code>draggable</code> accept boolean expressions, including variables changed by tick loops. The playground shows, hides, locks, or unlocks the plot live.</li>
+            <li>The live playground graph receives these styles and shows a small swatch and summary on each styled row. Styles are also included as <code>line.style</code> in CLI <code>--json</code>; dynamic colors include a <code>colorDynamic</code> specification, and live visibility or dragging include <code>visibleDynamic</code> or <code>draggableDynamic</code> with the live expression and initial value.</li>
+            <li>Copied LaTeX includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, visibility, dragging, opacities, widths, or sizes. In Desmos, use the row's visibility button and drag settings, or open a plot's color menu and choose the color variable by name.</li>
           </ul>
 
           <h3>Colors</h3>

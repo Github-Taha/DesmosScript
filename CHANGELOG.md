@@ -3,6 +3,22 @@
 Desmoscript uses a language version (`vX.Y`). Every new language addition gets
 a new version, and the previous compiler is saved in `versions/`.
 
+## v1.12 — Click actions
+
+- Added top-level `action name { ... }` blocks. An action updates top-level
+  variables, supports local `let` temporaries and `log`, and compiles to native
+  Desmos click update rules. Assignments in one action run in order.
+- Added the `clickable` plot style and the `action` plot style. Use
+  `plot ... with clickable = true, action = bump` to run an action when the plot
+  is clicked. `action` alone defaults `clickable` to true, and `clickable`
+  accepts a boolean expression that updates live.
+- Added `result.actions` metadata and `style.action` / `style.actionLatex` on
+  plots. The playground sends the rule to Desmos as the expression's native
+  click action.
+- Actions cannot update colors or grid settings directly or use `dt`; update a
+  numeric variable and build the color or grid setting from it instead.
+- Saved the v1.11 compiler snapshot in `versions/v1.11/`.
+
 ## v1.11 — Plot visibility and point dragging
 
 - Added the `visible` plot style for lines and points. `visible = false` hides

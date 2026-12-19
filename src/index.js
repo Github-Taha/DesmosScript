@@ -58,6 +58,7 @@ function compileCurrent(src) {
       ticker: compiler.ticker,
       grid: compiler.grid,
       logs: compiler.logs,
+      actions: compiler.actionList,
     };
   } catch (err) {
     if (err instanceof DesmoError) {
@@ -72,6 +73,7 @@ function compileCurrent(src) {
         ticker: null,
         grid: null,
         logs: [],
+        actions: [],
       };
     }
     throw err;
@@ -84,6 +86,7 @@ function withVersion(result, version, sourceVersion) {
     ticker: result.ticker ?? null,
     grid: result.grid ?? null,
     logs: result.logs ?? [],
+    actions: result.actions ?? [],
     version,
     sourceVersion,
   };
@@ -101,6 +104,7 @@ function versionErrorResult(src, error, sourceVersion) {
     ticker: null,
     grid: null,
     logs: [],
+    actions: [],
     version: null,
     sourceVersion,
   };
@@ -126,6 +130,7 @@ function versionErrorResult(src, error, sourceVersion) {
  *   ticker: {handlerLatex: string, minStepLatex: string, playing: boolean, loops: Array<object>} | null,
  *   grid: {options: Record<string, object>, helpers: Array<{desmos: string, latex: string}>} | null,
  *   logs: Array<{name: string, kind: string, latex: string, value: any, color?: string, sourceLine: number, loop?: string}>,
+ *   actions: Array<{name: string, sourceLine: number, updates: string[], latex: string}>,
  *   version: string | null,
  *   sourceVersion: string | null
  * }}

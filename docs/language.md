@@ -1,8 +1,8 @@
 # Desmoscript Language Reference
 
-This is the complete reference for Desmoscript v1.11. For a quick tour and setup instructions, see the [README](../README.md).
+This is the complete reference for Desmoscript v1.12. For a quick tour and setup instructions, see the [README](../README.md).
 
-Desmoscript v1.11 adds `visible` and `draggable` plot styles so you can hide or show lines and points, lock points so they cannot be dragged, and change both while the program runs. It keeps debug logging, real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.10; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
+Desmoscript v1.12 adds click actions: `action name { ... }` blocks and the `clickable` and `action` plot styles, so clicking a plot can update variables and trigger calculations. It keeps plot visibility and dragging, debug logging, real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.11; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
 
 ## 1. Programs
 
@@ -47,7 +47,7 @@ Comments are ignored by the compiler and never appear in the output. A comment a
 
 ### Versions
 
-The current language version is **v1.11**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
+The current language version is **v1.12**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
 
 ```desmos
 # desmoscript v1.2
@@ -79,10 +79,11 @@ You can also choose a version by hand:
 | v1.9 | [v1.9.md](versions/v1.9.md) | Desmos color variables for color definitions, plus editable dynamic colors, blends, and saved v1.8 compiler. |
 | v1.10 | [v1.10.md](versions/v1.10.md) | Debug logging with `log` statements, the playground debug console, live logged values, and saved v1.9 compiler. |
 | v1.11 | [v1.11.md](versions/v1.11.md) | Plot styles `visible` and `draggable` for lines and points, live visibility and dragging from variables, and saved v1.10 compiler. |
+| v1.12 | [v1.12.md](versions/v1.12.md) | Named `action` blocks and `clickable`/`action` plot styles for click updates, plus saved v1.11 compiler. |
 
 ### Identifiers and keywords
 
-Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `plot`, `tick`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names. The ticker value `dt` is reserved too. At the start of a statement, `log` begins a debug log; inside an expression, `log(x)` is still the base-10 logarithm.
+Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `plot`, `tick`, `action`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names. The ticker value `dt` is reserved too. At the start of a statement, `log` begins a debug log; inside an expression, `log(x)` is still the base-10 logarithm.
 
 Top-level names must be defined **before** they are used; there is no forward referencing. `x` and `y` are reserved for graph axes (see [Plots](#9-plots)). Built-in function and constant names are reserved too.
 
@@ -125,7 +126,7 @@ speed = 5          # same as: let speed = 5
 
 Top-level variables can be re-used anywhere later in the program, including inside function bodies and plots. In Desmos they appear as sliders/values, so you can drag them.
 
-A top-level name may only be defined once. Redefining it reports an error with the line of the first definition. To change a numeric variable's value over time, define it once and update it in a `tick` loop (see [section 12](#12-ticker-loops-and-live-variables)). Color variables can be edited with a bare assignment at the top level or inside a tick loop, for example `accent = darken(accent, 0.2)` (see [Plot styles and colors](#plot-styles-and-colors)). Matrices and vectors can be edited with a bare assignment or an element assignment such as `A[1, 2] = 5` (see [Matrices and vectors](#10-matrices-and-vectors)).
+A top-level name may only be defined once. Redefining it reports an error with the line of the first definition. To change a numeric variable's value over time, define it once and update it in a `tick` loop or a click `action` (see [section 12](#12-ticker-loops-and-live-variables)). Color variables can be edited with a bare assignment at the top level or inside a tick loop, for example `accent = darken(accent, 0.2)` (see [Plot styles and colors](#plot-styles-and-colors)). Matrices and vectors can be edited with a bare assignment or an element assignment such as `A[1, 2] = 5` (see [Matrices and vectors](#10-matrices-and-vectors)).
 
 ## 4. Functions
 
@@ -484,6 +485,7 @@ let opacity = 0.75
 plot y = sin(x) with color = coral, fill = 0.2, outline = opacity, width = 3
 plot (n, n^2) for n in 1..5..1 with color = ocean, pointSize = 10, draggable = false
 plot y = cos(x) with visible = false
+plot (2, 1) with clickable = true, action = addLike
 ```
 
 | Option | Aliases | Values | Desmos property |
@@ -497,6 +499,8 @@ plot y = cos(x) with visible = false
 | `lineStyle` | — | `solid`, `dashed`, `dotted` | `lineStyle` |
 | `visible` | — | `true`, `false`, or a boolean expression | `hidden` (inverted) |
 | `draggable` | — | `true`, `false`, or a boolean expression | `dragMode` (`AUTO` or `NONE`) |
+| `clickable` | — | `true`, `false`, or a boolean expression | `clickableInfo.enabled` |
+| `action` | — | Name of an `action` defined earlier | `clickableInfo.latex` |
 
 - Options are separated by commas. The `=` is optional: `with fill 0.2, outline 0.8` works.
 - Opacity, width, and point size values must be fixed numbers or constant expressions, such as literals, `pi`, or a top-level `let` with a constant value. They are captured when the program compiles.
@@ -504,6 +508,7 @@ plot y = cos(x) with visible = false
 - The `color` option can use a fixed color or a dynamic color that depends on changing variables (see [Colors](#colors)). The playground updates the live plot color when those variables change.
 - `visible = false` hides a line or a point, like Desmos's visibility button. `visible = true` shows it. Plots are visible by default.
 - `draggable = false` makes points stay in place. `draggable = true` is the default. It has no effect on lines.
+- `action = name` attaches a named click action to the plot (see [Click actions](#click-actions)). The action must be defined before the plot. When `action` is present, `clickable` defaults to `true`; `clickable = false` attaches the action but disables clicking. `clickable` without an `action` reports `E_STYLE`.
 - `visible` and `draggable` accept boolean expressions, including variables that a `tick` loop changes. The playground hides, shows, locks, or unlocks the plot live:
 
   ```desmos
@@ -519,7 +524,7 @@ plot y = cos(x) with visible = false
   }
   ```
 
-- Styles are sent to the embedded Desmos graph by the playground and included in each plot line as `line.style` (also in CLI `--json`). Dynamic colors include a `colorDynamic` specification; live visibility and dragging include `visibleDynamic` and `draggableDynamic` specifications with the live expression and initial value. Copying the LaTeX equations includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, visibility, dragging, opacities, widths, or sizes. In Desmos, use the row's visibility button and drag settings, or open a plot's color menu to choose the color variable by name.
+- Styles are sent to the embedded Desmos graph by the playground and included in each plot line as `line.style` (also in CLI `--json`). Dynamic colors include a `colorDynamic` specification; live visibility, dragging, and clicking include `visibleDynamic`, `draggableDynamic`, and `clickableDynamic` specifications with the live expression and initial value. Click actions also include `action` (the name) and `actionLatex` (the native click rule). Copying the LaTeX equations includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, visibility, dragging, click actions, opacities, widths, or sizes. In Desmos, use the row's visibility button and drag settings, or open a plot's color menu to choose the color variable by name.
 
 ### Colors
 
@@ -825,6 +830,51 @@ result.ticker = {
 
 A loop's `updates` includes direct grid updates such as `grid.zoom`; when a tick loop reassigns a color variable, that loop also has `colorUpdates`, and the compiler emits a new Desmos color variable row with a numeric suffix. `compile()` returns `ticker: null` when there is no `tick` statement. The playground configures the live Desmos ticker from this object automatically; when a loop is not `auto`, the graph header shows a Run ticker button to start or pause it. In the CLI, `--json` includes `ticker`; plain output prints the expressions including the ticker handler row plus a one-line ticker hint on stderr. In the full Desmos calculator, add a ticker, paste the ticker handler row (or `handlerLatex` from `--json`) into its Run field, set its interval to `minStepLatex` ms (or `0` for every frame), and start it automatically if `playing` is true.
 
+### Click actions
+
+Use an `action` block to name a set of variable updates, then attach it to a plot with `clickable = true, action = name`. Clicking the plot runs the action once:
+
+```desmos
+let likes = 0
+let score = 0
+
+action addLike {
+  let step = 1
+  likes = likes + step
+  score = likes * 10
+}
+
+action reset {
+  likes = 0
+  score = 0
+}
+
+plot (2, 3) with clickable = true, action = addLike
+plot (3, 3) with clickable = true, action = reset
+```
+
+The action name follows `action`, and the body is a `{ ... }` block like a tick loop body:
+
+```desmos
+action name {
+  let temporary = expression     # optional local helper
+  variable = expression          # update a top-level numeric variable
+  log value                      # optional debug output, see section 13
+}
+```
+
+Rules:
+
+- An action must be defined **before** the plot that uses it. Action names are unique and cannot reuse a variable or function name. Variables updated by an action must be top-level `let` variables defined earlier.
+- Assignments in one action run **in order**. `a = a + 1` followed by `b = a * 2` updates `b` with the new value of `a`. Desmos runs all click updates from the pre-click values at the same time, so the compiler folds the sequence into final update rules, for example `a\to a+1` and `b\to \left(a+1\right)\cdot 2`.
+- Several actions may update the same variable, and a `tick` loop may also update a variable that an action updates. Each click runs only the attached action.
+- `let` inside an action creates a temporary used only by the rest of that action body. Temporaries are inlined and are not exported to Desmos.
+- `log` statements are allowed inside an action. They show the current live value in the playground debug console and the CLI.
+- Actions can update numbers, lists, matrices, and vectors, including element edits such as `A[1, 2] = value`. They cannot update colors or grid settings directly. Update a numeric variable and build the color or grid setting from it instead.
+- `dt` is not available inside an action; click actions have no time step.
+- A plot's `clickable` style accepts a boolean expression, including variables changed by a tick loop or another action. The playground enables or disables clicking live.
+- Actions do not add Desmos equation rows. The compiled result includes an `actions` array with `{ name, sourceLine, updates, latex }`. Attached plots include `style.action` and `style.actionLatex`; the playground sends the rule to Desmos as the expression's native click action. Copying the LaTeX equations copies only the equations, not the click rules. In CLI output, `--json` includes `actions`, and plain output prints a one-line action hint on stderr.
+
 ## 13. Debug logging
 
 Use a `log` statement to inspect a variable or expression while your program runs:
@@ -993,6 +1043,7 @@ Error codes include:
 | `E_MATRIX` | Matrix/vector misuse (ragged rows, wrong dimensions, invalid indexing or editing, or unsupported matrix operations). |
 | `E_PLOT` | Invalid plot form (graphing `!=`, invalid `for` placement, too many continuous intervals). |
 | `E_TICK` | Invalid tick loop (no assignments, or a variable/grid setting updated by more than one tick loop). |
+| `E_ACTION` | Invalid click action (no variable assignments). |
 | `E_COLOR` | Color misuse (used in math, created inside a function, reading channels of a dynamic color, or a tick loop using its own previous color value). |
 | `E_GRID` | Grid misuse (duplicate grid block, missing/invalid bounds or zoom/aspect, invalid option value, reading before the grid block, or an invalid grid update). |
 | `E_STYLE` | Invalid plot style value or duplicate style option. |
@@ -1006,11 +1057,13 @@ Desmoscript intentionally targets **2D Desmos** and stays within what Desmos exp
 - **No strings, objects, arbitrary nested lists, or functions as values.** Functions are named and called directly. Only 2D points are supported. Nested list literals are matrices of numbers; vector/matrix dimensions are limited to 32 rows and 32 columns, and matrices cannot be iterated in list comprehensions.
 - **No user-defined local functions.** Blocks contain only `let` and a single `return`; reusable pieces should be top-level `fn`s.
 - **Ticker loops need an initial value.** A variable must be defined with `let` before a `tick` loop can update it, and only one tick loop may update a given variable. Desmos has one ticker per graph, so multiple loops share one ticker and longer intervals are timed with generated timer variables.
+- **Click actions need an initial value and a plot to click.** A variable must be defined with `let` before an `action` updates it. Attach an action with `clickable = true, action = name`. Actions cannot update colors or grid settings directly or use `dt`; change a numeric variable and use it for the color or grid.
+- **Click actions run in the playground.** The playground uses the Desmos expression clickable property for the live graph. Copied LaTeX expressions do not include click rules, so the full Desmos calculator needs its own click action configured, or use the playground.
 - **No implicit multiplication.** Write `2 * x`, `a * b`, etc. `2x` is a syntax error.
 - **`x` and `y` are reserved** for graph axes at top level. Inside functions and blocks, use them as parameter/local names if you like; inside plots they always refer to the graph axes. `t` is not reserved.
 - **No forward references.** Define variables and functions before using them.
-- **Top-level names are unique.** You cannot redefine `a` on a later line. Update numeric variables inside a `tick` loop, or edit a color variable with a bare assignment (`accent = darken(accent, 0.2)`). Matrix and vector variables are the exception: edit them with `A = ...` or `A[row, col] = value` (same size), at the top level or in a tick loop.
-- **Opacity, width, and point size are compile-time values.** Changing a tick-loop variable does not change a plot's opacity or size. Plot colors can be dynamic: a color built from changing variables updates its plot color through the playground. Color definitions are real Desmos color variables and are included when you copy LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not. Choose the color variable in Desmos's color menu for each plot.
+- **Top-level names are unique.** You cannot redefine `a` on a later line. Update numeric variables inside a `tick` loop or click `action`, or edit a color variable with a bare assignment (`accent = darken(accent, 0.2)`). Matrix and vector variables are the exception: edit them with `A = ...` or `A[row, col] = value` (same size), at the top level, in a tick loop, or in an action.
+- **Opacity, width, and point size are compile-time values.** Changing a tick-loop or action variable does not change a plot's opacity or size. Plot colors can be dynamic: a color built from changing variables updates its plot color through the playground. Color definitions are real Desmos color variables and are included when you copy LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not. Choose the color variable in Desmos's color menu for each plot.
 - **One `grid` block.** A grid block must appear before the code that reads or updates it. Bounds need both sides, `zoom` and numeric `aspect` must be positive, and each grid setting can be updated by only one tick loop. `aspect = actual` uses the live graph canvas aspect and makes `grid.aspect` read-only. The CLI uses `1` as the initial actual aspect because it has no canvas. Expressions cannot set the viewport in the full Desmos calculator; the playground applies `grid` to the live graph.
 - **List filters** cannot use `!=` or `not`; rewrite them with equivalent comparisons.
 - **At most one continuous `for` interval per plot** (a range written without a step). Use stepped ranges or lists for discrete loops and grids.

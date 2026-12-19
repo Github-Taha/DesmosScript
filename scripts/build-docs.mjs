@@ -18,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT_DIR = 'web/docs';
 
-const VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11'];
-const CURRENT_VERSION = '1.11';
+const VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12'];
+const CURRENT_VERSION = '1.12';
 
 const TARGETS = new Map([
   ['docs/versions/README.md', 'web/docs/index.html'],

@@ -788,6 +788,14 @@ function renderResult(result, source) {
       } else if (line.style.draggable === true) {
         parts.push('draggable');
       }
+      if (line.style.clickableDynamic) {
+        parts.push(`clickable ${line.style.clickable === false ? 'off' : 'on'} (live)`);
+      } else if (line.style.clickable === true) {
+        parts.push('clickable');
+      } else if (line.style.clickable === false) {
+        parts.push('clickable off');
+      }
+      if (line.style.action) parts.push(`action ${line.style.action}`);
       chip.appendChild(document.createTextNode(parts.join(' · ')));
       meta.appendChild(chip);
     }
@@ -1753,6 +1761,22 @@ function applyPlotDraggable(index, draggable) {
   }
 }
 
+function applyPlotClickable(index, actionLatex, enabled) {
+  if (!graph || !graphReady || typeof actionLatex !== 'string') return;
+  try {
+    const controller = graph.controller;
+    if (!controller || typeof controller.dispatch !== 'function') {
+      console.warn('Desmoscript: this Desmos graph does not support click actions');
+      return;
+    }
+    const id = `${GRAPH_ID_PREFIX}${index}`;
+    controller.dispatch({ type: 'set-clickableinfo-prop', id, prop: 'enabled', value: Boolean(enabled) });
+    controller.dispatch({ type: 'set-clickableinfo-rule-latex', id, latex: actionLatex });
+  } catch (err) {
+    console.warn('Desmoscript: could not set a plot click action', err);
+  }
+}
+
 function syncPlotPropertyWatches(result) {
   const watches = new Map();
   const lines = result && result.ok ? result.lines.filter((line) => line.kind !== 'ticker') : [];
@@ -1771,6 +1795,17 @@ function syncPlotPropertyWatches(result) {
         fn: (next) => applyPlotDraggable(i, next !== 0),
       });
     }
+    if (
+      style.action &&
+      style.actionLatex &&
+      style.clickableDynamic &&
+      typeof style.clickableDynamic.latex === 'string'
+    ) {
+      watches.set(`clickable:${i}`, {
+        latex: style.clickableDynamic.latex,
+        fn: (next) => applyPlotClickable(i, style.actionLatex, next !== 0),
+      });
+    }
   });
   updateLiveWatches('plotProperties', watches);
   lines.forEach((line, i) => {
@@ -1783,6 +1818,15 @@ function syncPlotPropertyWatches(result) {
     if (style.draggableDynamic) {
       const live = liveNumber(style.draggableDynamic.latex);
       applyPlotDraggable(i, live !== null ? live !== 0 : style.draggable !== false);
+    }
+    if (style.action && style.actionLatex) {
+      const live = style.clickableDynamic ? liveNumber(style.clickableDynamic.latex) : null;
+      const enabled = style.clickableDynamic
+        ? live !== null
+          ? live !== 0
+          : style.clickable !== false
+        : style.clickable !== false;
+      applyPlotClickable(i, style.actionLatex, enabled);
     }
   });
 }
@@ -2033,6 +2077,7 @@ const EDITOR_KEYWORDS = [
   'with',
   'grid',
   'tick',
+  'action',
   'auto',
   'every',
   'delay',
@@ -2066,6 +2111,8 @@ const EDITOR_STYLE_OPTIONS = [
   'dotted',
   'visible',
   'draggable',
+  'clickable',
+  'action',
 ];
 
 const SUGGESTION_LIMIT = 12;
@@ -2162,6 +2209,7 @@ function buildSuggestionPool() {
 
   const source = els.editor.value;
   for (const m of source.matchAll(/\bfn\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'function');
+  for (const m of source.matchAll(/\baction\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'function');
   for (const m of source.matchAll(/\blet\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'variable');
   for (const m of source.matchAll(/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=/gm)) add(m[1], 'variable');
   return [...pool.values()];

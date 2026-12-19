@@ -103,6 +103,10 @@ export class Parser {
       this.consume();
       return this.parseTick(tok);
     }
+    if (tok.type === 'ACTION') {
+      this.consume();
+      return this.parseAction(tok);
+    }
     if (tok.type === 'IDENT' && tok.value === 'grid') {
       this.consume();
       if (!this.at('LBRACE')) {
@@ -143,9 +147,9 @@ export class Parser {
       this.error(tok, "'==' compares values. To bind a value at the top level, use 'let name = value' or 'name = value'.");
     }
     if (tok.type === 'IDENT') {
-      this.error(tok, `Expected 'let', 'fn', 'plot', 'tick', 'grid', 'log', or '=' after '${tok.value}'.`);
+      this.error(tok, `Expected 'let', 'fn', 'plot', 'tick', 'action', 'grid', 'log', or '=' after '${tok.value}'.`);
     }
-    this.error(tok, `Expected a statement ('let', 'fn', 'plot', 'tick', 'grid', or 'log'), found ${describeToken(tok)}.`);
+    this.error(tok, `Expected a statement ('let', 'fn', 'plot', 'tick', 'action', 'grid', or 'log'), found ${describeToken(tok)}.`);
   }
 
   /** 'log' starts a debug statement unless it is an assignment or index target. */
@@ -469,6 +473,100 @@ export class Parser {
     };
   }
 
+  parseAction(startTok) {
+    const nameTok = this.expect('IDENT', "Expected an action name after 'action'.");
+    this.skipNL();
+    this.expect('LBRACE', `Expected '{' after action name '${nameTok.value}'.`);
+    const body = [];
+    this.skipSeparators();
+    while (!this.at('RBRACE')) {
+      if (this.at('EOF')) {
+        this.error(startTok, "Unclosed action. Expected '}'.");
+      }
+      if (this.at('LET')) {
+        const letTok = this.consume();
+        body.push(this.parseLet(letTok));
+      } else if (this.at('IDENT') && this.peek().value === 'log' && this.isLogStatementStart()) {
+        const logTok = this.consume();
+        body.push(this.parseLog(logTok));
+      } else if (
+        this.at('IDENT') &&
+        this.peek().value === 'grid' &&
+        this.peek(1).type === 'DOT' &&
+        this.peek(2).type === 'IDENT' &&
+        this.peek(3).type === 'ASSIGN'
+      ) {
+        const gridTok = this.consume();
+        this.consume();
+        const propTok = this.consume();
+        this.consume();
+        this.skipNL();
+        const value = this.parseExpr();
+        body.push({
+          type: 'GridUpdateStmt',
+          property: propTok.value,
+          propertyLoc: locOf(propTok),
+          value,
+          loc: locOf(gridTok),
+        });
+      } else if (this.at('IDENT') && this.peek(1).type === 'LBRACKET') {
+        const target = this.consume();
+        const indexed = this.parseIndexTarget(target);
+        if (this.at('EQ')) {
+          this.error(this.peek(), "'==' compares values. Use '=' to edit an element.");
+        }
+        this.expect('ASSIGN', `Expected '=' after '${target.value}[...]'.`);
+        this.skipNL();
+        const value = this.parseExpr();
+        body.push({
+          type: 'IndexAssignStmt',
+          name: indexed.name,
+          nameLoc: indexed.nameLoc,
+          index: indexed.index,
+          index2: indexed.index2,
+          value,
+          loc: locOf(target),
+        });
+      } else if (this.at('IDENT') && this.peek(1).type === 'ASSIGN') {
+        const target = this.consume();
+        this.consume();
+        this.skipNL();
+        const value = this.parseExpr();
+        body.push({
+          type: 'UpdateStmt',
+          name: target.value,
+          nameLoc: locOf(target),
+          value,
+          loc: locOf(target),
+        });
+      } else if (this.at('IDENT') && this.peek(1).type === 'EQ') {
+        this.error(this.peek(), "'==' compares values. Use '=' to update a variable inside an action.");
+      } else if (this.at('RETURN')) {
+        this.error(this.peek(), "'return' can only be used inside a function block.");
+      } else {
+        this.error(
+          this.peek(),
+          "Inside an action, use 'name = value' to update a variable, 'let name = value' for a temporary, or 'log value' to debug.",
+        );
+      }
+      if (!this.at('NEWLINE') && !this.at('SEMI') && !this.at('RBRACE') && !this.at('EOF')) {
+        this.error(
+          this.peek(),
+          `Expected a newline, ';', or '}' after the action statement, found ${describeToken(this.peek())}.`,
+        );
+      }
+      this.skipSeparators();
+    }
+    this.expect('RBRACE', "Expected '}' to close the action.");
+    return {
+      type: 'ActionStmt',
+      name: nameTok.value,
+      nameLoc: locOf(nameTok),
+      body,
+      loc: locOf(startTok),
+    };
+  }
+
   parseTimeOption(optionName) {
     const tok = this.peek();
     if (tok.type !== 'NUMBER') {
@@ -553,17 +651,19 @@ export class Parser {
       'lineStyle',
       'visible',
       'draggable',
+      'clickable',
+      'action',
     ]);
     const options = [];
     for (;;) {
       const keyTok = this.peek();
-      if (keyTok.type !== 'IDENT') {
+      if (keyTok.type !== 'IDENT' && keyTok.type !== 'ACTION') {
         this.error(keyTok, "Expected a style option after 'with', like color = accent.");
       }
       if (!STYLE_KEYS.has(keyTok.value)) {
         this.error(
           keyTok,
-          `Unknown plot style '${keyTok.value}'. Use color, fill, outline, width, pointSize, pointOpacity, lineStyle, visible, or draggable.`,
+          `Unknown plot style '${keyTok.value}'. Use color, fill, outline, width, pointSize, pointOpacity, lineStyle, visible, draggable, clickable, or action.`,
         );
       }
       this.consume();

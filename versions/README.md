@@ -15,10 +15,11 @@ Each folder here is a complete, self-contained snapshot of an old compiler:
 | `v1.8/` | v1.8 | [v1.8 reference](../docs/versions/v1.8.md) | Adds live canvas aspect (`aspect = actual`); color definitions still do not create Desmos rows |
 | `v1.9/` | v1.9 | [v1.9 reference](../docs/versions/v1.9.md) | Adds real Desmos color variables for color definitions, dynamic colors, blends, and edits; rejects `log` statements |
 | `v1.10/` | v1.10 | [v1.10 reference](../docs/versions/v1.10.md) | Adds `log` statements, debug console values, and full variable reset; rejects `visible` and `draggable` plot styles |
+| `v1.11/` | v1.11 | [v1.11 reference](../docs/versions/v1.11.md) | Adds `visible` and `draggable` styles and live visibility/dragging; rejects `action` blocks and `clickable`/`action` plot styles |
 
-The current version (v1.11) reference is [v1.11 reference](../docs/versions/v1.11.md).
+The current version (v1.12) reference is [v1.12 reference](../docs/versions/v1.12.md).
 
-The current compiler (v1.11) lives in `../src/`. Do not edit the saved snapshots;
+The current compiler (v1.12) lives in `../src/`. Do not edit the saved snapshots;
 they must keep compiling old programs the same way forever.
 
 ## Loading an old program
@@ -31,7 +32,9 @@ let ocean = rgb(45, 112, 179)
 plot y = sin(x) with color = ocean
 ```
 
-The compiler reads the comment and uses the matching saved compiler. v1.11
+The compiler reads the comment and uses the matching saved compiler. v1.12
+adds named `action` blocks and `clickable`/`action` plot styles for click
+updates; v1.11 and older reject those features. v1.11
 adds plot `visible` and point `draggable` styles, including live visibility and
 dragging from variables; v1.10 and older reject those styles. v1.10 adds `log`
 statements, the playground debug console, live logged values, and full variable

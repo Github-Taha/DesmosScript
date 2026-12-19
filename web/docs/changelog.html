@@ -53,9 +53,11 @@
             <a href="v1.9.html">v1.9</a>
             <a href="v1.10.html">v1.10</a>
             <a href="v1.11.html">v1.11</a>
+            <a href="v1.12.html">v1.12</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#v1-12-click-actions">v1.12 — Click actions</a>
             <a href="#v1-11-plot-visibility-and-point-dragging">v1.11 — Plot visibility and point dragging</a>
             <a href="#v1-10-debug-logging-and-reset-fixes">v1.10 — Debug logging and reset fixes</a>
             <a href="#v1-9-desmos-color-variables">v1.9 — Desmos color variables</a>
@@ -70,9 +72,9 @@
             <a href="#v1-0-core-language">v1.0 — Core language</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.11</span>
+            <span>Desmoscript v1.12</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.11)</a>
+            <a href="../docs.html">Current reference (v1.12)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -85,12 +87,22 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.11)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.12)</a>
           </div>
         </header>
 
         <section class="docs-section">
 <p>Desmoscript uses a language version (<code>vX.Y</code>). Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code>.</p>
+</section>
+<section class="docs-section" id="v1-12-click-actions">
+<h2>v1.12 — Click actions</h2>
+<ul class="docs-list">
+<li>Added top-level <code>action name { ... }</code> blocks. An action updates top-level variables, supports local <code>let</code> temporaries and <code>log</code>, and compiles to native Desmos click update rules. Assignments in one action run in order.</li>
+<li>Added the <code>clickable</code> plot style and the <code>action</code> plot style. Use <code>plot ... with clickable = true, action = bump</code> to run an action when the plot is clicked. <code>action</code> alone defaults <code>clickable</code> to true, and <code>clickable</code> accepts a boolean expression that updates live.</li>
+<li>Added <code>result.actions</code> metadata and <code>style.action</code> / <code>style.actionLatex</code> on plots. The playground sends the rule to Desmos as the expression's native click action.</li>
+<li>Actions cannot update colors or grid settings directly or use <code>dt</code>; update a numeric variable and build the color or grid setting from it instead.</li>
+<li>Saved the v1.11 compiler snapshot in <code>versions/v1.11/</code>.</li>
+</ul>
 </section>
 <section class="docs-section" id="v1-11-plot-visibility-and-point-dragging">
 <h2>v1.11 — Plot visibility and point dragging</h2>
@@ -210,7 +222,7 @@
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.11 · MIT License</span>
+          <span>Desmoscript v1.12 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

@@ -53,7 +53,8 @@
             <a href="./docs/v1.8.html">v1.8</a>
             <a href="./docs/v1.9.html">v1.9</a>
             <a href="./docs/v1.10.html">v1.10</a>
-            <a href="./docs.html" class="active" aria-current="page">v1.11</a>
+            <a href="./docs/v1.11.html">v1.11</a>
+            <a href="./docs.html" class="active" aria-current="page">v1.12</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -77,7 +78,7 @@
             <a href="#playground">Playground tips</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.11</span>
+            <span>Desmoscript v1.12</span>
             <a href="./docs/index.html">All version docs</a>
           </div>
         </div>
@@ -86,12 +87,12 @@
       <!-- ────────────────────────────────────────────── article -->
       <main class="docs-main">
         <header class="docs-hero" id="overview">
-          <span class="eyebrow">Language reference · v1.11</span>
+          <span class="eyebrow">Language reference · v1.12</span>
           <h1>Everything Desmoscript supports</h1>
           <p class="docs-lead">
             Desmoscript is a friendly programming language that compiles straight to plain Desmos LaTeX.
             This page is the full tour of what the language can do: variables, functions, logic, lists,
-            matrices and vectors, sums, plots, plot visibility and point dragging, grid control, editable Desmos color variables, debug logging, built-ins, and the few things Desmos itself can't express.
+            matrices and vectors, sums, plots, plot visibility and point dragging, click actions, grid control, editable Desmos color variables, debug logging, built-ins, and the few things Desmos itself can't express.
           </p>
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="./">Open the playground</a>
@@ -175,7 +176,7 @@
 
           <h3>Versions</h3>
           <p>
-            The current language version is <strong>v1.11</strong>. Every new language addition bumps the version, and the
+            The current language version is <strong>v1.12</strong>. Every new language addition bumps the version, and the
             previous compiler is saved in <code>versions/</code> so old programs keep working. Put a version comment before the
             first statement to load a program with its original compiler:
           </p>
@@ -195,7 +196,7 @@
             <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>,
             <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>,
             <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>,
-            and <a href="./docs/v1.11.html">v1.11</a>.
+            <a href="./docs/v1.11.html">v1.11</a>, and <a href="./docs/v1.12.html">v1.12</a>.
             See <a href="./docs/index.html">all version docs</a>.
           </p>
           <div class="docs-table-wrap">
@@ -216,6 +217,7 @@
                 <tr><td><a href="./docs/v1.9.html">v1.9</a></td><td>Real Desmos color variables for color definitions, dynamic colors, blends, and edits, plus the saved v1.8 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.10.html">v1.10</a></td><td>Debug logging with <code>log</code> statements, the playground debug console, live logged values, full variable reset on recompile or reset, and the saved v1.9 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.11.html">v1.11</a></td><td>Plot styles <code>visible</code> and <code>draggable</code> for lines and points, live visibility and dragging from variables, and the saved v1.10 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.12.html">v1.12</a></td><td>Named <code>action</code> blocks and <code>clickable</code>/<code>action</code> plot styles for click updates, and the saved v1.11 compiler.</td></tr>
               </tbody>
             </table>
           </div>
@@ -235,6 +237,7 @@
             <span class="docs-tag">plot</span>
             <span class="docs-tag">grid</span>
             <span class="docs-tag">tick</span>
+            <span class="docs-tag">action</span>
             <span class="docs-tag">where</span>
             <span class="docs-tag">for</span>
             <span class="docs-tag">in</span>
@@ -669,6 +672,8 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
                 <tr><td><code>lineStyle</code></td><td>—</td><td><code>solid</code>, <code>dashed</code>, or <code>dotted</code></td></tr>
                 <tr><td><code>visible</code></td><td>—</td><td><code>true</code>, <code>false</code>, or a boolean expression (default <code>true</code>)</td></tr>
                 <tr><td><code>draggable</code></td><td>—</td><td><code>true</code>, <code>false</code>, or a boolean expression (default <code>true</code>)</td></tr>
+                <tr><td><code>clickable</code></td><td>—</td><td><code>true</code>, <code>false</code>, or a boolean expression; <code>clickableInfo.enabled</code></td></tr>
+                <tr><td><code>action</code></td><td>—</td><td>name of an <code>action</code> defined earlier; <code>clickableInfo.latex</code></td></tr>
               </tbody>
             </table>
           </div>
@@ -678,9 +683,10 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             <li>The <code>color</code> option can use a fixed color or a dynamic color built from changing variables (see Colors below). The playground updates the live plot color when those variables change.</li>
             <li><code>visible = false</code> hides a line or a point, like Desmos's visibility button. <code>visible = true</code> shows it. Plots are visible by default.</li>
             <li><code>draggable = false</code> makes points stay in place. <code>draggable = true</code> is the default. It has no effect on lines.</li>
-            <li><code>visible</code> and <code>draggable</code> accept boolean expressions, including variables changed by tick loops. The playground shows, hides, locks, or unlocks the plot live.</li>
-            <li>The live playground graph receives these styles and shows a small swatch and summary on each styled row. Styles are also included as <code>line.style</code> in CLI <code>--json</code>; dynamic colors include a <code>colorDynamic</code> specification, and live visibility or dragging include <code>visibleDynamic</code> or <code>draggableDynamic</code> with the live expression and initial value.</li>
-            <li>Copied LaTeX includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, visibility, dragging, opacities, widths, or sizes. In Desmos, use the row's visibility button and drag settings, or open a plot's color menu and choose the color variable by name.</li>
+            <li><code>visible</code> and <code>draggable</code> accept boolean expressions, including variables changed by tick loops and click actions. The playground shows, hides, locks, or unlocks the plot live.</li>
+            <li><code>action = name</code> attaches a named click action to the plot; <code>clickable = true</code> enables it. <code>action</code> alone defaults <code>clickable</code> to true, and <code>clickable</code> accepts a boolean expression that updates live. <code>clickable</code> without an <code>action</code> reports <code>E_STYLE</code>.</li>
+            <li>The live playground graph receives these styles and shows a small swatch and summary on each styled row. Styles are also included as <code>line.style</code> in CLI <code>--json</code>; dynamic colors include a <code>colorDynamic</code> specification, live visibility, dragging, or clicking include <code>visibleDynamic</code>, <code>draggableDynamic</code>, or <code>clickableDynamic</code>, and attached actions include <code>action</code> and <code>actionLatex</code>.</li>
+            <li>Copied LaTeX includes the real Desmos color variable rows, but does not carry plot styles such as which color a plot uses, visibility, dragging, click actions, opacities, widths, or sizes. In Desmos, use the row's visibility button and drag settings, or open a plot's color menu and choose the color variable by name.</li>
           </ul>
 
           <h3>Colors</h3>
@@ -915,6 +921,37 @@ A[1, 2] = 10
             <code>let angle = 0</code> becomes <code>a<sub>angle</sub> = 0</code>, and the loop updates it with
             <code>a<sub>angle</sub> \to a<sub>angle</sub> + ...</code>.
           </div>
+
+          <h3>Click actions</h3>
+          <p>
+            Use an <code>action</code> block to name a set of variable updates, then attach it to a plot with
+            <code>clickable = true, action = name</code>. Clicking the plot runs the action once, like a tick loop that
+            runs on click instead of on every tick.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> likes = 0
+<span class="tok-k">let</span> score = 0
+
+<span class="tok-k">action</span> addLike {
+  <span class="tok-k">let</span> step = 1
+  likes = likes + step
+  score = likes * 10
+}
+
+<span class="tok-k">action</span> reset {
+  likes = 0
+  score = 0
+}
+
+<span class="tok-k">plot</span> (2, 3) <span class="tok-k">with</span> <span class="tok-k">clickable</span> = <span class="tok-k">true</span>, <span class="tok-k">action</span> = addLike
+<span class="tok-k">plot</span> (3, 3) <span class="tok-k">with</span> <span class="tok-k">clickable</span> = <span class="tok-k">true</span>, <span class="tok-k">action</span> = reset</code></pre>
+          <ul class="docs-list">
+            <li>An action must be defined before the plot that uses it. Action names are unique and cannot reuse a variable or function name. Updated variables must be top-level <code>let</code> variables defined earlier.</li>
+            <li>Assignments in one action run in order. The compiler folds them into simultaneous native Desmos click rules such as <code>a\to a+1</code>.</li>
+            <li>Several actions may update the same variable, and a <code>tick</code> loop may also update a variable that an action updates. Each click runs only the attached action.</li>
+            <li>Local <code>let</code> temporaries and <code>log</code> are allowed inside an action. Actions can update numbers, lists, matrices, and vectors, including element edits such as <code>A[1, 2] = value</code>.</li>
+            <li>Actions cannot update colors or grid settings directly, and <code>dt</code> is not available inside an action. Update a numeric variable and build the color or grid setting from it instead.</li>
+            <li>Actions do not add equation rows. <code>result.actions</code> lists each action's <code>name</code>, <code>sourceLine</code>, <code>updates</code>, and <code>latex</code>. Attached plots include <code>style.action</code> and <code>style.actionLatex</code>; the playground sends the rule to Desmos as the expression's native click action.</li>
+          </ul>
         </section>
 
         <!-- ────────────────────────────────────────────── 13. debug logging -->
@@ -932,7 +969,7 @@ A[1, 2] = 10
           <ul class="docs-list">
             <li><code>log value</code> logs one value. Separate several values with commas: <code>log a, b, c</code>.</li>
             <li>Values can be numbers, lists, points, matrices, vectors, or colors. Expressions work too, such as <code>log area / 2</code>.</li>
-            <li>A <code>log</code> statement must be at the top level or inside a <code>tick</code> loop. It cannot be used inside a function block.</li>
+            <li>A <code>log</code> statement must be at the top level, inside a <code>tick</code> loop, or inside an <code>action</code>. It cannot be used inside a function block.</li>
             <li>Inside math expressions, <code>log(x)</code> still means the base-10 logarithm. A debug statement starts with <code>log</code> at the start of a statement.</li>
             <li>In the playground, the debug console shows initial or live values; number values update as Desmos variables and ticker loops change them. Click a log line number to jump to the source line.</li>
             <li>The CLI prints each log on stderr as <code>Log line N: name = value</code> and includes <code>logs</code> in <code>--json</code> output.</li>
@@ -1146,6 +1183,7 @@ A[1, 2] = 10
                 <tr><td><code>E_MATRIX</code></td><td>Matrix/vector misuse: ragged rows, wrong dimensions, invalid indexing or editing, or unsupported matrix operations.</td></tr>
                 <tr><td><code>E_PLOT</code></td><td>Invalid plot form: graphing <code>!=</code>, invalid <code>for</code> placement, or too many continuous intervals.</td></tr>
                 <tr><td><code>E_TICK</code></td><td>Invalid tick loop: no assignments, or a variable or grid setting updated by more than one tick loop.</td></tr>
+                <tr><td><code>E_ACTION</code></td><td>Invalid click action: no variable assignments.</td></tr>
                 <tr><td><code>E_COLOR</code></td><td>Color misuse: used in math, created inside a function, reading channels of a dynamic color, or a tick loop using its own previous color value.</td></tr>
                 <tr><td><code>E_GRID</code></td><td>Grid misuse: duplicate grid block, missing or invalid bounds, non-positive zoom/aspect, invalid option or update, updating read-only <code>grid.aspect</code> with <code>aspect = actual</code>, or reading a grid value before the grid block.</td></tr>
                 <tr><td><code>E_STYLE</code></td><td>Invalid plot style value or duplicate style option.</td></tr>
@@ -1171,8 +1209,9 @@ A[1, 2] = 10
                 <li><strong>Strings, objects, arbitrary nested lists, functions as values</strong> — values are numbers, booleans, flat lists, matrices/vectors, and 2D points. Nested list literals are matrices of numbers; matrices cannot be iterated in comprehensions and are limited to 32 rows and 32 columns.</li>
                 <li><strong><code>while</code> loops or local functions</strong> — function blocks contain only <code>let</code> and one <code>return</code>. There is no <code>while</code> or nested <code>fn</code>; use <code>tick</code> loops for live updates.</li>
                 <li><strong>Implicit multiplication</strong> — write <code>2 * x</code>; <code>2x</code> is a syntax error.</li>
-                <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once. Use a <code>tick</code> loop to change numeric variables over time, a bare assignment to edit a color variable, or whole/element assignments to edit matrix and vector variables (same size).</li>
-                <li><strong>Animated opacity and sizes</strong> — plot opacities, widths, and point sizes are fixed when the program compiles. Plot colors can be dynamic through changing variables and tick loops. Color definitions are real Desmos color variables included in copied LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not; choose the color variable in Desmos's color menu.</li>
+                <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once. Use a <code>tick</code> loop or click <code>action</code> to change numeric variables over time, a bare assignment to edit a color variable, or whole/element assignments to edit matrix and vector variables (same size).</li>
+                <li><strong>Click actions outside the playground</strong> — actions compile to native Desmos click rules and run in the playground's live graph. Copied LaTeX expressions do not carry click rules. Actions cannot update colors or grid settings directly or use <code>dt</code>.</li>
+                <li><strong>Animated opacity and sizes</strong> — plot opacities, widths, and point sizes are fixed when the program compiles. Plot colors can be dynamic through changing variables, tick loops, and click actions. Color definitions are real Desmos color variables included in copied LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not; choose the color variable in Desmos's color menu.</li>
                 <li><strong>Multiple grid blocks or invalid grid bounds</strong> — one <code>grid</code> block is allowed, bounds need both sides, and <code>zoom</code>/numeric <code>aspect</code> must be positive. <code>aspect = actual</code> uses the live graph canvas aspect, makes <code>grid.aspect</code> read-only, and uses <code>1</code> as the initial value in the CLI.</li>
                 <li><strong>Zero-argument functions</strong> — every function needs at least one parameter.</li>
                 <li><strong>Empty lists</strong>, slice steps like <code>xs[1..5..2]</code>, and numerical indexing of points.</li>
@@ -1192,6 +1231,7 @@ A[1, 2] = 10
                 <li><strong><code>where</code> restrictions</strong> — native Desmos domain windows when possible, with a reliable indicator fallback otherwise.</li>
                 <li><strong>Lists and loops</strong> — ranges, slices, filters, comprehensions, <code>\sum</code>, and <code>\prod</code>.</li>
                 <li><strong>Ticker loops</strong> — live variable updates with automatic start, per-loop intervals, and delayed starts, including live grid settings and plot colors.</li>
+                <li><strong>Click actions</strong> — named <code>action</code> blocks run via native Desmos click rules on <code>clickable</code> plots, with live clickability from variables.</li>
                 <li><strong>Debug logging</strong> — <code>log</code> statements show values in a playground console and the CLI without adding Desmos rows.</li>
                 <li><strong>Friendly errors</strong> with exact columns, source excerpts, and spelling suggestions.</li>
               </ul>
@@ -1230,6 +1270,7 @@ A[1, 2] = 10
               <ul>
                 <li>Every <code>plot</code> statement is drawn in the embedded Desmos calculator as soon as the program compiles. Plot styles such as <code>color</code>, <code>fill</code>, and <code>outline</code> are applied to the graph automatically.</li>
                 <li>Ticker loops run in the live graph; <code>auto</code> starts the ticker when the program compiles. If a loop is not automatic, use the <strong>Run ticker</strong> button in the graph header to start or pause it. Grid settings and dynamic colors update live as the ticker runs.</li>
+                <li>Plots with <code>clickable = true, action = name</code> run their named action when clicked. Click rules are attached to the live Desmos expressions and update live when <code>clickable</code> depends on a changing variable.</li>
                 <li><code>let</code>, <code>fn</code>, and helper rows are loaded so plots can use them, but only <code>plot</code> rows are drawn. Copying still gives you every row.</li>
                 <li>Use <strong>Reset</strong> to reset the graph's view, settings, variables, and ticker values to the program's starting values. Recompiling also resets variables and ticker values completely. Use <strong>Fullscreen</strong> to expand the graph to the whole window.</li>
                 <li>Drag to pan and use the +/− buttons to zoom.</li>
@@ -1242,7 +1283,7 @@ A[1, 2] = 10
                 <li>Paste normal rows into <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">desmos.com/calculator</a>. Each row becomes one Desmos expression. Paste the Ticker row into the ticker's Run field instead.</li>
                 <li>Color definitions paste as real Desmos color variables. Edit a color variable in Desmos or choose it by name in a plot's color menu to color that plot.</li>
                 <li>In the full calculator, click a value row's color dot to turn a <code>let</code> binding into a draggable slider.</li>
-                <li>Every expression is plain LaTeX in canonical Desmos form, so nothing needs editing after pasting.</li>
+                <li>Every expression is plain LaTeX in canonical Desmos form, so nothing needs editing after pasting. Plot styles and click rules are applied in the playground and are not part of copied LaTeX.</li>
               </ul>
             </div>
           </div>

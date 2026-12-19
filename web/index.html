@@ -247,7 +247,7 @@
       <div class="drawer-body">
         <section class="guide-section">
           <h3><span class="step-num">1</span> Write</h3>
-          <p>Use familiar programming ideas. Top-level lines are a binding, a function, a plot, a grid block, a ticker loop, or a <code>log</code> statement.</p>
+          <p>Use familiar programming ideas. Top-level lines are a binding, a function, a plot, a grid block, a ticker loop, a click action, or a <code>log</code> statement.</p>
           <pre class="code-card"><code><span class="tok-k">let</span> a = 1
 <span class="tok-k">fn</span> parabola(x) = a * x^2
 <span class="tok-k">plot</span> y = parabola(x) <span class="tok-k">where</span> -3 &lt;= x &lt;= 3</code></pre>
@@ -272,7 +272,7 @@
           <pre class="code-card"><code><span class="tok-c"># desmoscript v1.2</span>
 <span class="tok-k">let</span> ocean = rgb(45, 112, 179)
 <span class="tok-k">plot</span> y = sin(x) <span class="tok-k">with</span> color = ocean</code></pre>
-          <p>A version comment at the top selects that version's saved compiler automatically. Use the <strong>Version</strong> menu in the editor header to choose a compiler by hand. The current version is <strong>v1.11</strong>; older versions still compile their programs. v1.8 adds <code>aspect = actual</code> so grid bounds follow the real graph canvas aspect and update when the graph resizes, v1.9 makes color definitions real editable Desmos color variables such as <code>c = rgb(3, 2, 1)</code>, v1.10 adds <code>log</code> statements and the debug console, and v1.11 adds <code>visible</code> and <code>draggable</code> plot styles that can change while the program runs. Each version has its own reference page: <a href="./docs/v1.0.html">v1.0</a>, <a href="./docs/v1.1.html">v1.1</a>, <a href="./docs/v1.2.html">v1.2</a>, <a href="./docs/v1.3.html">v1.3</a>, <a href="./docs/v1.4.html">v1.4</a>, <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>, <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>, <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>, and <a href="./docs/v1.11.html">v1.11</a>.</p>
+          <p>A version comment at the top selects that version's saved compiler automatically. Use the <strong>Version</strong> menu in the editor header to choose a compiler by hand. The current version is <strong>v1.12</strong>; older versions still compile their programs. v1.8 adds <code>aspect = actual</code> so grid bounds follow the real graph canvas aspect and update when the graph resizes, v1.9 makes color definitions real editable Desmos color variables such as <code>c = rgb(3, 2, 1)</code>, v1.10 adds <code>log</code> statements and the debug console, v1.11 adds <code>visible</code> and <code>draggable</code> plot styles that can change while the program runs, and v1.12 adds named <code>action</code> blocks plus <code>clickable</code> and <code>action</code> plot styles for click updates. Each version has its own reference page: <a href="./docs/v1.0.html">v1.0</a>, <a href="./docs/v1.1.html">v1.1</a>, <a href="./docs/v1.2.html">v1.2</a>, <a href="./docs/v1.3.html">v1.3</a>, <a href="./docs/v1.4.html">v1.4</a>, <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>, <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>, <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>, <a href="./docs/v1.11.html">v1.11</a>, and <a href="./docs/v1.12.html">v1.12</a>.</p>
         </section>
 
         <section class="guide-section">
@@ -323,7 +323,7 @@
 <span class="tok-k">let</span> ocean = rgb(45, 112, 179)
 <span class="tok-k">plot</span> y = sin(x) <span class="tok-k">with</span> color = ocean, fill = 0.2, outline = 0.8</code></pre>
           <p><code>for v in a..b</code> (no step) is a continuous interval; adding a step or giving a list makes it discrete. <code>plot expr</code> can show any Desmos expression, including points and lists of points. Inside plots, <code>x</code>, <code>y</code>, and an undeclared <code>t</code> are the graph variables.</p>
-          <p>Add a <code>with</code> clause to a plot to set <code>color</code>, <code>fill</code> opacity, <code>outline</code> opacity, <code>width</code>, <code>pointSize</code>, <code>pointOpacity</code>, <code>lineStyle</code>, <code>visible</code>, and <code>draggable</code>. Use <code>visible = false</code> to hide a line or point, and <code>draggable = false</code> to lock points in place. Both options accept variables, including variables changed by tick loops, so visibility and dragging can change live. Create colors with <code>rgb(r, g, b)</code>, <code>color(r, g, b)</code>, or <code>hsv(h, s, v)</code>, edit them with <code>mix</code>, <code>lighten</code>, and <code>darken</code>, and edit a color variable with a bare assignment such as <code>ocean = darken(ocean, 0.2)</code>. Channels and blend amounts can use variables too, so plot colors can change live. A tick loop can also reassign a color from a numeric variable.</p>
+          <p>Add a <code>with</code> clause to a plot to set <code>color</code>, <code>fill</code> opacity, <code>outline</code> opacity, <code>width</code>, <code>pointSize</code>, <code>pointOpacity</code>, <code>lineStyle</code>, <code>visible</code>, <code>draggable</code>, <code>clickable</code>, and <code>action</code>. Use <code>visible = false</code> to hide a line or point, and <code>draggable = false</code> to lock points in place. Both options accept variables, including variables changed by tick loops and click actions, so visibility and dragging can change live. Use <code>clickable = true, action = name</code> to run a named action when the plot is clicked. Create colors with <code>rgb(r, g, b)</code>, <code>color(r, g, b)</code>, or <code>hsv(h, s, v)</code>, edit them with <code>mix</code>, <code>lighten</code>, and <code>darken</code>, and edit a color variable with a bare assignment such as <code>ocean = darken(ocean, 0.2)</code>. Channels and blend amounts can use variables too, so plot colors can change live. A tick loop can also reassign a color from a numeric variable.</p>
         </section>
 
         <section class="guide-section">
@@ -334,6 +334,16 @@
 }
 <span class="tok-k">plot</span> (cos(angle), sin(angle))</code></pre>
           <p><code>tick</code> loops reassign existing variables on every Desmos ticker tick. Options: <code>auto</code> starts the ticker automatically, <code>every 100 ms</code> sets the interval, and <code>delay 1 s</code> waits before the loop starts. Multiple loops share one ticker. Use <code>dt</code> (milliseconds since the last tick) for time-based motion. The combined ticker handler appears as a <strong>Ticker</strong> row in the output, so you can copy it.</p>
+        </section>
+
+        <section class="guide-section">
+          <h3>Click actions</h3>
+          <pre class="code-card"><code><span class="tok-k">let</span> likes = 0
+<span class="tok-k">action</span> addLike {
+  likes = likes + 1
+}
+<span class="tok-k">plot</span> (2, 3) <span class="tok-k">with</span> <span class="tok-k">clickable</span> = <span class="tok-k">true</span>, <span class="tok-k">action</span> = addLike</code></pre>
+          <p>An <code>action</code> block names a set of variable updates, like a tick loop that runs once per click. Attach it to a plot with <code>clickable = true, action = name</code>. Updates run in order, and local <code>let</code> temporaries and <code>log</code> work inside actions. The playground attaches the action to the live Desmos plot as its native click rule. Actions cannot update colors or grid settings directly or use <code>dt</code>; change a numeric variable and use it instead.</p>
         </section>
 
         <section class="guide-section">

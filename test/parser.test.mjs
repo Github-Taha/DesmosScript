@@ -260,6 +260,11 @@ test('parse: plot forms', () => {
   assert.deepEqual(visible.style.map((s) => s.key), ['visible', 'draggable']);
   assert.equal(visible.style[0].value.value, false);
   assert.equal(visible.style[1].value.name, 'show');
+
+  const clickable = firstStmt('plot (3, 4) with clickable = true, action = bump');
+  assert.deepEqual(clickable.style.map((s) => s.key), ['clickable', 'action']);
+  assert.equal(clickable.style[0].value.value, true);
+  assert.equal(clickable.style[1].value.name, 'bump');
 });
 
 test('parse: bare assignment is marked separately from let', () => {
@@ -333,6 +338,32 @@ test('parse: tick loop syntax errors', () => {
     ['tick { a == 1 }', /'==' compares values/],
     ['tick { return 1 }', /'return' can only be used inside a function block/],
     ['tick { fn f(x) = x }', /Inside a tick loop/],
+  ];
+  for (const [source, pattern] of cases) {
+    const err = parseError(source);
+    assert.match(err.message, pattern, source);
+    assert.ok(err.line >= 1 && err.col >= 1, source);
+  }
+});
+
+test('parse: action blocks with updates, locals, and logs', () => {
+  const stmt = firstStmt('action bump {\n  let step = 1\n  a = a + step\n  log a\n}');
+  assert.equal(stmt.type, 'ActionStmt');
+  assert.equal(stmt.name, 'bump');
+  assert.deepEqual(stmt.body.map((b) => b.type), ['LetStmt', 'UpdateStmt', 'LogStmt']);
+  assert.equal(stmt.body[0].name, 'step');
+  assert.equal(stmt.body[1].name, 'a');
+  assert.equal(stmt.body[1].value.op, '+');
+});
+
+test('parse: action syntax errors', () => {
+  const cases = [
+    ['action { a = 1 }', /Expected an action name after 'action'/],
+    ['action bump', /Expected '\{' after action name 'bump'/],
+    ['action bump { a = 1', /Unclosed action/],
+    ['action bump { a == 1 }', /'==' compares values/],
+    ['action bump { return 1 }', /'return' can only be used inside a function block/],
+    ['action bump { fn f(x) = x }', /Inside an action/],
   ];
   for (const [source, pattern] of cases) {
     const err = parseError(source);

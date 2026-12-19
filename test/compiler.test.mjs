@@ -745,6 +745,105 @@ plot (2, 3) with draggable = movable
   });
 });
 
+test('click actions: named actions compile to native Desmos click updates and attach to plots', () => {
+  const r = program(String.raw`
+let count = 0
+let doubled = 0
+action bump {
+  let step = 1
+  count = count + step
+  doubled = count * 2
+}
+action reset {
+  count = 0
+  doubled = 0
+}
+plot (2, 3) with clickable = true, action = bump
+plot y = sin(x) with clickable = count > 0, action = reset
+plot y = x with action = bump
+plot y = cos(x) with visible = count > 0
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.version, '1.12');
+  assert.deepEqual(r.actions, [
+    {
+      name: 'bump',
+      sourceLine: 4,
+      updates: ['count', 'doubled'],
+      latex: String.raw`c_{count}\to c_{count}+1,d_{doubled}\to \left(c_{count}+1\right)\cdot 2`,
+    },
+    {
+      name: 'reset',
+      sourceLine: 9,
+      updates: ['count', 'doubled'],
+      latex: String.raw`c_{count}\to 0,d_{doubled}\to 0`,
+    },
+  ]);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.deepEqual(plots[0].style, {
+    clickable: true,
+    action: 'bump',
+    actionLatex: String.raw`c_{count}\to c_{count}+1,d_{doubled}\to \left(c_{count}+1\right)\cdot 2`,
+  });
+  assert.deepEqual(plots[1].style, {
+    clickable: false,
+    clickableDynamic: { latex: String.raw`\left\{c_{count}>0: 1, 0\right\}`, initial: false },
+    action: 'reset',
+    actionLatex: String.raw`c_{count}\to 0,d_{doubled}\to 0`,
+  });
+  assert.deepEqual(plots[2].style, {
+    action: 'bump',
+    actionLatex: String.raw`c_{count}\to c_{count}+1,d_{doubled}\to \left(c_{count}+1\right)\cdot 2`,
+    clickable: true,
+  });
+  assert.deepEqual(plots[3].style, {
+    visible: false,
+    visibleDynamic: { latex: String.raw`\left\{c_{count}>0: 1, 0\right\}`, initial: false },
+  });
+});
+
+test('click actions: multiple actions and tick loops can update the same variable', () => {
+  const r = program(String.raw`
+let a = 0
+action inc { a = a + 1 }
+action dec { a = a - 1 }
+tick auto { a = a + 0.1 }
+plot (2, 3) with action = inc
+plot (3, 3) with clickable = true, action = dec
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.actions.length, 2);
+  assert.equal(r.actions[0].latex, String.raw`a\to a+1`);
+  assert.equal(r.actions[1].latex, String.raw`a\to a-1`);
+  assert.match(r.ticker.handlerLatex, /a\\to/);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.equal(plots[0].style.action, 'inc');
+  assert.equal(plots[1].style.action, 'dec');
+});
+
+test('errors: click actions and action plot styles', () => {
+  const cases = [
+    ['action empty { }', 'E_ACTION', /needs at least one variable assignment/],
+    ['let show = 1\nplot y = x with clickable = show', 'E_STYLE', /needs an action/],
+    ['let a = 0\naction bump { a = a + 1 }\nplot (2, 3) with action = nope', 'E_STYLE', /I don't know an action called 'nope'/],
+    ['let a = 0\naction bump { a = a + 1 }\nplot (2, 3) with action = 5', 'E_STYLE', /needs an action name/],
+    ['let a = 0\naction bump { a = a + 1 }\nplot (2, 3) with action = bump, action = bump', 'E_STYLE', /set more than once/],
+    ['let a = 0\naction bump { a = a + 1 }\nplot (2, 3) with clickable = true, clickable = false, action = bump', 'E_STYLE', /set more than once/],
+    ['let a = 0\naction bump { a = a + dt }', 'E_NAME', /only available inside a tick loop/],
+    ['let a = 0\naction bump { a = a + 1 }\naction bump { a = a + 2 }', 'E_NAME', /already defined on line/],
+    ['let a = 0\naction bump { a = a + 1 }\nlet bump = 2', 'E_NAME', /already an action name/],
+    ['let bump = 1\naction bump { a = 1 }', 'E_NAME', /already defined on line/],
+    ['let c = rgb(1, 2, 3)\naction paint { c = rgb(2, 3, 4) }', 'E_COLOR', /Colors cannot be changed inside an action/],
+    ['grid { x = -1..1 }\nlet a = 0\naction bump { grid.zoom = 2 }', 'E_GRID', /Grid settings cannot be updated inside an action/],
+    ['action bump { a = a + 1 }', 'E_UNDEFINED', /Cannot update 'a' because it is not a top-level variable/],
+  ];
+  for (const [source, code, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, code, source);
+    assert.match(err.message, pattern, source);
+  }
+});
+
 test('errors: color values and plot styles', () => {
   const cases = [
     ['plot y = x with color = 5', 'E_STYLE', /needs a color/],

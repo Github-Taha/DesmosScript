@@ -147,6 +147,9 @@ function main(argv) {
       });
       if (entries.length > 0) process.stderr.write(`Grid: ${entries.join(', ')}.\n`);
     }
+    for (const action of result.actions || []) {
+      process.stderr.write(`Action '${action.name}' on click line ${action.sourceLine}: ${action.latex}\n`);
+    }
     for (const log of result.logs || []) {
       const text = formatLogValue(log);
       process.stderr.write(`Log line ${log.sourceLine}: ${log.name} = ${text}\n`);

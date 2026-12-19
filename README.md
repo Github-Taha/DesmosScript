@@ -1,8 +1,8 @@
 # Desmoscript
 
-**Desmoscript v1.11 · Write math, get Desmos equations.**
+**Desmoscript v1.12 · Write math, get Desmos equations.**
 
-Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the [Desmos Graphing Calculator](https://www.desmos.com/calculator). Write readable programs with named variables, functions, pieces, lists, matrices, vectors, loops, and ticker-driven live variables — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.
+Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the [Desmos Graphing Calculator](https://www.desmos.com/calculator). Write readable programs with named variables, functions, pieces, lists, matrices, vectors, loops, ticker-driven live variables, and click actions — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.
 
 No runtime, no libraries, no dependencies. The compiler is plain JavaScript (ES modules) and runs in Node.js and in the browser.
 
@@ -61,7 +61,7 @@ CLI options:
 
 | Option | Meaning |
 | --- | --- |
-| `--lang-version <v>` | Compile with a specific language version (`1.0`, `1.1`, `1.2`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`, `1.10`, or `1.11`). |
+| `--lang-version <v>` | Compile with a specific language version (`1.0`, `1.1`, `1.2`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`, `1.8`, `1.9`, `1.10`, `1.11`, or `1.12`). |
 | `--json` | Print a JSON object with `lines`, `symbols`, `logs`, version metadata, and errors, useful for tools. |
 | `--check` | Compile only; print errors and exit with a status code. |
 | `--no-color` | Disable ANSI colors in error output. |
@@ -72,7 +72,7 @@ Exit codes: `0` success, `1` compile/read error, `2` bad command-line usage.
 
 ## Versions and older programs
 
-The current language version is **Desmoscript v1.11**. Every new language addition gets a new version, and the previous compiler is saved in `versions/` so old programs keep working.
+The current language version is **Desmoscript v1.12**. Every new language addition gets a new version, and the previous compiler is saved in `versions/` so old programs keep working.
 
 | Version | Reference | Additions |
 | --- | --- | --- |
@@ -88,6 +88,7 @@ The current language version is **Desmoscript v1.11**. Every new language additi
 | v1.9 | [v1.9 reference](docs/versions/v1.9.md) | Desmos color variables for color definitions, plus editable dynamic colors, blends, and saved v1.8 compiler. |
 | v1.10 | [v1.10 reference](docs/versions/v1.10.md) | `log` debug statements, the playground debug console, live logged values, full variable reset on recompile or reset, and saved v1.9 compiler. |
 | v1.11 | [v1.11 reference](docs/versions/v1.11.md) | Plot `visible` and point `draggable` styles, live visibility and dragging from variables, and saved v1.10 compiler. |
+| v1.12 | [v1.12 reference](docs/versions/v1.12.md) | Named `action` blocks and `clickable`/`action` plot styles for click updates, and saved v1.11 compiler. |
 
 Each version has its own standalone reference in [the version docs](docs/versions/README.md). Use it when you work with an older compiler. Each reference is also a webpage: with the server running, open `http://localhost:5173/web/docs/` (or click the version links in the playground or docs page). Run `npm run docs:build` after editing the Markdown references.
 
@@ -109,7 +110,7 @@ node src/cli.js old-program.desmo --lang-version 1.2
 const result = compile(source, { version: '1.2' });
 ```
 
-In the playground, the **Version** menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.11) is used. Unknown versions report an `E_VERSION` error. See [the changelog](CHANGELOG.md) and [the saved compiler guide](versions/README.md).
+In the playground, the **Version** menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.12) is used. Unknown versions report an `E_VERSION` error. See [the changelog](CHANGELOG.md) and [the saved compiler guide](versions/README.md).
 
 ## A taste of the language
 
@@ -203,7 +204,7 @@ Every example is compiled and checked in the test suite, and the generated outpu
 
 The full reference is in [the language reference](docs/language.md). Here is the short version:
 
-- **Top-level statements**: `let name = expr` (or just `name = expr`), `fn name(params) = expr`, block functions, `plot ...`, `tick` loops, and `log` debug statements.
+- **Top-level statements**: `let name = expr` (or just `name = expr`), `fn name(params) = expr`, block functions, `plot ...`, `tick` loops, `action name { ... }` click actions, and `log` debug statements.
 - **Expressions**: numbers (including `1.5e21`), arithmetic (`+ - * / % ^`), comparisons (`== != < <= > >=`, chains like `0 <= x <= 1`), logic (`and or not`, plus `&& || !`), `if cond then a else b`, lists `[a, b, c]`, ranges `a..b` and `a..b..step`, list comprehensions, indexing/slices/filters, list length with `.length`/`.len`, points `(x, y)` with `.x`/`.y`, matrices/vectors `[[1, 2], [3, 4]]` and `vector(1, 2, 3)`, and `sum`/`prod`.
 - **Matrices and vectors**: write matrices as `[[1, 2], [3, 4]]` and column vectors as `vector(1, 2, 3)`, read entries with `A[row, col]` or `v[i]`, use them in arithmetic and matrix built-ins (`transpose`, `det`, `trace`, `rank`, `rref`, `dot`), and edit whole values (`A = ...`) or elements (`A[1, 2] = 5`, `v[2] = 7`) at the top level or inside tick loops. See [section 10 of the reference](docs/language.md#10-matrices-and-vectors).
 - **Plots**:
@@ -216,6 +217,7 @@ The full reference is in [the language reference](docs/language.md). Here is the
 - **Colors**: `rgb(255, 128, 0)` / `color(...)` and `hsv(210, 50, 80)` create real Desmos color variables (for example `c = rgb(3, 2, 1)`); channels and `mix`/`lighten`/`darken` amounts can use variables, including variables changed by tick loops, so color variables and plot colors can change live. `.r`/`.g`/`.b` and `.h`/`.s`/`.v` read fixed-color channels, and a bare assignment edits an existing color variable at the top level or inside a tick loop. In Desmos, pick a color variable by name in a plot's color menu. See [Plots and colors](docs/language.md#plot-styles-and-colors).
 - **Grid control**: `grid { x = -10..10; y = -5..5; zoom = 1; showGrid = true; xAxis = true; yAxis = true; arrows = both }` sets the viewport, aspect ratio, grid lines, axes, and arrows. Use `aspect = actual` with only one range to size the other range from the actual canvas aspect and keep it updated when the graph resizes. Read settings with `grid.left`, `grid.right`, `grid.aspect`, and so on, and update them live with `grid.zoom = grid.zoom + 0.05` inside a tick loop. See [section 11 of the reference](docs/language.md#11-grid-control).
 - **Ticker loops**: `tick [name] [auto] [every 100 ms] [delay 500 ms] { a = a + 1 }` reassign existing top-level variables on every Desmos ticker tick. Use `dt` for milliseconds since the last tick. Multiple loops share one ticker, and `auto` starts it automatically. The combined handler appears as a `Ticker` output row that you can copy. See [section 12 of the reference](docs/language.md#12-ticker-loops-and-live-variables).
+- **Click actions**: `action bump { a = a + 1 }` defines a named action, and `plot (2, 3) with clickable = true, action = bump` runs it when you click the plot. Actions update existing top-level variables in order, support local `let` temporaries and `log`, and run through Desmos's native clickable expression property. See [Click actions](docs/language.md#click-actions).
 - **Debug logs**: `log x` or `log x, y` shows values in the playground debug console and CLI without adding Desmos rows. Number logs update live while a ticker runs. Inside math expressions, `log(x)` is still the base-10 logarithm. See [section 13 of the reference](docs/language.md#13-debug-logging).
 - **Built-ins**: trig/hyperbolic/inverse functions, `sqrt`, `nthroot`, `exp`, `ln`, `log`, `log2`, `log10`, `abs`, `floor`, `ceil`, `round`, `sign`, `mod`, `gcd`, `lcm`, `hypot`, `min`, `max`, `clamp`, list/statistics helpers (`length`, `mean`, `median`, `total`, `sort`, `unique`, `shuffle`, `stdev`, `stdevp`, `mad`, `var`, `repeat`, `join`, `cov`, `corr`, `quantile`, `quartile`, `random`), matrix/vector helpers (`vector`, `transpose`, `det`, `trace`, `rank`, `rref`, `dot`), color helpers (`rgb`/`color`, `hsv`, `mix`, `lighten`, `darken`), and constants `pi`, `tau`, `e`, `inf`, `infinity`.
 
@@ -223,6 +225,7 @@ The full reference is in [the language reference](docs/language.md). Here is the
 
 - **No recursion.** Desmos functions can't call themselves. Desmoscript reports a helpful error; use a list comprehension, `sum`, or `prod` instead.
 - **Ticker loops need an initial value.** Define a variable with `let` before a `tick` loop updates it. Each variable can be updated by one tick loop, and multiple loops share Desmos' single ticker.
+- **Click actions need a plot.** Define variables with `let` before an `action` updates them, define the action before the plot that uses it, and attach it with `clickable = true, action = name`. Actions cannot update colors or grid settings directly or use `dt`, and copied LaTeX does not carry click rules; click actions run in the playground's live graph.
 - **Opacity and sizes are compile-time values.** Plot opacities, widths, and point sizes are set when the program compiles. Plot colors can be dynamic when they use changing variables, including variables changed by tick loops. Color definitions are real Desmos color variables and are included in copied LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not; choose the color variable in Desmos's color menu.
 - **No strings, arbitrary nested lists, or user-defined closures.** Values are numbers, booleans, lists of numbers/points, matrices/vectors, and 2D points. Nested list literals are matrices of numbers (up to 32 rows and 32 columns); matrices cannot be iterated in comprehensions.
 - **`.x` and `.y` need a point.** Applying them to a number, a list of numbers, or another non-point value reports `E_MEMBER`.
@@ -245,7 +248,7 @@ desmos-lang/
 │   ├── versioning.js   version list, version comments, old compiler lookup
 │   ├── index.js        compile() / compileOrThrow() library API
 │   └── cli.js          command-line interface
-├── versions/           saved old compilers (v1.0 through v1.9)
+├── versions/           saved old compilers (v1.0 through v1.11)
 │   ├── README.md       how to load old programs and add a version
 │   ├── v1.0/           complete v1.0 compiler snapshot
 │   ├── v1.1/           complete v1.1 compiler snapshot
@@ -256,7 +259,9 @@ desmos-lang/
 │   ├── v1.6/           complete v1.6 compiler snapshot
 │   ├── v1.7/           complete v1.7 compiler snapshot
 │   ├── v1.8/           complete v1.8 compiler snapshot
-│   └── v1.9/           complete v1.9 compiler snapshot
+│   ├── v1.9/           complete v1.9 compiler snapshot
+│   ├── v1.10/          complete v1.10 compiler snapshot
+│   └── v1.11/          complete v1.11 compiler snapshot
 ├── CHANGELOG.md        language version history
 ├── web/                browser playground and docs
 │   ├── config.js       Desmos API key + API version
@@ -264,15 +269,15 @@ desmos-lang/
 │   ├── output.html     opens the output-only tab view
 │   ├── highlight.js    syntax highlighting for the editor and code blocks
 │   ├── app.js          editing, compiling, copy buttons, live graph sync
-│   ├── docs.html       current (v1.11) language reference page
+│   ├── docs.html       current (v1.12) language reference page
 │   ├── docs.css        documentation page styles
 │   ├── docs.js         docs table of contents and highlighting
 │   ├── docs/           built HTML reference page for each version
 │   └── style.css       responsive three-pane layout
 ├── examples/           sample programs + manifest.json
 ├── docs/
-│   ├── language.md     complete language reference (v1.11)
-│   └── versions/       separate reference for each version (v1.0–v1.11)
+│   ├── language.md     complete language reference (v1.12)
+│   └── versions/       separate reference for each version (v1.0–v1.12)
 ├── scripts/
 │   ├── serve.mjs       tiny static server for the playground
 │   ├── build-docs.mjs  builds the per-version HTML reference pages
@@ -293,7 +298,8 @@ if (result.ok) {
   console.log(result.symbols);       // { radius: { kind: 'let', desmos: 'r_{radius}' } }
   console.log(result.ticker);        // ticker settings for `tick` loops, or null
   console.log(result.logs);          // [{ name, kind, latex, value, sourceLine, ... }, ...]
-  console.log(result.version);       // '1.11'
+  console.log(result.actions);       // [{ name, sourceLine, updates, latex }, ...]
+  console.log(result.version);       // '1.12'
   console.log(result.sourceVersion); // null, or '1.2' from a version comment
 } else {
   console.error(result.error);       // formatted, with source line and caret
@@ -309,7 +315,7 @@ const old = compile(oldProgramSource, { version: '1.2' });
 ## Testing
 
 ```bash
-npm test               # 131 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
+npm test               # 136 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
 npm run check:examples # compile every example and summarize generated expressions
 ```
 
@@ -325,8 +331,9 @@ Desmoscript parses your program into an AST, resolves every name and scope, and 
 - List filters and `where` restrictions use native Desmos conditions when possible and a safe indicator fallback otherwise.
 - Block-function locals that are reused and expensive to inline become helper functions `h_{...}` emitted immediately before the function that uses them.
 - `tick` loops become Desmos ticker update rules (`a\to a+1`), with generated timer variables for longer intervals or delayed starts. The combined handler is also an output row with `kind: 'ticker'` so it can be copied. The compiled `ticker` object carries `handlerLatex`, `minStepLatex`, and `playing`.
+- `action` blocks compile to native Desmos click update rules (`a\to a+1`). Plots with `action` and `clickable` carry the rule in `line.style`; the playground attaches it to the live Desmos expression as its click action. The compiled `actions` array lists each action's `name`, `sourceLine`, updated variables, and `latex`.
 - Saved compilers in `versions/` keep old programs working. A leading `# desmoscript vX.Y` comment or `{ version: 'X.Y' }` option chooses the matching compiler.
-- In the browser playground, each compiled row is synchronised into an embedded Desmos calculator through the Desmos API, and the Desmos ticker is configured from the `ticker` object. The same rows are what the copy buttons put on your clipboard. `log` statements become `result.logs` instead of Desmos rows, and the playground reads live numeric values from the graph for the debug console.
+- In the browser playground, each compiled row is synchronised into an embedded Desmos calculator through the Desmos API, the Desmos ticker is configured from the `ticker` object, and clickable plots receive their click rules from the `actions` metadata. The same rows are what the copy buttons put on your clipboard. `log` statements become `result.logs` instead of Desmos rows, and the playground reads live numeric values from the graph for the debug console.
 - Recompiling or pressing **Reset** clears all program expressions and ticker state before reloading them, so variables return to their source values.
 
 ## License

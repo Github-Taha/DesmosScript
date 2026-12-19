@@ -26,6 +26,8 @@ const STYLE_KEYS = new Set([
   'lineStyle',
   'visible',
   'draggable',
+  'clickable',
+  'action',
 ]);
 const LINE_STYLES = new Set(['solid', 'dashed', 'dotted']);
 
@@ -70,7 +72,7 @@ export function highlightSource(source) {
   const len = src.length;
   let out = '';
   let i = 0;
-  let expectName = null; // 'let' | 'fn' | 'tick' after the keyword
+  let expectName = null; // 'let' | 'fn' | 'tick' | 'action' after the keyword
   let tickHeader = false;
   let inPlot = false;
   let inPlotStyle = false;
@@ -158,7 +160,7 @@ export function highlightSource(source) {
         (word === 'log' && isStatementStart(src, i - word.length) && !nextCharIsCallOpen(src, i))
       ) {
         out += tokenSpan('tok-k', word);
-        if (word === 'let' || word === 'fn' || word === 'tick') expectName = word;
+        if (word === 'let' || word === 'fn' || word === 'tick' || word === 'action') expectName = word;
         if (word === 'tick') tickHeader = true;
         if (word === 'plot') inPlot = true;
         continue;

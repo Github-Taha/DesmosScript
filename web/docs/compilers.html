@@ -53,6 +53,7 @@
             <a href="v1.9.html">v1.9</a>
             <a href="v1.10.html">v1.10</a>
             <a href="v1.11.html">v1.11</a>
+            <a href="v1.12.html">v1.12</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -60,9 +61,9 @@
             <a href="#adding-a-new-version">Adding a new version</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.11</span>
+            <span>Desmoscript v1.12</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.11)</a>
+            <a href="../docs.html">Current reference (v1.12)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -75,7 +76,7 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.11)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.12)</a>
           </div>
         </header>
 
@@ -98,11 +99,12 @@
 <tr><td><code>v1.8/</code></td><td>v1.8</td><td><a href="v1.8.html">v1.8 reference</a></td><td>Adds live canvas aspect (<code>aspect = actual</code>); color definitions still do not create Desmos rows</td></tr>
 <tr><td><code>v1.9/</code></td><td>v1.9</td><td><a href="v1.9.html">v1.9 reference</a></td><td>Adds real Desmos color variables for color definitions, dynamic colors, blends, and edits; rejects <code>log</code> statements</td></tr>
 <tr><td><code>v1.10/</code></td><td>v1.10</td><td><a href="v1.10.html">v1.10 reference</a></td><td>Adds <code>log</code> statements, debug console values, and full variable reset; rejects <code>visible</code> and <code>draggable</code> plot styles</td></tr>
+<tr><td><code>v1.11/</code></td><td>v1.11</td><td><a href="v1.11.html">v1.11 reference</a></td><td>Adds <code>visible</code> and <code>draggable</code> styles and live visibility/dragging; rejects <code>action</code> blocks and <code>clickable</code>/<code>action</code> plot styles</td></tr>
 </tbody>
 </table>
 </div>
-<p>The current version (v1.11) reference is <a href="v1.11.html">v1.11 reference</a>.</p>
-<p>The current compiler (v1.11) lives in <code>../src/</code>. Do not edit the saved snapshots; they must keep compiling old programs the same way forever.</p>
+<p>The current version (v1.12) reference is <a href="v1.12.html">v1.12 reference</a>.</p>
+<p>The current compiler (v1.12) lives in <code>../src/</code>. Do not edit the saved snapshots; they must keep compiling old programs the same way forever.</p>
 </section>
 <section class="docs-section" id="loading-an-old-program">
 <h2>Loading an old program</h2>
@@ -110,7 +112,7 @@
 <pre class="docs-code"><code># desmoscript v1.2
 let ocean = rgb(45, 112, 179)
 plot y = sin(x) with color = ocean</code></pre>
-<p>The compiler reads the comment and uses the matching saved compiler. v1.11 adds plot <code>visible</code> and point <code>draggable</code> styles, including live visibility and dragging from variables; v1.10 and older reject those styles. v1.10 adds <code>log</code> statements, the playground debug console, live logged values, and full variable reset on recompile or reset; v1.9 and older reject <code>log</code> statements. v1.9 makes color definitions real Desmos color variables; v1.8 and older keep colors compile-time only and do not emit color rows. v1.8 adds <code>aspect = actual</code> so grid bounds can follow the live graph canvas aspect; v1.7 and older reject <code>aspect = actual</code>. v1.7 adds matrices and vectors with indexing, editing, arithmetic, and matrix built-ins; v1.6 and older reject matrix/vector syntax. v1.6 adds <code>grid { ... }</code> and dynamic colors that can change from tick loops; v1.5 and older reject grid blocks and dynamic tick loop color/grid updates. v1.5 adds <code>.length</code> and <code>.len</code> on lists; v1.4 and older reject those members. v1.4 reports <code>E_MEMBER</code> when <code>.x</code> or <code>.y</code> is used on a value that is not a point; v1.3 and older still compile such programs. You can also pick a version with:</p>
+<p>The compiler reads the comment and uses the matching saved compiler. v1.12 adds named <code>action</code> blocks and <code>clickable</code>/<code>action</code> plot styles for click updates; v1.11 and older reject those features. v1.11 adds plot <code>visible</code> and point <code>draggable</code> styles, including live visibility and dragging from variables; v1.10 and older reject those styles. v1.10 adds <code>log</code> statements, the playground debug console, live logged values, and full variable reset on recompile or reset; v1.9 and older reject <code>log</code> statements. v1.9 makes color definitions real Desmos color variables; v1.8 and older keep colors compile-time only and do not emit color rows. v1.8 adds <code>aspect = actual</code> so grid bounds can follow the live graph canvas aspect; v1.7 and older reject <code>aspect = actual</code>. v1.7 adds matrices and vectors with indexing, editing, arithmetic, and matrix built-ins; v1.6 and older reject matrix/vector syntax. v1.6 adds <code>grid { ... }</code> and dynamic colors that can change from tick loops; v1.5 and older reject grid blocks and dynamic tick loop color/grid updates. v1.5 adds <code>.length</code> and <code>.len</code> on lists; v1.4 and older reject those members. v1.4 reports <code>E_MEMBER</code> when <code>.x</code> or <code>.y</code> is used on a value that is not a point; v1.3 and older still compile such programs. You can also pick a version with:</p>
 <ul class="docs-list">
 <li>CLI: <code>node src/cli.js old.desmo --lang-version 1.2</code></li>
 <li>API: <code>compile(source, { version: '1.2' })</code></li>
@@ -131,7 +133,7 @@ plot y = sin(x) with color = ocean</code></pre>
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.11 · MIT License</span>
+          <span>Desmoscript v1.12 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

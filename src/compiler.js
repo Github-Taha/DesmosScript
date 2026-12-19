@@ -580,7 +580,11 @@ export class Compiler {
     this.updatedByTick = new Map();
     /** Public ticker description for the compiled result, or null when there is none. */
     this.ticker = null;
-    /** Names updated by any tick loop (pre-scanned so dynamic values are known early). */
+    /** Named click actions collected from `action` statements. */
+    this.actions = new Map();
+    this.actionNames = new Map();
+    this.actionList = [];
+    /** Names updated by any tick loop or click action (pre-scanned so dynamic values are known early). */
     this.tickUpdatedNames = new Set();
     this.tickUpdatedGridProps = new Set();
     /** Grid settings compiled from a `grid { ... }` statement. */
@@ -657,11 +661,12 @@ export class Compiler {
     if (name === 'dt') {
       this.error("'dt' is a ticker value, so it cannot be used as a name.", loc, 'E_NAME');
     }
+    const article = /^[aeiou]/i.test(what) ? 'an' : 'a';
     if (BUILTIN_CONSTANTS.has(name)) {
-      this.error(`'${name}' is built-in, so it cannot be used as a ${what}.`, loc, 'E_NAME');
+      this.error(`'${name}' is built-in, so it cannot be used as ${article} ${what}.`, loc, 'E_NAME');
     }
     if (RESERVED_BUILTIN_NAMES.has(name)) {
-      this.error(`'${name}' is built-in, so it cannot be used as a ${what}.`, loc, 'E_NAME');
+      this.error(`'${name}' is built-in, so it cannot be used as ${article} ${what}.`, loc, 'E_NAME');
     }
   }
 
@@ -679,19 +684,20 @@ export class Compiler {
       const prev = this.globals.get(name);
       this.error(`'${name}' is already defined on line ${prev.sourceLine}. Choose a different name.`, loc, 'E_NAME');
     }
+    if (this.actionNames.has(name)) {
+      this.error(`'${name}' is already an action name on line ${this.actionNames.get(name)}. Choose a different name.`, loc, 'E_NAME');
+    }
   }
 
   // ------------------------------------------------------------- statements
 
   scanTickUpdates(ast) {
     for (const stmt of ast.statements) {
-      if (stmt.type !== 'TickStmt') continue;
+      if (stmt.type !== 'TickStmt' && stmt.type !== 'ActionStmt') continue;
       for (const inner of stmt.body) {
-        if (inner.type === 'UpdateStmt') {
+        if (inner.type === 'UpdateStmt' || inner.type === 'IndexAssignStmt') {
           this.tickUpdatedNames.add(inner.name);
-        } else if (inner.type === 'IndexAssignStmt') {
-          this.tickUpdatedNames.add(inner.name);
-        } else if (inner.type === 'GridUpdateStmt') {
+        } else if (stmt.type === 'TickStmt' && inner.type === 'GridUpdateStmt') {
           const canonical = normalizeGridKey(inner.property);
           if (canonical) this.tickUpdatedGridProps.add(canonical);
         }
@@ -706,6 +712,7 @@ export class Compiler {
       else if (stmt.type === 'FnStmt') this.compileFn(stmt);
       else if (stmt.type === 'PlotStmt') this.compilePlot(stmt);
       else if (stmt.type === 'TickStmt') this.compileTick(stmt);
+      else if (stmt.type === 'ActionStmt') this.compileAction(stmt);
       else if (stmt.type === 'GridStmt') this.compileGrid(stmt);
       else if (stmt.type === 'IndexAssignStmt') this.compileTopIndexAssign(stmt);
       else if (stmt.type === 'LogStmt') {
@@ -1967,6 +1974,263 @@ export class Compiler {
     });
   }
 
+  compileAction(stmt) {
+    const name = stmt.name;
+    this.checkNameFormat(name, stmt.nameLoc, 'action name');
+    if (name === 'x' || name === 'y') {
+      this.error(`'${name}' is reserved for the graph axes. Choose another action name.`, stmt.nameLoc, 'E_NAME');
+    }
+    this.checkNotReserved(name, stmt.nameLoc, 'action name');
+    if (this.globals.has(name)) {
+      const prev = this.globals.get(name);
+      this.error(`'${name}' is already defined on line ${prev.sourceLine}. Choose a different action name.`, stmt.nameLoc, 'E_NAME');
+    }
+    if (this.actionNames.has(name)) {
+      this.error(`Action '${name}' is already defined on line ${this.actionNames.get(name)}. Choose a different name.`, stmt.nameLoc, 'E_NAME');
+    }
+    this.actionNames.set(name, stmt.loc.line);
+
+    const actionCtx = {
+      env: null,
+      allowGraphVars: false,
+      inFunction: false,
+      inTick: true,
+      inAction: true,
+      tickLocals: new Map(),
+      tickState: new Map(),
+      tickColorState: new Map(),
+      gridState: new Map(),
+    };
+    const touched = [];
+    const seenTouched = new Set();
+
+    for (const inner of stmt.body) {
+      if (inner.type === 'LetStmt') {
+        this.checkNameFormat(inner.name, inner.nameLoc, 'local variable name');
+        this.checkNotReserved(inner.name, inner.nameLoc, 'local variable name');
+        if (this.globals.has(inner.name)) {
+          this.error(
+            `'${inner.name}' is already a top-level name. Use '${inner.name} = ...' to update it, or choose a different local name.`,
+            inner.nameLoc,
+            'E_NAME',
+          );
+        }
+        if (actionCtx.tickLocals.has(inner.name)) {
+          this.error(`Local '${inner.name}' is already defined in this action.`, inner.nameLoc, 'E_NAME');
+        }
+        const value = this.resolveExpr(inner.value, actionCtx);
+        actionCtx.tickLocals.set(inner.name, value);
+        continue;
+      }
+
+      if (inner.type === 'LogStmt') {
+        this.compileLog(inner, actionCtx);
+        continue;
+      }
+
+      if (inner.type === 'GridUpdateStmt') {
+        this.error(
+          'Grid settings cannot be updated inside an action. Update a numeric variable in the action, then use that variable in the grid.',
+          inner.loc,
+          'E_GRID',
+        );
+      }
+
+      if (inner.type === 'IndexAssignStmt') {
+        this.checkNameFormat(inner.name, inner.nameLoc, 'variable name');
+        if (inner.name === 'dt') {
+          this.error("'dt' is a ticker value, so it cannot be used as a name.", inner.nameLoc, 'E_NAME');
+        }
+        if (BUILTIN_CONSTANTS.has(inner.name) || RESERVED_BUILTIN_NAMES.has(inner.name)) {
+          this.error(`'${inner.name}' is built-in, so it cannot be updated.`, inner.nameLoc, 'E_NAME');
+        }
+        let targetShape;
+        let targetDims;
+        let base;
+        let local = false;
+        if (actionCtx.tickLocals.has(inner.name)) {
+          const current = actionCtx.tickLocals.get(inner.name);
+          if (!isMatrixLike(current.shape) || !current.dims) {
+            this.error(
+              `'${inner.name}' is ${shapeLabel(current.shape, current.dims)}, so its elements cannot be edited. Only matrices and vectors can be edited by index.`,
+              inner.nameLoc,
+              'E_MATRIX',
+            );
+          }
+          targetShape = current.shape;
+          targetDims = current.dims;
+          base = current;
+          local = true;
+        } else {
+          const symbol = this.globals.get(inner.name);
+          if (!symbol) {
+            this.error(
+              `Cannot edit an element of '${inner.name}' because it is not a top-level variable. Define it first with 'let ${inner.name} = ...'.`,
+              inner.nameLoc,
+              'E_UNDEFINED',
+            );
+          }
+          if (symbol.kind === 'fn') {
+            this.error(`'${inner.name}' is a function, so its elements cannot be edited.`, inner.nameLoc, 'E_MATRIX');
+          }
+          if (symbol.kind === 'color') {
+            this.error(`'${inner.name}' is a color, so its elements cannot be edited by index.`, inner.nameLoc, 'E_MATRIX');
+          }
+          if (!isMatrixLike(symbol.shape)) {
+            this.error(
+              `'${inner.name}' is ${shapeLabel(symbol.shape, symbol.dims)}, so its elements cannot be edited. Only matrices and vectors can be edited by index.`,
+              inner.nameLoc,
+              'E_MATRIX',
+            );
+          }
+          if (!symbol.dims) {
+            this.error(
+              `'${inner.name}' has no known size, so its elements cannot be edited. Define it from a matrix literal or vector(...).`,
+              inner.nameLoc,
+              'E_MATRIX',
+            );
+          }
+          targetShape = symbol.shape;
+          targetDims = symbol.dims;
+          base = actionCtx.tickState.get(inner.name) || this.matrixVarNode(symbol, inner.loc);
+        }
+        if (targetShape === 'matrix' && !inner.index2) {
+          this.error(
+            `'${inner.name}' is a matrix, so editing an element needs a row and column: ${inner.name}[row, col] = value.`,
+            inner.loc,
+            'E_MATRIX',
+          );
+        }
+        if (targetShape === 'vector' && inner.index2) {
+          this.error(
+            `'${inner.name}' is a vector, so it has one index: ${inner.name}[i] = value.`,
+            inner.loc,
+            'E_MATRIX',
+          );
+        }
+        const rowIndex = this.resolveMatrixIndex(
+          inner.index,
+          actionCtx,
+          targetShape === 'vector' ? 'Vector index' : 'Row index',
+        );
+        const colIndex = inner.index2
+          ? this.resolveMatrixIndex(inner.index2, actionCtx, 'Column index')
+          : null;
+        const value = this.resolveExpr(inner.value, actionCtx);
+        this.checkCellValue(value, inner.value.loc ?? inner.loc);
+        const updated = this.buildEditedMatrix(
+          base,
+          targetShape,
+          targetDims,
+          rowIndex,
+          colIndex,
+          value,
+          inner.loc,
+        );
+        if (local) {
+          actionCtx.tickLocals.set(inner.name, updated);
+          continue;
+        }
+        actionCtx.tickState.set(inner.name, updated);
+        if (!seenTouched.has(inner.name)) {
+          seenTouched.add(inner.name);
+          touched.push(inner.name);
+        }
+        continue;
+      }
+
+      if (inner.type !== 'UpdateStmt') {
+        this.error(`Unknown statement '${inner.type}' inside an action.`, inner.loc);
+      }
+
+      this.checkNameFormat(inner.name, inner.nameLoc, 'variable name');
+      if (inner.name === 'dt') {
+        this.error("'dt' is a ticker value, so it cannot be used as a name.", inner.nameLoc, 'E_NAME');
+      }
+      if (BUILTIN_CONSTANTS.has(inner.name) || RESERVED_BUILTIN_NAMES.has(inner.name)) {
+        this.error(`'${inner.name}' is built-in, so it cannot be updated.`, inner.nameLoc, 'E_NAME');
+      }
+
+      if (actionCtx.tickLocals.has(inner.name)) {
+        const current = actionCtx.tickLocals.get(inner.name);
+        const value = this.resolveExpr(inner.value, { ...actionCtx, tickState: new Map(actionCtx.tickState) });
+        if (isMatrixLike(current.shape)) {
+          this.checkMatrixValueForVar(
+            { name: inner.name, shape: current.shape, dims: current.dims },
+            value,
+            inner.value.loc ?? inner.loc,
+            'assign',
+          );
+        }
+        actionCtx.tickLocals.set(inner.name, value);
+        continue;
+      }
+
+      const symbol = this.globals.get(inner.name);
+      if (!symbol) {
+        this.error(
+          `Cannot update '${inner.name}' because it is not a top-level variable. Define it first with 'let ${inner.name} = ...'.`,
+          inner.nameLoc,
+          'E_UNDEFINED',
+        );
+      }
+      if (symbol.kind === 'fn') {
+        this.error(`'${inner.name}' is a function, not a variable, so it cannot be updated.`, inner.nameLoc, 'E_NAME');
+      }
+      if (symbol.kind === 'color') {
+        this.error(
+          `Colors cannot be changed inside an action. Change a numeric variable and build the color from it instead.`,
+          inner.nameLoc,
+          'E_COLOR',
+        );
+      }
+
+      const value = this.resolveExpr(inner.value, actionCtx);
+      if (isMatrixLike(symbol.shape)) {
+        this.checkMatrixValueForVar(symbol, value, inner.value.loc ?? inner.loc, 'assign');
+      } else if (isMatrixLike(value.shape)) {
+        this.error(
+          `'${inner.name}' is ${shapeLabel(symbol.shape, symbol.dims)}, so it cannot be assigned ${shapeLabel(value.shape, value.dims)}.`,
+          inner.value.loc ?? inner.loc,
+          'E_MATRIX',
+        );
+      }
+      actionCtx.tickState.set(inner.name, value);
+      if (!seenTouched.has(inner.name)) {
+        seenTouched.add(inner.name);
+        touched.push(inner.name);
+      }
+    }
+
+    if (touched.length === 0) {
+      this.error(
+        `Action '${name}' needs at least one variable assignment, like 'a = a + 1'.`,
+        stmt.loc,
+        'E_ACTION',
+      );
+    }
+
+    const updates = [];
+    for (const varName of touched) {
+      updates.push({
+        name: varName,
+        desmos: this.globals.get(varName).desmos,
+        expr: actionCtx.tickState.get(varName),
+      });
+    }
+    const latex = updates
+      .map((update) => `${update.desmos}\\to ${this.emit(update.expr)}`)
+      .join(',');
+    const action = {
+      name,
+      sourceLine: stmt.loc.line,
+      updates: touched.slice(),
+      latex,
+    };
+    this.actions.set(name, action);
+    this.actionList.push(action);
+  }
+
   finalizeTicker() {
     if (this.tickLoops.length === 0) return;
     const intervals = this.tickLoops.map((loop) => loop.every).filter((value) => value !== null);
@@ -2423,6 +2687,8 @@ export class Compiler {
   resolvePlotStyle(options, ctx) {
     if (options.length === 0) return null;
     const style = {};
+    let clickableOption = null;
+    let actionOption = null;
     const duplicate = (canonical, option) => {
       this.error(`Plot style '${option.key}' is set more than once.`, option.keyLoc ?? option.value.loc, 'E_STYLE');
     };
@@ -2504,15 +2770,51 @@ export class Compiler {
           break;
         }
         case 'visible':
-        case 'draggable': {
+        case 'draggable':
+        case 'clickable': {
           const key = option.key;
           if (key in style || `${key}Dynamic` in style) duplicate(key, option);
+          if (key === 'clickable') clickableOption = option;
           this.applyBooleanStyle(style, key, option, ctx);
+          break;
+        }
+        case 'action': {
+          if ('action' in style) duplicate('action', option);
+          actionOption = option;
+          const value = option.value;
+          if (value.type !== 'Identifier') {
+            this.error(
+              "Plot style 'action' needs an action name, like action = bump.",
+              value.loc ?? loc,
+              'E_STYLE',
+            );
+          }
+          const action = this.actions.get(value.name);
+          if (!action) {
+            const hint = suggestName(value.name, [...this.actionNames.keys()]);
+            this.error(
+              `I don't know an action called '${value.name}'.${hint} Define actions with action ${value.name} { ... } before this plot.`,
+              value.loc ?? loc,
+              'E_STYLE',
+            );
+          }
+          style.action = action.name;
+          style.actionLatex = action.latex;
           break;
         }
         default:
           this.error(`Unknown plot style '${option.key}'.`, loc, 'E_STYLE');
       }
+    }
+    if (clickableOption && !actionOption) {
+      this.error(
+        "Plot style 'clickable' needs an action. Add action = <action name>.",
+        clickableOption.keyLoc ?? clickableOption.value.loc,
+        'E_STYLE',
+      );
+    }
+    if (actionOption && !clickableOption) {
+      style.clickable = true;
     }
     return style;
   }
@@ -3326,6 +3628,9 @@ export class Compiler {
         };
       }
       if (name === 'dt') {
+        if (ctx.inAction) {
+          this.error("Click actions do not have a time step, so 'dt' is only available inside a tick loop.", node.loc, 'E_NAME');
+        }
         return {
           type: 'Const',
           desmos: '\\operatorname{dt}',

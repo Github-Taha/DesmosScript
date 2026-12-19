@@ -10,6 +10,7 @@ import { compile as compileV17 } from '../versions/v1.7/index.js';
 import { compile as compileV18 } from '../versions/v1.8/index.js';
 import { compile as compileV19 } from '../versions/v1.9/index.js';
 import { compile as compileV110 } from '../versions/v1.10/index.js';
+import { compile as compileV111 } from '../versions/v1.11/index.js';
 
 /**
  * Every feature addition bumps the language version and saves a snapshot of
@@ -147,9 +148,20 @@ export const VERSIONS = [
       'Saved the v1.10 compiler snapshot.',
     ],
   },
+  {
+    version: '1.12',
+    label: 'v1.12',
+    title: 'Click actions',
+    summary: 'Run named actions and change variables when you click a plot.',
+    changes: [
+      'Added action name { ... } blocks that update variables on click, with in-order updates and local temporaries.',
+      'Added clickable and action plot styles to enable Desmos click actions on plots.',
+      'Saved the v1.11 compiler snapshot.',
+    ],
+  },
 ];
 
-export const CURRENT_VERSION = '1.11';
+export const CURRENT_VERSION = '1.12';
 export const SUPPORTED_VERSION_NUMBERS = VERSIONS.map((entry) => entry.version);
 const SUPPORTED_VERSION_SET = new Set(SUPPORTED_VERSION_NUMBERS);
 
@@ -252,6 +264,7 @@ export const LEGACY_COMPILERS = new Map([
   ['1.8', compileV18],
   ['1.9', compileV19],
   ['1.10', compileV110],
+  ['1.11', compileV111],
 ]);
 
 export function getLegacyCompiler(version) {

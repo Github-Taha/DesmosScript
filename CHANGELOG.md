@@ -3,6 +3,90 @@
 Desmoscript uses a language version (`vX.Y`). Every new language addition gets
 a new version, and the previous compiler is saved in `versions/`.
 
+## v1.17 — Shape blocks
+
+- Added top-level `shape name(parameters) { ... }` blocks that group several
+  `plot` statements into one reusable shape. Calling the shape as
+  `name(arguments)` emits every plot in order at that point, so a complex shape
+  can be drawn many times in different places without copying its plots.
+- Shape parameters can be numbers, lists, points, or colors. They work in plot
+  expressions, `where` and `for` clauses, plot styles, and colors; color
+  parameters stay linked to ticker color updates. Plot opacity, width, and point
+  size still require constant values at each call.
+- Shapes take zero or more parameters. Shape names share the top-level
+  namespace with variables, functions, actions, and update blocks. A wrong
+  argument count reports `E_ARITY`, and an unknown shape call reports `E_UPDATE`.
+- Added docstrings for `shape` blocks, with the signature and summary shown in
+  playground autocomplete and the function doc popup.
+- Saved the v1.16 compiler snapshot in `versions/v1.16/`.
+
+## v1.16 — Shorthand updates and better editor
+
+- Added `+=`, `-=`, `*=`, and `/=` shorthand updates. They work in tick loops,
+  actions, update blocks, whole-value matrix/vector edits, and element edits
+  such as `A[1, 2] += 1`. Each shorthand rewrites to `name = name op value` and
+  uses the value at that point in the update order.
+- Allowed plot `with`, `where`, and `for` clauses to start on a new line, and
+  allowed style options to continue on a new line after a comma. Semicolons
+  still end a statement explicitly.
+- Allowed empty `tick`, `action`, `update`, and `grid` blocks. An empty block
+  compiles to nothing and does not add a compile error or a Desmos row.
+- Improved playground syntax highlighting: keywords, variables, style
+  parameters (`fill`, `outline`, and so on), built-in functions, user functions,
+  and constants each have their own color. Unknown variables get a red wavy
+  underline.
+- Added docstrings for every built-in function, special form, color helper, and
+  constant. Built-in signatures and summaries appear in autocomplete and in the
+  editor's function doc popup, and the full reference is in `docs/builtins.md`.
+- Added custom function docstrings: put `#` or `//` comments directly above a
+  `fn` definition. The signature and summary appear in autocomplete and the
+  function doc popup. The same works for `action` and `update` blocks.
+- Saved the v1.15 compiler snapshot in `versions/v1.15/`.
+
+## v1.15 — Direct update calls
+
+- Added top-level `name()` calls for update blocks. Calling a block directly runs
+  its updates once, in order, and later statements use the updated values.
+- A direct call emits one `let`-style row for each updated variable with a fresh
+  Desmos name, like a top-level matrix or color edit. Statements before the call
+  keep the old values.
+- A top-level call cannot use `dt` or an `if condition then name()` guard. Guarded
+  calls remain available inside tick loops and actions.
+- Saved the v1.14 compiler snapshot in `versions/v1.14/`.
+
+## v1.14 — Update blocks
+
+- Added top-level `update name { ... }` blocks that group several variable
+  updates. Each block updates existing top-level numbers, lists, matrices, and
+  vectors in order, including element edits such as `A[1, 2] = value`.
+- Added `name()` calls inside `tick` loops and `action` blocks. A call expands
+  the block's assignments at that point, in order, and adds no Desmos rows of
+  its own.
+- Added guarded calls with `if condition then name()`. Each update applies only
+  when the condition is true at that point; otherwise variables keep their
+  current values. This compiles to native Desmos conditional update rules.
+- Added `E_UPDATE` errors for empty or invalid update blocks and unknown block
+  calls. Update blocks cannot call other update blocks and cannot update
+  colors or grid settings directly.
+- Added `update` to editor autocomplete and update block names as call
+  suggestions.
+- Saved the v1.13 compiler snapshot in `versions/v1.13/`.
+
+## v1.13 — Program names
+
+- Added a leading program name comment such as `# name: Heart Curve`.
+  Supported forms include `// name: ...`, `# program: ...`, and
+  `# desmoscript name: ...`; `=` can replace `:`, and matching quotes are
+  removed. The comment does not add a Desmos expression row.
+- Added `result.name` for the program name, or `null` when there is no name
+  comment, and added `name` to CLI `--json` output.
+- The playground **Export** button now saves named programs as `<name>.desmo`,
+  replacing characters that are not allowed in file names with `-`. The browser
+  tab title also shows the program name.
+- Old compilers ignore the name comment, so named programs still parse with
+  older saved compilers.
+- Saved the v1.12 compiler snapshot in `versions/v1.12/`.
+
 ## v1.12 — Click actions
 
 - Added top-level `action name { ... }` blocks. An action updates top-level

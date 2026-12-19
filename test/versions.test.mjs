@@ -11,6 +11,7 @@ import {
   CURRENT_VERSION,
   VERSIONS,
   detectVersionDirective,
+  detectProgramNameDirective,
   normalizeVersion,
   getLegacyCompiler,
 } from '../src/index.js';
@@ -28,20 +29,20 @@ function runCli(args, options = {}) {
 }
 
 test('versions: current version and saved compiler table', () => {
-  assert.equal(CURRENT_VERSION, '1.12');
+  assert.equal(CURRENT_VERSION, '1.17');
   assert.equal(VERSION, CURRENT_VERSION);
-  assert.deepEqual(VERSIONS.map((entry) => entry.version), ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12']);
-  for (const version of ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11']) {
+  assert.deepEqual(VERSIONS.map((entry) => entry.version), ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12', '1.13', '1.14', '1.15', '1.16', '1.17']);
+  for (const version of ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12', '1.13', '1.14', '1.15', '1.16']) {
     assert.equal(typeof getLegacyCompiler(version), 'function', version);
   }
-  assert.equal(getLegacyCompiler('1.12'), null);
+  assert.equal(getLegacyCompiler('1.17'), null);
   assert.equal(getLegacyCompiler('9.9'), null);
 });
 
 test('versions: compile result includes version and sourceVersion', () => {
   const plain = compile('let a = 1\nplot y = a * x');
   assert.equal(plain.ok, true);
-  assert.equal(plain.version, '1.12');
+  assert.equal(plain.version, '1.17');
   assert.equal(plain.sourceVersion, null);
 
   const pinned = compile('# desmoscript v1.4\nplot y = x');
@@ -75,9 +76,53 @@ test('versions: version comment forms and detection rules', () => {
 
   assert.equal(normalizeVersion('v1.2'), '1.2');
   assert.equal(normalizeVersion('1.2.9'), '1.2');
-  assert.equal(normalizeVersion('latest'), '1.12');
-  assert.equal(normalizeVersion('current'), '1.12');
+  assert.equal(normalizeVersion('latest'), '1.17');
+  assert.equal(normalizeVersion('current'), '1.17');
   assert.equal(normalizeVersion('nope'), null);
+});
+
+test('versions: program name comments name programs without adding rows', () => {
+  const forms = [
+    ['# name: Heart Curve', 'Heart Curve'],
+    ['// name: Heart Curve', 'Heart Curve'],
+    ['# program: Heart Curve', 'Heart Curve'],
+    ['# program name: Heart Curve', 'Heart Curve'],
+    ['# desmoscript name: Heart Curve', 'Heart Curve'],
+    ['# name = "Heart Curve"', 'Heart Curve'],
+    ["# name: 'Heart Curve'", 'Heart Curve'],
+  ];
+  for (const [comment, expected] of forms) {
+    const result = compile(`${comment}\nplot y = x`);
+    assert.equal(result.ok, true, comment);
+    assert.equal(result.name, expected, comment);
+    assert.equal(result.lines.length, 1, comment);
+  }
+
+  assert.equal(compile('plot y = x').name, null);
+  assert.equal(compile('let a = 1\n# name: Too Late\nplot y = x').name, null);
+  assert.equal(compile('# name:\nplot y = x').name, null);
+  assert.equal(detectProgramNameDirective('# name: Heart Curve').name, 'Heart Curve');
+  assert.equal(detectProgramNameDirective('plot y = x').name, null);
+
+  const versionFirst = compile('# desmoscript v1.15\n# name: Named\nplot y = x');
+  assert.equal(versionFirst.ok, true, versionFirst.error);
+  assert.equal(versionFirst.version, '1.15');
+  assert.equal(versionFirst.name, 'Named');
+
+  const nameFirst = compile('# name: Named\n# desmoscript v1.15\nplot y = x');
+  assert.equal(nameFirst.ok, true, nameFirst.error);
+  assert.equal(nameFirst.version, '1.15');
+  assert.equal(nameFirst.name, 'Named');
+
+  const oldVersion = compile('# desmoscript v1.12\n# name: Named\nplot y = x');
+  assert.equal(oldVersion.ok, true, oldVersion.error);
+  assert.equal(oldVersion.version, '1.12');
+  assert.equal(oldVersion.name, 'Named');
+  assert.equal(oldVersion.lines.length, 1);
+
+  const snapshot = getLegacyCompiler('1.12')('# name: Named\nplot y = x');
+  assert.equal(snapshot.ok, true, snapshot.error);
+  assert.equal(snapshot.lines.length, 1);
 });
 
 test('versions: saved compilers keep old language behavior', () => {
@@ -242,7 +287,7 @@ test('versions: saved compilers keep old language behavior', () => {
   assert.match(clickInV111.error, /Expected/);
 
   const clickInV112 = compile(
-    'let a = 0\naction bump { a = a + 1 }\nplot (2, 3) with clickable = true, action = bump',
+    '# desmoscript v1.12\nlet a = 0\naction bump { a = a + 1 }\nplot (2, 3) with clickable = true, action = bump',
   );
   assert.equal(clickInV112.ok, true, clickInV112.error);
   assert.equal(clickInV112.version, '1.12');
@@ -259,6 +304,66 @@ test('versions: saved compilers keep old language behavior', () => {
   );
   assert.equal(gridColorTickInV15.ok, false);
   assert.equal(gridColorTickInV15.version, '1.5');
+
+  const updateBlocksInV113 = compile(
+    '# desmoscript v1.13\nlet a = 0\nupdate reset { a = 1 }\ntick auto { reset() }',
+  );
+  assert.equal(updateBlocksInV113.ok, false);
+  assert.equal(updateBlocksInV113.version, '1.13');
+
+  const updateBlocksInV114 = compile(
+    '# desmoscript v1.14\nlet a = 0\nupdate reset { a = 1 }\ntick auto { reset() }',
+  );
+  assert.equal(updateBlocksInV114.ok, true, updateBlocksInV114.error);
+  assert.equal(updateBlocksInV114.version, '1.14');
+  assert.equal(updateBlocksInV114.ticker.handlerLatex, String.raw`a\to 1`);
+
+  const directCallInV114 = compile(
+    '# desmoscript v1.14\nlet a = 0\nupdate reset { a = 1 }\nreset()',
+  );
+  assert.equal(directCallInV114.ok, false);
+  assert.equal(directCallInV114.version, '1.14');
+
+  const directCallInV115 = compile(
+    '# desmoscript v1.15\nlet a = 0\nupdate reset { a = 1 }\nreset()',
+  );
+  assert.equal(directCallInV115.ok, true, directCallInV115.error);
+  assert.equal(directCallInV115.version, '1.15');
+  assert.match(directCallInV115.text, /a_\{2\}=1/);
+
+  const compoundInV115 = compile('# desmoscript v1.15\nlet a = 0\ntick auto { a += 1 }');
+  assert.equal(compoundInV115.ok, false);
+  assert.equal(compoundInV115.version, '1.15');
+
+  const compoundInV116 = compile('let a = 0\ntick auto { a += 1 }');
+  assert.equal(compoundInV116.ok, true, compoundInV116.error);
+  assert.equal(compoundInV116.version, '1.17');
+  assert.equal(compoundInV116.ticker.handlerLatex, String.raw`a\to a+1`);
+
+  const emptyTickInV115 = compile('# desmoscript v1.15\ntick auto { }');
+  assert.equal(emptyTickInV115.ok, false);
+  assert.equal(emptyTickInV115.version, '1.15');
+
+  const emptyTickInV116 = compile('tick auto { }');
+  assert.equal(emptyTickInV116.ok, true, emptyTickInV116.error);
+  assert.deepEqual(emptyTickInV116.lines, []);
+
+  const multilineStyleInV115 = compile('# desmoscript v1.15\nplot y = x\n  with fill = 0.2');
+  assert.equal(multilineStyleInV115.ok, false);
+  assert.equal(multilineStyleInV115.version, '1.15');
+
+  const multilineStyleInV116 = compile('plot y = x\n  with fill = 0.2');
+  assert.equal(multilineStyleInV116.ok, true, multilineStyleInV116.error);
+  assert.equal(multilineStyleInV116.lines[0].style.fillOpacity, 0.2);
+
+  const shapeInV116 = compile('# desmoscript v1.16\nshape s(x) { plot y = x }\ns(1)');
+  assert.equal(shapeInV116.ok, false);
+  assert.equal(shapeInV116.version, '1.16');
+
+  const shapeInV117 = compile('shape s(a) { plot y = a * x }\ns(2)');
+  assert.equal(shapeInV117.ok, true, shapeInV117.error);
+  assert.equal(shapeInV117.version, '1.17');
+  assert.deepEqual(shapeInV117.lines.map((line) => line.latex), ['y=2\\cdot x']);
 });
 
 test('versions: explicit option overrides a directive and unknown versions fail', () => {
@@ -277,7 +382,7 @@ test('versions: explicit option overrides a directive and unknown versions fail'
   assert.equal(badDirective.errors[0].code, 'E_VERSION');
   assert.equal(badDirective.errors[0].line, 1);
   assert.equal(badDirective.errors[0].col, 1);
-  assert.match(badDirective.error, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10, 1\.11, 1\.12/);
+  assert.match(badDirective.error, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10, 1\.11, 1\.12, 1\.13, 1\.14, 1\.15, 1\.16/);
 
   const badOption = compile('let a = 1', { version: '9.9' });
   assert.equal(badOption.ok, false);
@@ -350,7 +455,7 @@ test('versions: CLI selects versions from comments, flags, and JSON output', () 
   const unknown = runCli(['-'], { input: '# desmoscript v9.9\nlet a = 1\n' });
   assert.equal(unknown.status, 1);
   assert.match(unknown.stderr, /Unknown Desmoscript version '9\.9'/);
-  assert.match(unknown.stderr, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10, 1\.11, 1\.12/);
+  assert.match(unknown.stderr, /Available versions: 1\.0, 1\.1, 1\.2, 1\.3, 1\.4, 1\.5, 1\.6, 1\.7, 1\.8, 1\.9, 1\.10, 1\.11, 1\.12, 1\.13, 1\.14, 1\.15, 1\.16/);
 
   const help = runCli(['--help']);
   assert.match(help.stdout, /--lang-version/);

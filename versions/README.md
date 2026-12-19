@@ -16,10 +16,15 @@ Each folder here is a complete, self-contained snapshot of an old compiler:
 | `v1.9/` | v1.9 | [v1.9 reference](../docs/versions/v1.9.md) | Adds real Desmos color variables for color definitions, dynamic colors, blends, and edits; rejects `log` statements |
 | `v1.10/` | v1.10 | [v1.10 reference](../docs/versions/v1.10.md) | Adds `log` statements, debug console values, and full variable reset; rejects `visible` and `draggable` plot styles |
 | `v1.11/` | v1.11 | [v1.11 reference](../docs/versions/v1.11.md) | Adds `visible` and `draggable` styles and live visibility/dragging; rejects `action` blocks and `clickable`/`action` plot styles |
+| `v1.12/` | v1.12 | [v1.12 reference](../docs/versions/v1.12.md) | Adds click `action` blocks and `clickable`/`action` plot styles; treats `# name:` comments as ordinary comments |
+| `v1.13/` | v1.13 | [v1.13 reference](../docs/versions/v1.13.md) | Adds program name comments and named exports; rejects `update` blocks and `name()` update calls |
+| `v1.14/` | v1.14 | [v1.14 reference](../docs/versions/v1.14.md) | Adds `update` blocks and `name()` calls in tick loops and actions; rejects direct top-level `name()` calls |
+| `v1.15/` | v1.15 | [v1.15 reference](../docs/versions/v1.15.md) | Adds direct top-level `name()` update calls that run a block once |
+| `v1.16/` | v1.16 | [v1.16 reference](../docs/versions/v1.16.md) | Adds shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, and function docstrings; rejects `shape` blocks |
 
-The current version (v1.12) reference is [v1.12 reference](../docs/versions/v1.12.md).
+The current version (v1.17) reference is [v1.17 reference](../docs/versions/v1.17.md).
 
-The current compiler (v1.12) lives in `../src/`. Do not edit the saved snapshots;
+The current compiler (v1.17) lives in `../src/`. Do not edit the saved snapshots;
 they must keep compiling old programs the same way forever.
 
 ## Loading an old program
@@ -32,7 +37,17 @@ let ocean = rgb(45, 112, 179)
 plot y = sin(x) with color = ocean
 ```
 
-The compiler reads the comment and uses the matching saved compiler. v1.12
+The compiler reads the comment and uses the matching saved compiler. v1.17 adds
+`shape` blocks for reusable groups of plots with parameters; v1.16 and older
+reject `shape` blocks. v1.16 adds
+shorthand updates (`+=`, `-=`, `*=`, `/=`), multiline plot clauses, empty blocks,
+and richer editor highlighting and function docs; v1.15 and older reject those
+language features. v1.16 also keeps direct top-level `name()` update calls.
+v1.15 adds direct top-level `name()` calls that run an update block once; v1.14 and older
+reject those calls. v1.14 adds multi-variable `update` blocks and `name()` calls
+inside tick loops and actions, with guarded calls like
+`if condition then name()`; v1.13 and older reject those features. v1.13 adds program name comments such as `# name: My Program`
+for named exports; older compilers treat the comment as an ordinary comment. v1.12
 adds named `action` blocks and `clickable`/`action` plot styles for click
 updates; v1.11 and older reject those features. v1.11
 adds plot `visible` and point `draggable` styles, including live visibility and

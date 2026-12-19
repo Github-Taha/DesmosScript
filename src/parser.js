@@ -2,6 +2,12 @@ import { DesmoError } from './errors.js';
 import { tokenize } from './lexer.js';
 
 const COMPARISON_OPS = new Set(['==', '!=', '<', '<=', '>', '>=']);
+const COMPOUND_ASSIGN_OPS = new Map([
+  ['ADD_ASSIGN', '+'],
+  ['SUB_ASSIGN', '-'],
+  ['MUL_ASSIGN', '*'],
+  ['DIV_ASSIGN', '/'],
+]);
 
 function locOf(token) {
   return { line: token.line, col: token.col };
@@ -69,6 +75,66 @@ export class Parser {
     while (this.at('NEWLINE')) this.consume();
   }
 
+  skipNLBeforePlotClause() {
+    let j = 0;
+    while (this.peek(j).type === 'NEWLINE') j++;
+    const tok = this.peek(j);
+    if (tok.type === 'FOR' || tok.type === 'WHERE' || (tok.type === 'IDENT' && tok.value === 'with')) {
+      this.skipNL();
+      return true;
+    }
+    return false;
+  }
+
+  isSimpleAssignAhead(offset = 1) {
+    const type = this.peek(offset).type;
+    return type === 'ASSIGN' || COMPOUND_ASSIGN_OPS.has(type);
+  }
+
+  parseAssignedValue(targetTok) {
+    const opTok = this.consume();
+    this.skipNL();
+    const right = this.parseExpr();
+    if (opTok.type === 'ASSIGN') return right;
+    return {
+      type: 'Binary',
+      op: COMPOUND_ASSIGN_OPS.get(opTok.type),
+      left: { type: 'Identifier', name: targetTok.value, loc: locOf(targetTok) },
+      right,
+      loc: locOf(opTok),
+    };
+  }
+
+  parseIndexedAssignedValue(targetTok, indexed) {
+    if (this.at('EQ')) {
+      this.error(this.peek(), "'==' compares values. Use '=' to edit an element.");
+    }
+    if (this.at('ASSIGN')) {
+      this.consume();
+      this.skipNL();
+      return this.parseExpr();
+    }
+    if (COMPOUND_ASSIGN_OPS.has(this.peek().type)) {
+      const opTok = this.consume();
+      this.skipNL();
+      const right = this.parseExpr();
+      return {
+        type: 'Binary',
+        op: COMPOUND_ASSIGN_OPS.get(opTok.type),
+        left: {
+          type: 'Index',
+          target: { type: 'Identifier', name: indexed.name, loc: indexed.nameLoc },
+          index: indexed.index,
+          index2: indexed.index2,
+          loc: locOf(targetTok),
+        },
+        right,
+        loc: locOf(opTok),
+      };
+    }
+    this.expect('ASSIGN', `Expected '=' after '${targetTok.value}[...]'.`);
+  }
+
   // ------------------------------------------------------------- statements
 
   parseProgram() {
@@ -95,6 +161,10 @@ export class Parser {
       this.consume();
       return this.parseFn(tok);
     }
+    if (tok.type === 'SHAPE') {
+      this.consume();
+      return this.parseShape(tok);
+    }
     if (tok.type === 'PLOT') {
       this.consume();
       return this.parsePlot(tok);
@@ -106,6 +176,10 @@ export class Parser {
     if (tok.type === 'ACTION') {
       this.consume();
       return this.parseAction(tok);
+    }
+    if (tok.type === 'UPDATE') {
+      this.consume();
+      return this.parseUpdateBlock(tok);
     }
     if (tok.type === 'IDENT' && tok.value === 'grid') {
       this.consume();
@@ -124,12 +198,7 @@ export class Parser {
     if (tok.type === 'IDENT' && this.peek(1).type === 'LBRACKET') {
       this.consume();
       const target = this.parseIndexTarget(tok);
-      if (this.at('EQ')) {
-        this.error(this.peek(), "'==' compares values. Use '=' to edit an element.");
-      }
-      this.expect('ASSIGN', `Expected '=' after '${tok.value}[...]'.`);
-      this.skipNL();
-      const value = this.parseExpr();
+      const value = this.parseIndexedAssignedValue(tok, target);
       return {
         type: 'IndexAssignStmt',
         name: target.name,
@@ -143,13 +212,28 @@ export class Parser {
     if (tok.type === 'IDENT' && this.peek(1).type === 'ASSIGN') {
       return this.parseLet(tok, true);
     }
+    if (tok.type === 'IDENT' && COMPOUND_ASSIGN_OPS.has(this.peek(1).type)) {
+      const nameTok = this.consume();
+      const value = this.parseAssignedValue(nameTok);
+      return {
+        type: 'LetStmt',
+        name: nameTok.value,
+        nameLoc: locOf(nameTok),
+        value,
+        bare: true,
+        loc: locOf(tok),
+      };
+    }
     if (tok.type === 'IDENT' && this.peek(1).type === 'EQ') {
       this.error(tok, "'==' compares values. To bind a value at the top level, use 'let name = value' or 'name = value'.");
     }
-    if (tok.type === 'IDENT') {
-      this.error(tok, `Expected 'let', 'fn', 'plot', 'tick', 'action', 'grid', 'log', or '=' after '${tok.value}'.`);
+    if (tok.type === 'IDENT' && this.peek(1).type === 'LPAREN') {
+      return this.parseCallStatement(null, tok, true);
     }
-    this.error(tok, `Expected a statement ('let', 'fn', 'plot', 'tick', 'action', 'grid', or 'log'), found ${describeToken(tok)}.`);
+    if (tok.type === 'IDENT') {
+      this.error(tok, `Expected 'let', 'fn', 'shape', 'plot', 'tick', 'action', 'update', 'grid', 'log', or '=' after '${tok.value}'.`);
+    }
+    this.error(tok, `Expected a statement ('let', 'fn', 'shape', 'plot', 'tick', 'action', 'update', 'grid', or 'log'), found ${describeToken(tok)}.`);
   }
 
   /** 'log' starts a debug statement unless it is an assignment or index target. */
@@ -341,6 +425,57 @@ export class Parser {
     this.error(tok, `Expected '=' or '{' after the parameters of '${nameTok.value}', found ${describeToken(tok)}.`);
   }
 
+  parseShape(startTok) {
+    const nameTok = this.expect('IDENT', "Expected a shape name after 'shape'.");
+    this.expect('LPAREN', `Expected '(' after shape name '${nameTok.value}'.`);
+    const params = [];
+    this.skipNL();
+    if (!this.at('RPAREN')) {
+      for (;;) {
+        const p = this.expect('IDENT', 'Expected a shape parameter name.');
+        params.push({ name: p.value, loc: locOf(p) });
+        this.skipNL();
+        if (this.match('COMMA')) {
+          this.skipNL();
+          if (this.at('RPAREN')) this.error(this.peek(), 'Trailing comma in shape parameter list.');
+          continue;
+        }
+        break;
+      }
+    }
+    this.expect('RPAREN', "Expected ')' after the shape parameter list.");
+    this.skipNL();
+    this.expect('LBRACE', `Expected '{' after shape name '${nameTok.value}'.`);
+    const body = [];
+    this.skipSeparators();
+    while (!this.at('RBRACE')) {
+      if (this.at('EOF')) {
+        this.error(startTok, `Unclosed block for shape '${nameTok.value}'. Expected '}'.`);
+      }
+      if (!this.at('PLOT')) {
+        this.error(this.peek(), "Inside a shape block, use plot statements like 'plot y = ...'.");
+      }
+      const plotTok = this.consume();
+      body.push(this.parsePlot(plotTok));
+      if (!this.at('NEWLINE') && !this.at('SEMI') && !this.at('RBRACE') && !this.at('EOF')) {
+        this.error(
+          this.peek(),
+          `Expected a newline, ';', or '}' after the plot in shape '${nameTok.value}'.`,
+        );
+      }
+      this.skipSeparators();
+    }
+    this.expect('RBRACE', `Expected '}' to close shape '${nameTok.value}'.`);
+    return {
+      type: 'ShapeStmt',
+      name: nameTok.value,
+      nameLoc: locOf(nameTok),
+      params,
+      body,
+      loc: locOf(startTok),
+    };
+  }
+
   parseTick(startTok) {
     // Header: tick [name] [auto] [every <time>] [delay <time>] { ... }
     const OPTION_WORDS = new Set(['auto', 'every', 'delay']);
@@ -391,6 +526,10 @@ export class Parser {
       } else if (this.at('IDENT') && this.peek().value === 'log' && this.isLogStatementStart()) {
         const logTok = this.consume();
         body.push(this.parseLog(logTok));
+      } else if (this.at('IF')) {
+        body.push(this.parseGuardedCallStatement());
+      } else if (this.at('IDENT') && this.peek(1).type === 'LPAREN') {
+        body.push(this.parseCallStatement());
       } else if (
         this.at('IDENT') &&
         this.peek().value === 'grid' &&
@@ -414,12 +553,7 @@ export class Parser {
       } else if (this.at('IDENT') && this.peek(1).type === 'LBRACKET') {
         const target = this.consume();
         const indexed = this.parseIndexTarget(target);
-        if (this.at('EQ')) {
-          this.error(this.peek(), "'==' compares values. Use '=' to edit an element.");
-        }
-        this.expect('ASSIGN', `Expected '=' after '${target.value}[...]'.`);
-        this.skipNL();
-        const value = this.parseExpr();
+        const value = this.parseIndexedAssignedValue(target, indexed);
         body.push({
           type: 'IndexAssignStmt',
           name: indexed.name,
@@ -429,11 +563,9 @@ export class Parser {
           value,
           loc: locOf(target),
         });
-      } else if (this.at('IDENT') && this.peek(1).type === 'ASSIGN') {
+      } else if (this.at('IDENT') && this.isSimpleAssignAhead()) {
         const target = this.consume();
-        this.consume();
-        this.skipNL();
-        const value = this.parseExpr();
+        const value = this.parseAssignedValue(target);
         body.push({
           type: 'UpdateStmt',
           name: target.value,
@@ -448,7 +580,7 @@ export class Parser {
       } else {
         this.error(
           this.peek(),
-          "Inside a tick loop, use 'name = value' to update a variable, 'let name = value' for a temporary, or 'log value' to debug.",
+          "Inside a tick loop, use 'name = value' to update a variable, 'let name = value' for a temporary, 'log value' to debug, or 'name()' to call an update block.",
         );
       }
       if (!this.at('NEWLINE') && !this.at('SEMI') && !this.at('RBRACE') && !this.at('EOF')) {
@@ -489,6 +621,10 @@ export class Parser {
       } else if (this.at('IDENT') && this.peek().value === 'log' && this.isLogStatementStart()) {
         const logTok = this.consume();
         body.push(this.parseLog(logTok));
+      } else if (this.at('IF')) {
+        body.push(this.parseGuardedCallStatement());
+      } else if (this.at('IDENT') && this.peek(1).type === 'LPAREN') {
+        body.push(this.parseCallStatement());
       } else if (
         this.at('IDENT') &&
         this.peek().value === 'grid' &&
@@ -512,12 +648,7 @@ export class Parser {
       } else if (this.at('IDENT') && this.peek(1).type === 'LBRACKET') {
         const target = this.consume();
         const indexed = this.parseIndexTarget(target);
-        if (this.at('EQ')) {
-          this.error(this.peek(), "'==' compares values. Use '=' to edit an element.");
-        }
-        this.expect('ASSIGN', `Expected '=' after '${target.value}[...]'.`);
-        this.skipNL();
-        const value = this.parseExpr();
+        const value = this.parseIndexedAssignedValue(target, indexed);
         body.push({
           type: 'IndexAssignStmt',
           name: indexed.name,
@@ -527,11 +658,9 @@ export class Parser {
           value,
           loc: locOf(target),
         });
-      } else if (this.at('IDENT') && this.peek(1).type === 'ASSIGN') {
+      } else if (this.at('IDENT') && this.isSimpleAssignAhead()) {
         const target = this.consume();
-        this.consume();
-        this.skipNL();
-        const value = this.parseExpr();
+        const value = this.parseAssignedValue(target);
         body.push({
           type: 'UpdateStmt',
           name: target.value,
@@ -546,7 +675,7 @@ export class Parser {
       } else {
         this.error(
           this.peek(),
-          "Inside an action, use 'name = value' to update a variable, 'let name = value' for a temporary, or 'log value' to debug.",
+          "Inside an action, use 'name = value' to update a variable, 'let name = value' for a temporary, 'log value' to debug, or 'name()' to call an update block.",
         );
       }
       if (!this.at('NEWLINE') && !this.at('SEMI') && !this.at('RBRACE') && !this.at('EOF')) {
@@ -564,6 +693,130 @@ export class Parser {
       nameLoc: locOf(nameTok),
       body,
       loc: locOf(startTok),
+    };
+  }
+
+  parseUpdateBlock(startTok) {
+    const nameTok = this.expect('IDENT', "Expected an update block name after 'update'.");
+    this.skipNL();
+    this.expect('LBRACE', `Expected '{' after update block name '${nameTok.value}'.`);
+    const body = [];
+    this.skipSeparators();
+    while (!this.at('RBRACE')) {
+      if (this.at('EOF')) {
+        this.error(startTok, "Unclosed update block. Expected '}'.");
+      }
+      if (this.at('LET')) {
+        this.error(
+          this.peek(),
+          "Update blocks only contain variable updates like 'a = a + 1'; local 'let' values are not supported.",
+        );
+      } else if (this.at('IDENT') && this.peek(1).type === 'LBRACKET') {
+        const target = this.consume();
+        const indexed = this.parseIndexTarget(target);
+        const value = this.parseIndexedAssignedValue(target, indexed);
+        body.push({
+          type: 'IndexAssignStmt',
+          name: indexed.name,
+          nameLoc: indexed.nameLoc,
+          index: indexed.index,
+          index2: indexed.index2,
+          value,
+          loc: locOf(target),
+        });
+      } else if (this.at('IDENT') && this.isSimpleAssignAhead()) {
+        const target = this.consume();
+        const value = this.parseAssignedValue(target);
+        body.push({
+          type: 'UpdateStmt',
+          name: target.value,
+          nameLoc: locOf(target),
+          value,
+          loc: locOf(target),
+        });
+      } else if (this.at('IDENT') && this.peek(1).type === 'LPAREN') {
+        this.error(this.peek(), "Update blocks cannot call other update blocks. Put all updates in this block.");
+      } else if (this.at('IDENT') && this.peek(1).type === 'EQ') {
+        this.error(this.peek(), "'==' compares values. Use '=' to update a variable inside an update block.");
+      } else if (this.at('RETURN')) {
+        this.error(this.peek(), "'return' can only be used inside a function block.");
+      } else {
+        this.error(
+          this.peek(),
+          "Inside an update block, use 'name = value' to update a variable. Colors, grid settings, local lets, and logs are not allowed in update blocks.",
+        );
+      }
+      if (!this.at('NEWLINE') && !this.at('SEMI') && !this.at('RBRACE') && !this.at('EOF')) {
+        this.error(
+          this.peek(),
+          `Expected a newline, ';', or '}' after the update block statement, found ${describeToken(this.peek())}.`,
+        );
+      }
+      this.skipSeparators();
+    }
+    this.expect('RBRACE', "Expected '}' to close the update block.");
+    return {
+      type: 'UpdateBlockStmt',
+      name: nameTok.value,
+      nameLoc: locOf(nameTok),
+      body,
+      loc: locOf(startTok),
+    };
+  }
+
+  parseGuardedCallStatement() {
+    const ifTok = this.consume();
+    this.skipNL();
+    const guard = this.parseExpr();
+    this.skipNL();
+    if (!this.at('THEN')) {
+      this.error(
+        this.peek(),
+        `Expected 'then' after the condition of 'if', found ${describeToken(this.peek())}. For one variable, write 'name = if condition then value else oldValue'.`,
+      );
+    }
+    this.consume();
+    this.skipNL();
+    if (!(this.at('IDENT') && this.peek(1).type === 'LPAREN')) {
+      this.error(
+        this.peek(),
+        "After 'then' in a conditional update, call an update block like reset(). For one variable, write 'name = if condition then value else oldValue'.",
+      );
+    }
+    return this.parseCallStatement(guard, ifTok);
+  }
+
+  parseCallStatement(guard = null, startTok = null, allowArgs = false) {
+    const nameTok = this.expect('IDENT', "Expected an update block or shape name to call.");
+    this.expect('LPAREN', `Expected '(' after '${nameTok.value}' to call it.`);
+    this.skipNL();
+    const args = [];
+    if (!this.at('RPAREN')) {
+      if (!allowArgs) {
+        this.error(
+          this.peek(),
+          `Update blocks do not take arguments. Call '${nameTok.value}' with empty parentheses, like ${nameTok.value}().`,
+        );
+      }
+      for (;;) {
+        args.push(this.parseExpr());
+        this.skipNL();
+        if (this.match('COMMA')) {
+          this.skipNL();
+          if (this.at('RPAREN')) this.error(this.peek(), "Expected an argument after ','.");
+          continue;
+        }
+        break;
+      }
+    }
+    this.expect('RPAREN', `Expected ')' after the arguments to '${nameTok.value}'.`);
+    return {
+      type: 'CallStmt',
+      name: nameTok.value,
+      nameLoc: locOf(nameTok),
+      guard,
+      args,
+      loc: locOf(startTok || nameTok),
     };
   }
 
@@ -604,6 +857,7 @@ export class Parser {
     const fors = [];
     let where = null;
     for (;;) {
+      this.skipNLBeforePlotClause();
       if (this.at('FOR')) {
         if (where) this.error(this.peek(), "A plot cannot use both 'where' and 'for'.");
         this.consume();
@@ -628,6 +882,7 @@ export class Parser {
       }
     }
 
+    this.skipNLBeforePlotClause();
     let style = [];
     if (this.at('IDENT') && this.peek().value === 'with') {
       const withTok = this.consume();
@@ -671,7 +926,8 @@ export class Parser {
       const value = this.parseExpr();
       options.push({ key: keyTok.value, keyLoc: locOf(keyTok), value });
       if (this.match('COMMA')) {
-        if (this.at('EOF') || this.at('NEWLINE') || this.at('SEMI')) {
+        this.skipNL();
+        if (this.at('EOF') || this.at('SEMI')) {
           this.error(this.peek(), "Expected another style option after ','.");
         }
         continue;

@@ -106,6 +106,7 @@ function main(argv) {
           ok: true,
           version: result.version,
           sourceVersion: result.sourceVersion,
+          name: result.name ?? null,
           lines: result.lines,
           symbols: result.symbols,
           text: result.text,

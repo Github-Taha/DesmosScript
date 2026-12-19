@@ -1,8 +1,8 @@
 # Desmoscript Language Reference
 
-This is the complete reference for Desmoscript v1.12. For a quick tour and setup instructions, see the [README](../README.md).
+This is the complete reference for Desmoscript v1.17. For a quick tour and setup instructions, see the [README](../README.md).
 
-Desmoscript v1.12 adds click actions: `action name { ... }` blocks and the `clickable` and `action` plot styles, so clicking a plot can update variables and trigger calculations. It keeps plot visibility and dragging, debug logging, real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.11; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
+Desmoscript v1.17 adds `shape` blocks: reusable groups of plots that take parameters and can be drawn many times in different places without copying their plots. It keeps shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, function and shape docstrings, direct top-level update calls, update blocks (`update name { ... }`), guarded calls with `if condition then name()`, program names, click actions, plot visibility and dragging, debug logging, real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.16; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
 
 ## 1. Programs
 
@@ -10,14 +10,24 @@ A Desmoscript program is a sequence of top-level statements:
 
 - **Variables**: `let name = expression`, or the shorthand `name = expression`.
 - **Functions**: `fn name(parameters) = expression` or a block-bodied form with `let` and `return`.
+- **Shapes**: `shape name(parameters) { plot ...; plot ... }` blocks that group reusable plots; call the shape as `name(arguments)` to draw them.
 - **Plots**: `plot ...` statements that become Desmos expressions.
 - **Grid**: a `grid { ... }` block that sets viewport bounds, zoom, aspect ratio, grid lines, axes, and arrows.
 - **Tickers**: `tick ... { ... }` event loops that reassign variables on each tick.
+- **Click actions**: `action name { ... }` blocks that update variables when a clickable plot is clicked.
+- **Update blocks**: `update name { ... }` blocks that group variable updates and run when called with `name()` at the top level (once), inside a tick loop, or inside an action.
 - **Debug logs**: `log value` statements that show values in the playground debug console and the CLI.
+- **Program name**: a leading comment such as `# name: My Program` names the program and sets the exported file name.
 
-Each top-level `let`, color definition, function, and `plot` compiles to **one Desmos expression**, except that a block function may emit additional helper expressions immediately before itself. `log` statements do not add Desmos expression rows. Color definitions become real Desmos color variables such as `c=\operatorname{rgb}\left(3,2,1\right)`. A `tick` loop adds update rules to the Desmos ticker, may add timer variable rows, and adds one `ticker` output row with the combined handler LaTeX. A `grid` block does not add a Desmos equation row; it compiles to `result.grid` and hidden helper expressions (when needed) that the playground applies to the live graph. The order of generated expressions matches the order of the source.
+Each top-level `let`, color definition, function, and `plot` compiles to **one Desmos expression**, except that a block function may emit additional helper expressions immediately before itself. A `shape` definition adds no Desmos rows; each call adds one expression for every plot inside the shape. `log` statements and program name comments do not add Desmos expression rows. Color definitions become real Desmos color variables such as `c=\operatorname{rgb}\left(3,2,1\right)`. A `tick` loop adds update rules to the Desmos ticker, may add timer variable rows, and adds one `ticker` output row with the combined handler LaTeX. A `grid` block does not add a Desmos equation row; it compiles to `result.grid` and hidden helper expressions (when needed) that the playground applies to the live graph. The order of generated expressions matches the order of the source. A direct top-level `name()` update call emits one `let`-style expression for each variable it updates, and later statements use the new value.
 
-Statements are separated by newlines or semicolons (`;`). Expressions may span multiple lines inside parentheses, brackets, or after a binary operator; `if`, `then`, and `else` may also be placed on separate lines.
+Statements are separated by newlines or semicolons (`;`). Put a semicolon at the end of a line when you want to declare the end of a statement explicitly. Expressions may span multiple lines inside parentheses, brackets, or after a binary operator; `if`, `then`, and `else` may also be placed on separate lines. Plot `with`, `where`, and `for` clauses can also start on a new line:
+
+```desmos
+let a = 1;
+plot y = a * x
+  with fill = 0.2, outline = 0.8
+```
 
 ```desmos
 let a = 1; let b = 2
@@ -43,11 +53,25 @@ fn choose(n) = if n > 0
    span lines. */
 ```
 
-Comments are ignored by the compiler and never appear in the output. A comment at the very top of a program can select a language version (see [Versions](#versions)).
+Comments are ignored by the compiler and never appear in the output. A comment at the very top of a program can select a language version or name the program (see [Versions](#versions) and [Naming a program](#naming-a-program)).
+
+### Naming a program
+
+Put a name comment at the top of the program, before the first statement:
+
+```desmos
+# name: Heart Curve
+let a = 1
+plot y = a * x^2
+```
+
+The supported forms are `# name: My Program`, `// name: My Program`, `# program: My Program`, and `# desmoscript name: My Program`. `=` also works in place of `:`, and matching quotes around the name are removed. The name does not add a Desmos expression row. `result.name` is the name string, or `null` when the program has no name comment.
+
+In the playground, **Export** saves a named program as `<name>.desmo`. Characters that are not allowed in file names become `-`, and spaces are kept. The browser tab title also shows the program name. The CLI `--json` output includes `name`. Old compilers treat the name comment as an ordinary comment, so the program still parses.
 
 ### Versions
 
-The current language version is **v1.12**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
+The current language version is **v1.17**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
 
 ```desmos
 # desmoscript v1.2
@@ -80,10 +104,15 @@ You can also choose a version by hand:
 | v1.10 | [v1.10.md](versions/v1.10.md) | Debug logging with `log` statements, the playground debug console, live logged values, and saved v1.9 compiler. |
 | v1.11 | [v1.11.md](versions/v1.11.md) | Plot styles `visible` and `draggable` for lines and points, live visibility and dragging from variables, and saved v1.10 compiler. |
 | v1.12 | [v1.12.md](versions/v1.12.md) | Named `action` blocks and `clickable`/`action` plot styles for click updates, plus saved v1.11 compiler. |
+| v1.13 | [v1.13.md](versions/v1.13.md) | Program name comments (`# name: My Program`), `result.name`, and named `.desmo` exports, plus saved v1.12 compiler. |
+| v1.14 | [v1.14.md](versions/v1.14.md) | Multi-variable `update` blocks, `name()` calls in tick loops and actions, guarded calls with `if condition then name()`, and `E_UPDATE` errors, plus saved v1.13 compiler. |
+| v1.15 | [v1.15.md](versions/v1.15.md) | Direct top-level `name()` update calls that run an update block once, plus saved v1.14 compiler. |
+| v1.16 | [v1.16.md](versions/v1.16.md) | `+=`/`-=`/`*=`/`/=` shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, and function docstrings, plus saved v1.15 compiler. |
+| v1.17 | [v1.17.md](versions/v1.17.md) | `shape` blocks for reusable groups of plots with parameters, shape docstrings, and saved v1.16 compiler. |
 
 ### Identifiers and keywords
 
-Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `plot`, `tick`, `action`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names. The ticker value `dt` is reserved too. At the start of a statement, `log` begins a debug log; inside an expression, `log(x)` is still the base-10 logarithm.
+Identifiers start with an ASCII letter and may contain letters, digits, and underscores (`totalDistance`, `max_speed`, `x1`). Names are case-sensitive. Reserved keywords — `let`, `fn`, `shape`, `plot`, `tick`, `action`, `update`, `where`, `for`, `in`, `if`, `then`, `else`, `and`, `or`, `not`, `true`, `false`, `return` — cannot be used as names. The ticker value `dt` is reserved too. At the start of a statement, `log` begins a debug log; inside an expression, `log(x)` is still the base-10 logarithm.
 
 Top-level names must be defined **before** they are used; there is no forward referencing. `x` and `y` are reserved for graph axes (see [Plots](#9-plots)). Built-in function and constant names are reserved too.
 
@@ -126,7 +155,7 @@ speed = 5          # same as: let speed = 5
 
 Top-level variables can be re-used anywhere later in the program, including inside function bodies and plots. In Desmos they appear as sliders/values, so you can drag them.
 
-A top-level name may only be defined once. Redefining it reports an error with the line of the first definition. To change a numeric variable's value over time, define it once and update it in a `tick` loop or a click `action` (see [section 12](#12-ticker-loops-and-live-variables)). Color variables can be edited with a bare assignment at the top level or inside a tick loop, for example `accent = darken(accent, 0.2)` (see [Plot styles and colors](#plot-styles-and-colors)). Matrices and vectors can be edited with a bare assignment or an element assignment such as `A[1, 2] = 5` (see [Matrices and vectors](#10-matrices-and-vectors)).
+A top-level name may only be defined once. Redefining it reports an error with the line of the first definition. To change a numeric variable's value over time, define it once and update it in a `tick` loop or a click `action` (see [section 12](#12-ticker-loops-and-live-variables)). Color variables can be edited with a bare assignment at the top level or inside a tick loop, for example `accent = darken(accent, 0.2)` (see [Plot styles and colors](#plot-styles-and-colors)). Matrices and vectors can be edited with a bare assignment or an element assignment such as `A[1, 2] = 5` (see [Matrices and vectors](#10-matrices-and-vectors)). An update block can also be called directly at the top level with `name()` to run its updates once, like a top-level edit (see [Update blocks](#update-blocks)).
 
 ## 4. Functions
 
@@ -157,6 +186,19 @@ Desmos functions cannot call themselves, so use `prod` for products, `sum` for t
 fn factorial(n) = prod(k, k, 1, n)
 fn triangle(n) = sum(k, k, 1, n)
 ```
+
+### Function docstrings
+
+Put a comment directly above a `fn` definition to give it a docstring. The playground shows the signature and docstring in autocomplete and when the cursor is inside a call:
+
+```desmos
+# Area of a circle with radius r.
+fn circleArea(r) = pi * r^2
+
+plot y = circleArea(2)
+```
+
+Both `#` and `//` comments work. A blank line ends the docstring. Doc comments are ordinary comments for the compiler, so old compilers ignore them. The same comment convention works for `shape`, `action`, and `update` blocks. Built-in functions also have signatures and summaries; see the [built-in reference](builtins.md).
 
 ### Block functions
 
@@ -206,6 +248,36 @@ Helper functions are internal: they do not appear in the public `symbols` table,
 
 Parameters may shadow top-level names; when that would collide in Desmos, the local scope gets a suffixed Desmos name (`s_{speed2}`) so the global stays untouched.
 
+### Shape functions
+
+Use a `shape` block to draw the same group of plots many times in different places. A shape takes zero or more parameters and contains one or more `plot` statements. Calling the shape emits every plot in the block at that point, with the arguments filled in.
+
+```desmos
+# A ring with a center point.
+shape ring(cx, cy, r, tone) {
+  plot (cx + r * cos(t), cy + r * sin(t)) for t in 0..2*pi
+  plot (cx, cy) with color = tone
+}
+
+let red = rgb(255, 0, 0)
+ring(0, 0, 2, red)
+ring(4, 1, 1, red)
+```
+
+The shape definition adds no Desmos rows. Each call adds the shape's plots in order, keeping their styles, `where` restrictions, and `for` clauses. This example draws two rings and two center points.
+
+Rules for a shape:
+
+- The syntax is `shape name(parameters) { ... }`. Its body contains zero or more `plot` statements; other statements are not allowed inside a shape.
+- Shapes can take zero or more parameters. Parameters can be numbers, lists, points, or colors, and they can be used in plot expressions, `where` conditions, `for` loops, and plot styles.
+- Arguments are positional and the count is checked. Call a shape at the top level as `name(arguments)`.
+- Define the shape before the first call. Shape names are unique and cannot reuse a variable, function, action, update block, or built-in name.
+- A zero-parameter shape is called as `name()`. A shape and an update block cannot share a name, so the call is never ambiguous.
+- Shape parameters may shadow top-level variables and the graph axes inside the body, like function parameters. Use names such as `cx` and `cy` to keep `x` and `y` as graph axes in plots.
+- Plot colors may come from a parameter, including a color that changes in a tick loop. Plot opacity, width, and point size must be fixed numbers, so a parameter used there must be a constant at the call.
+- A shape cannot be called from a tick loop or action, and a shape body cannot call another shape. Use ordinary `fn` functions for reusable math inside plots.
+- A comment directly above `shape` is a docstring, like a `fn` docstring. Autocomplete and the function doc popup show the shape signature and summary.
+
 ## 5. Operators
 
 ### Arithmetic
@@ -221,6 +293,23 @@ Parameters may shadow top-level names; when that would collide in Desmos, the lo
 `^` binds tighter than unary minus, so `-x^2` means `-(x^2)`, while `(-x)^2` squares the negation. The exponent may itself be unary: `2^-x` compiles to `2^{-x}`. Powers are right-associative: `2^3^2` means `2^(3^2)`. Multiplication must always be written explicitly with `*`.
 
 For matrices and vectors, `+` and `-` use matching sizes, `*` follows matrix multiplication (or scalar scaling when one side is a number), `/` divides by a number, and `^` raises a square matrix to an integer power (`A^-1` is the inverse). See [Matrices and vectors](#10-matrices-and-vectors).
+
+### Shorthand updates
+
+Use `+=`, `-=`, `*=`, and `/=` to update a variable without repeating its name. `a += b` means `a = a + b`, and the other shorthands work the same way with `-`, `*`, and `/`.
+
+```desmos
+let angle = 0
+
+tick spin auto every 50 ms {
+  angle += dt / 1000
+}
+
+let A = [[1, 2], [3, 4]]
+A[1, 2] *= 3
+```
+
+The shorthands work in tick loops, actions, update blocks, and matrix or vector element edits. They also work for whole-value matrix/vector edits at the top level. The right-hand expression uses the variable's current value at that point, so earlier updates in the same block are visible.
 
 ### Comparisons and logic
 
@@ -502,6 +591,7 @@ plot (2, 1) with clickable = true, action = addLike
 | `clickable` | — | `true`, `false`, or a boolean expression | `clickableInfo.enabled` |
 | `action` | — | Name of an `action` defined earlier | `clickableInfo.latex` |
 
+- The `with` clause can start on the next line after the plot expression, and options can continue on the next line after a comma. The same applies to `where` and `for` clauses. Use a semicolon when you want to end the statement explicitly.
 - Options are separated by commas. The `=` is optional: `with fill 0.2, outline 0.8` works.
 - Opacity, width, and point size values must be fixed numbers or constant expressions, such as literals, `pi`, or a top-level `let` with a constant value. They are captured when the program compiles.
 - A color cannot be used in a math expression or inside a function.
@@ -743,7 +833,7 @@ tick zoomIn auto every 100 ms {
 }
 ```
 
-- Only one `grid` block is allowed.
+- An empty `grid { }` block is allowed and does nothing. Only one non-empty `grid` block is allowed.
 - A grid setting can be updated by only one tick loop.
 - Direct grid updates compile to hidden Desmos variables stored in `result.grid.helpers`. The playground adds those rows as hidden expressions and watches them so the viewport moves on every tick.
 - Grid settings use the direct-update value. Use `grid.zoom`, `grid.left`, and so on inside the tick loop to read the current setting.
@@ -779,6 +869,8 @@ tick [name] [options] {
   variable = expression          # update a top-level numeric variable
   colorVariable = expression     # update a top-level color variable
   grid.setting = expression      # update a grid setting
+  name()                         # call an update block
+  if condition then name()       # guarded call, only runs when condition is true
   log value                      # optional debug output, see section 13
 }
 ```
@@ -801,6 +893,7 @@ The loop name is optional. Named loops give clearer errors and timer names; unna
 - A color variable can be reassigned in a tick loop; its right-hand side runs with the other updates in order. A color assignment cannot use its own previous value (for example `accent = darken(accent, 0.2)` in a tick loop reports `E_COLOR`). Use a numeric variable for the changing value and build the color from it.
 - A grid setting can be updated with `grid.left = ...`, `grid.zoom = ...`, and so on after a `grid` block. Each grid setting can be updated by only one tick loop. The ticker updates a hidden Desmos variable for that setting, and the playground moves the grid live.
 - A variable can control a plot's `visible` or `draggable` style. When a tick loop changes that variable, the playground shows, hides, locks, or unlocks the plot live.
+- An empty `tick` block is allowed and does nothing; it adds no ticker row. Use `a += 1` as a shorthand for `a = a + 1`.
 - `let` inside a tick body creates a temporary used only by the rest of that loop body. Temporaries are inlined and are not exported to Desmos.
 - `dt` is available inside tick loops. It is the time in milliseconds since the last tick (a Desmos ticker variable). It is not available outside a tick loop.
 - `log` statements are allowed inside a tick loop body. They do not change the ticker update rules; they show the current live value in the playground debug console and the CLI.
@@ -859,6 +952,8 @@ The action name follows `action`, and the body is a `{ ... }` block like a tick 
 action name {
   let temporary = expression     # optional local helper
   variable = expression          # update a top-level numeric variable
+  name()                         # call an update block
+  if condition then name()       # guarded call, only runs when condition is true
   log value                      # optional debug output, see section 13
 }
 ```
@@ -872,8 +967,74 @@ Rules:
 - `log` statements are allowed inside an action. They show the current live value in the playground debug console and the CLI.
 - Actions can update numbers, lists, matrices, and vectors, including element edits such as `A[1, 2] = value`. They cannot update colors or grid settings directly. Update a numeric variable and build the color or grid setting from it instead.
 - `dt` is not available inside an action; click actions have no time step.
+- An empty `action` block is allowed and does nothing when called. Actions support `+=`, `-=`, `*=`, and `/=` shorthand updates.
 - A plot's `clickable` style accepts a boolean expression, including variables changed by a tick loop or another action. The playground enables or disables clicking live.
 - Actions do not add Desmos equation rows. The compiled result includes an `actions` array with `{ name, sourceLine, updates, latex }`. Attached plots include `style.action` and `style.actionLatex`; the playground sends the rule to Desmos as the expression's native click action. Copying the LaTeX equations copies only the equations, not the click rules. In CLI output, `--json` includes `actions`, and plain output prints a one-line action hint on stderr.
+
+### Update blocks
+
+An `update` block groups several variable updates under one name. Define it at the top level, then call it with `name()` at the top level (runs once), inside a `tick` loop, or inside an `action`:
+
+```desmos
+let pressed = 0
+let elapsed = 0
+let result = 0
+
+action press {
+  pressed = 1
+  elapsed = 0
+}
+
+update release {
+  result = 1
+  pressed = 0
+  elapsed = 0
+}
+
+tick waiter auto every 50 ms {
+  elapsed = if pressed > 0 then elapsed + dt else 0
+  if pressed > 0 and elapsed >= 1000 then release()
+}
+
+plot (2, 1) with clickable = true, action = press
+```
+
+The update block name follows `update`, and the body is a `{ ... }` block of variable updates:
+
+```desmos
+update name {
+  variable = expression
+  matrix[row, col] = expression   # optional element edit
+}
+```
+
+Call a block directly at the top level to run its updates once:
+
+```desmos
+let a = 0
+let b = 0
+
+update setValues {
+  a = 1
+  b = 2
+}
+
+setValues()
+plot (a, b)
+```
+
+A direct top-level call updates the variables for later statements, like a top-level matrix or color edit. It emits one `let` row per updated variable with a fresh Desmos name, so `a` and `b` above become `a_{2}=1` and `b_{2}=2`, and the plot uses the new names. Statements before the call keep the old values. Put a top-level call before plots, tick loops, and actions that should use the updated values.
+
+Rules:
+
+- An empty `update` block is allowed; calling it does nothing. Update blocks support `+=`, `-=`, `*=`, and `/=` shorthand updates, including element edits such as `A[1, 2] += 1`.
+- Define an update block **before** any call to it. Update block names are unique and cannot reuse a variable, function, or action name.
+- A call is written `name()` with empty parentheses. Update blocks take no arguments. Calls are allowed at the top level, inside a `tick` loop, or inside an `action`, but not inside another update block. A top-level call cannot use `dt` or an `if condition then name()` guard.
+- Calling a block runs its assignments **in order**, as if they were written at the call site. Earlier assignments are visible to later assignments in the block, and the caller's earlier folded updates are visible to the block.
+- A guarded call uses `if condition then name()` inside a `tick` loop or an action. It runs the block's updates only when `condition` is true at that point; otherwise every variable in the block keeps its current value. The condition is evaluated once, before the block's updates. This compiles to conditional Desmos update rules, such as `a\to \left\{condition: value, a\right\}`.
+- Blocks can update top-level numbers, lists, matrices, and vectors that were defined earlier. Colors, grid settings, local `let` values, and `log` are not allowed inside an update block.
+- An update block can be called from several tick loops and actions and more than once in the same body. The usual rule still applies: each variable can be updated by only one tick loop. Called from an action, an update block cannot use `dt`; called from a tick loop, it can.
+- Update blocks do not add ticker or click rules of their own. A direct top-level call adds one `let` row per updated variable. Inside tick loops and actions their assignments become ordinary Desmos update rules; the compiled `ticker` and `actions` metadata list the variables they update.
 
 ## 13. Debug logging
 
@@ -907,6 +1068,8 @@ Each log entry has `name` (the source label), `kind` (`number`, `list`, `point`,
 ## 14. Built-in functions and constants
 
 Built-ins cannot be redefined as variables, functions, or parameters. Aliases are listed next to their canonical name.
+
+Every built-in has a signature and a short docstring. The playground shows them in autocomplete and when the cursor is inside a call. See the [built-in reference](builtins.md) for the full list with summaries.
 
 ### Trigonometry
 
@@ -1033,7 +1196,7 @@ Error codes include:
 | `E_PARSE` | Syntax error (missing `then`/`else`, unclosed block, trailing comma, etc.). |
 | `E_NAME` | Invalid or reserved name, duplicate definition, repeated parameter, `x`/`y` misuse. |
 | `E_UNDEFINED` | Unknown variable or function; includes "Did you mean …?" suggestions. |
-| `E_ARITY` | Wrong number of arguments, zero-parameter function, bad `sum`/`prod` shape. |
+| `E_ARITY` | Wrong number of arguments, zero-parameter function, bad `sum`/`prod` shape, or wrong shape call argument count. |
 | `E_CALL` | Calling a non-function, or using a function without calling it. |
 | `E_RECURSION` | A function calls itself. |
 | `E_ARG` | Invalid argument (for example, `sum`'s index is not a variable name). |
@@ -1044,6 +1207,7 @@ Error codes include:
 | `E_PLOT` | Invalid plot form (graphing `!=`, invalid `for` placement, too many continuous intervals). |
 | `E_TICK` | Invalid tick loop (no assignments, or a variable/grid setting updated by more than one tick loop). |
 | `E_ACTION` | Invalid click action (no variable assignments). |
+| `E_UPDATE` | Invalid update block (no variable assignments, wrong body) or unknown update block or shape call. |
 | `E_COLOR` | Color misuse (used in math, created inside a function, reading channels of a dynamic color, or a tick loop using its own previous color value). |
 | `E_GRID` | Grid misuse (duplicate grid block, missing/invalid bounds or zoom/aspect, invalid option value, reading before the grid block, or an invalid grid update). |
 | `E_STYLE` | Invalid plot style value or duplicate style option. |
@@ -1059,10 +1223,12 @@ Desmoscript intentionally targets **2D Desmos** and stays within what Desmos exp
 - **Ticker loops need an initial value.** A variable must be defined with `let` before a `tick` loop can update it, and only one tick loop may update a given variable. Desmos has one ticker per graph, so multiple loops share one ticker and longer intervals are timed with generated timer variables.
 - **Click actions need an initial value and a plot to click.** A variable must be defined with `let` before an `action` updates it. Attach an action with `clickable = true, action = name`. Actions cannot update colors or grid settings directly or use `dt`; change a numeric variable and use it for the color or grid.
 - **Click actions run in the playground.** The playground uses the Desmos expression clickable property for the live graph. Copied LaTeX expressions do not include click rules, so the full Desmos calculator needs its own click action configured, or use the playground.
+- **Update blocks are shared update lists, not functions.** An update block has no parameters and no return value. Define it before calling it. Call it at the top level to run it once, or from a tick loop or an action to run it on each tick or click. It updates the same top-level variables every time it runs; use `if condition then name()` inside a tick loop or action to run it only under a condition.
 - **No implicit multiplication.** Write `2 * x`, `a * b`, etc. `2x` is a syntax error.
-- **`x` and `y` are reserved** for graph axes at top level. Inside functions and blocks, use them as parameter/local names if you like; inside plots they always refer to the graph axes. `t` is not reserved.
-- **No forward references.** Define variables and functions before using them.
-- **Top-level names are unique.** You cannot redefine `a` on a later line. Update numeric variables inside a `tick` loop or click `action`, or edit a color variable with a bare assignment (`accent = darken(accent, 0.2)`). Matrix and vector variables are the exception: edit them with `A = ...` or `A[row, col] = value` (same size), at the top level, in a tick loop, or in an action.
+- **`x` and `y` are reserved** for graph axes at top level. Inside functions and blocks, use them as parameter/local names if you like; inside plots they refer to the graph axes unless a shape parameter with that name shadows them. `t` is not reserved.
+- **No forward references.** Define variables, functions, and shapes before using them.
+- **Top-level names are unique.** You cannot redefine `a` on a later line, and a shape, function, action, or update block cannot reuse another top-level name. Update numeric variables inside a `tick` loop, click `action`, or `update` block, or edit a color variable with a bare assignment (`accent = darken(accent, 0.2)`). Matrix and vector variables are the exception: edit them with `A = ...` or `A[row, col] = value` (same size), at the top level, in a tick loop, or in an action.
+- **Shapes are compile-time templates.** Each call expands to the shape's plots with its arguments substituted. Shapes add no Desmos functions or rows of their own, cannot be called from a tick loop or action, and cannot contain statements other than `plot`.
 - **Opacity, width, and point size are compile-time values.** Changing a tick-loop or action variable does not change a plot's opacity or size. Plot colors can be dynamic: a color built from changing variables updates its plot color through the playground. Color definitions are real Desmos color variables and are included when you copy LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not. Choose the color variable in Desmos's color menu for each plot.
 - **One `grid` block.** A grid block must appear before the code that reads or updates it. Bounds need both sides, `zoom` and numeric `aspect` must be positive, and each grid setting can be updated by only one tick loop. `aspect = actual` uses the live graph canvas aspect and makes `grid.aspect` read-only. The CLI uses `1` as the initial actual aspect because it has no canvas. Expressions cannot set the viewport in the full Desmos calculator; the playground applies `grid` to the live graph.
 - **List filters** cannot use `!=` or `not`; rewrite them with equivalent comparisons.

@@ -81,6 +81,19 @@ test('cli: --json prints structured output', () => {
   assert.equal(payload.symbols.squares.kind, 'let');
 });
 
+test('cli: program names are included in --json output', () => {
+  const result = runCli(['-', '--json'], { input: '# name: Heart Curve\nplot y = x\n' });
+  assert.equal(result.status, 0, result.stderr);
+  const payload = JSON.parse(result.stdout);
+  assert.equal(payload.ok, true);
+  assert.equal(payload.name, 'Heart Curve');
+  assert.equal(payload.lines.length, 1);
+
+  const unnamed = runCli(['-', '--json'], { input: 'plot y = x\n' });
+  assert.equal(unnamed.status, 0, unnamed.stderr);
+  assert.equal(JSON.parse(unnamed.stdout).name, null);
+});
+
 test('cli: ticker programs print LaTeX and expose ticker metadata in --json', () => {
   const source = 'let a = 0\ntick auto every 100 ms { a = a + 1 }\n';
   const expectedLines = ['a=0', String.raw`a\to a+1`];

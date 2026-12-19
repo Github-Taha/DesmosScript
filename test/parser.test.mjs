@@ -274,6 +274,44 @@ test('parse: bare assignment is marked separately from let', () => {
   assert.equal(stmts[1].name, 'a');
 });
 
+test('parse: compound assignment shorthands', () => {
+  const ops = { '+=': '+', '-=': '-', '*=': '*', '/=': '/' };
+  for (const [token, op] of Object.entries(ops)) {
+    const top = parse(`let a = 1\na ${token} 2`).statements[1];
+    assert.equal(top.type, 'LetStmt');
+    assert.equal(top.bare, true);
+    assert.equal(top.value.type, 'Binary');
+    assert.equal(top.value.op, op);
+    assert.equal(top.value.left.type, 'Identifier');
+    assert.equal(top.value.left.name, 'a');
+  }
+  const tick = firstStmt('tick auto { a += 1; b -= 2; c *= 3; d /= 4 }');
+  assert.deepEqual(tick.body.map((item) => item.value.op), ['+', '-', '*', '/']);
+  const action = firstStmt('action press { a += 1 }');
+  assert.equal(action.body[0].value.op, '+');
+  const block = firstStmt('update reset { a -= 1; A[1, 2] *= 2 }');
+  assert.equal(block.body[0].value.op, '-');
+  assert.equal(block.body[1].value.type, 'Binary');
+  assert.equal(block.body[1].value.left.type, 'Index');
+  assert.equal(block.body[1].value.left.target.name, 'A');
+});
+
+test('parse: multiline plot clauses and explicit semicolon endings', () => {
+  const stmts = parse(
+    'let c = rgb(1, 2, 3)\nplot y = x\n  with color = c,\n    fill = 0.2\nplot y = sin(x)\n  where x > 0\n  with outline = 0.5',
+  ).statements;
+  assert.equal(stmts.length, 3);
+  assert.equal(stmts[1].type, 'PlotStmt');
+  assert.deepEqual(stmts[1].style.map((item) => item.key), ['color', 'fill']);
+  assert.equal(stmts[2].where.type, 'Compare');
+  assert.equal(stmts[2].style[0].key, 'outline');
+
+  const ended = parse('plot y = x;\nplot y = x^2').statements;
+  assert.equal(ended.length, 2);
+  assert.equal(ended[0].type, 'PlotStmt');
+  assert.equal(ended[1].type, 'PlotStmt');
+});
+
 test('parse: bad plot style clauses are rejected', () => {
   assert.match(parseError('plot y = x with nope = 1').message, /Unknown plot style/);
   assert.match(parseError('plot y = x with fill = 0.2,').message, /Expected another style option/);
@@ -364,6 +402,96 @@ test('parse: action syntax errors', () => {
     ['action bump { a == 1 }', /'==' compares values/],
     ['action bump { return 1 }', /'return' can only be used inside a function block/],
     ['action bump { fn f(x) = x }', /Inside an action/],
+  ];
+  for (const [source, pattern] of cases) {
+    const err = parseError(source);
+    assert.match(err.message, pattern, source);
+    assert.ok(err.line >= 1 && err.col >= 1, source);
+  }
+});
+
+test('parse: update blocks and update block calls', () => {
+  const block = firstStmt('update reset {\n  a = 0\n  A[1, 2] = 5\n}');
+  assert.equal(block.type, 'UpdateBlockStmt');
+  assert.equal(block.name, 'reset');
+  assert.deepEqual(block.body.map((b) => b.type), ['UpdateStmt', 'IndexAssignStmt']);
+  assert.equal(block.body[0].name, 'a');
+
+  const tick = firstStmt(
+    'tick auto {\n  reset()\n  if pressed > 0 and elapsed >= 1000 then release()\n}',
+  );
+  assert.equal(tick.type, 'TickStmt');
+  assert.deepEqual(tick.body.map((b) => b.type), ['CallStmt', 'CallStmt']);
+  assert.equal(tick.body[0].name, 'reset');
+  assert.equal(tick.body[0].guard, null);
+  assert.equal(tick.body[1].name, 'release');
+  assert.equal(tick.body[1].guard.type, 'Logical');
+
+  const action = firstStmt('action press {\n  reset()\n  if ready then release()\n}');
+  assert.equal(action.type, 'ActionStmt');
+  assert.deepEqual(action.body.map((b) => b.type), ['CallStmt', 'CallStmt']);
+  assert.equal(action.body[1].guard.name, 'ready');
+
+  const direct = firstStmt('reset()');
+  assert.equal(direct.type, 'CallStmt');
+  assert.equal(direct.name, 'reset');
+  assert.equal(direct.guard, null);
+});
+
+test('parse: update block syntax errors', () => {
+  const cases = [
+    ['update { a = 1 }', /Expected an update block name after 'update'/],
+    ['update reset', /Expected '\{' after update block name 'reset'/],
+    ['update reset { a = 1', /Unclosed update block/],
+    ['update reset { a == 1 }', /'==' compares values/],
+    ['update reset { return 1 }', /'return' can only be used inside a function block/],
+    ['update reset { let b = 1; a = b }', /local 'let' values are not supported/],
+    ['update reset { a = 1; reset() }', /cannot call other update blocks/],
+    ['tick auto { reset(1) }', /do not take arguments/],
+    ['tick auto { if a > 0 reset() }', /Expected 'then'/],
+    ['tick auto { if a > 0 then a = 1 }', /After 'then' in a conditional update/],
+    ['action press { reset(1) }', /do not take arguments/],
+  ];
+  for (const [source, pattern] of cases) {
+    const err = parseError(source);
+    assert.match(err.message, pattern, source);
+    assert.ok(err.line >= 1 && err.col >= 1, source);
+  }
+});
+
+test('parse: shape blocks take parameters and multiple plots', () => {
+  const shape = firstStmt(
+    'shape ring(cx, cy, r) {\n  plot (cx + r * cos(t), cy + r * sin(t)) for t in 0..2*pi\n  plot (cx, cy) with color = red\n}',
+  );
+  assert.equal(shape.type, 'ShapeStmt');
+  assert.equal(shape.name, 'ring');
+  assert.deepEqual(shape.params.map((p) => p.name), ['cx', 'cy', 'r']);
+  assert.equal(shape.body.length, 2);
+  assert.equal(shape.body[0].type, 'PlotStmt');
+  assert.equal(shape.body[1].type, 'PlotStmt');
+  assert.equal(shape.body[1].style[0].key, 'color');
+
+  const calls = parse('shape mark(x, y) { plot (x, y) }\nmark(1, 2)').statements;
+  assert.equal(calls[1].type, 'CallStmt');
+  assert.equal(calls[1].name, 'mark');
+  assert.equal(calls[1].args.length, 2);
+  assert.equal(calls[1].args[0].value, 1);
+  assert.equal(calls[1].guard, null);
+
+  const empty = firstStmt('shape empty() { }');
+  assert.equal(empty.type, 'ShapeStmt');
+  assert.equal(empty.params.length, 0);
+  assert.equal(empty.body.length, 0);
+});
+
+test('parse: shape syntax errors', () => {
+  const cases = [
+    ['shape { plot y = x }', /Expected a shape name after 'shape'/],
+    ['shape ring(x', /Expected '\)' after the shape parameter list/],
+    ['shape ring(x,) { plot y = x }', /Trailing comma in shape parameter list/],
+    ['shape ring(x) { let a = 1 }', /Inside a shape block, use plot statements/],
+    ['shape ring(x) { plot y = x', /Unclosed block for shape 'ring'/],
+    ['shape ring(x) { plot y = x 2 }', /Expected a newline, ';', or '}' after the plot/],
   ];
   for (const [source, pattern] of cases) {
     const err = parseError(source);

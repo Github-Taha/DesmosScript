@@ -54,9 +54,19 @@
             <a href="v1.10.html">v1.10</a>
             <a href="v1.11.html">v1.11</a>
             <a href="v1.12.html">v1.12</a>
+            <a href="v1.13.html">v1.13</a>
+            <a href="v1.14.html">v1.14</a>
+            <a href="v1.15.html">v1.15</a>
+            <a href="v1.16.html">v1.16</a>
+            <a href="v1.17.html">v1.17</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#v1-17-shape-blocks">v1.17 — Shape blocks</a>
+            <a href="#v1-16-shorthand-updates-and-better-editor">v1.16 — Shorthand updates and better editor</a>
+            <a href="#v1-15-direct-update-calls">v1.15 — Direct update calls</a>
+            <a href="#v1-14-update-blocks">v1.14 — Update blocks</a>
+            <a href="#v1-13-program-names">v1.13 — Program names</a>
             <a href="#v1-12-click-actions">v1.12 — Click actions</a>
             <a href="#v1-11-plot-visibility-and-point-dragging">v1.11 — Plot visibility and point dragging</a>
             <a href="#v1-10-debug-logging-and-reset-fixes">v1.10 — Debug logging and reset fixes</a>
@@ -72,9 +82,9 @@
             <a href="#v1-0-core-language">v1.0 — Core language</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.12</span>
+            <span>Desmoscript v1.17</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.12)</a>
+            <a href="../docs.html">Current reference (v1.17)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -87,12 +97,64 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.12)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.17)</a>
           </div>
         </header>
 
         <section class="docs-section">
 <p>Desmoscript uses a language version (<code>vX.Y</code>). Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code>.</p>
+</section>
+<section class="docs-section" id="v1-17-shape-blocks">
+<h2>v1.17 — Shape blocks</h2>
+<ul class="docs-list">
+<li>Added top-level <code>shape name(parameters) { ... }</code> blocks that group several <code>plot</code> statements into one reusable shape. Calling the shape as <code>name(arguments)</code> emits every plot in order at that point, so a complex shape can be drawn many times in different places without copying its plots.</li>
+<li>Shape parameters can be numbers, lists, points, or colors. They work in plot expressions, <code>where</code> and <code>for</code> clauses, plot styles, and colors; color parameters stay linked to ticker color updates. Plot opacity, width, and point size still require constant values at each call.</li>
+<li>Shapes take zero or more parameters. Shape names share the top-level namespace with variables, functions, actions, and update blocks. A wrong argument count reports <code>E_ARITY</code>, and an unknown shape call reports <code>E_UPDATE</code>.</li>
+<li>Added docstrings for <code>shape</code> blocks, with the signature and summary shown in playground autocomplete and the function doc popup.</li>
+<li>Saved the v1.16 compiler snapshot in <code>versions/v1.16/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-16-shorthand-updates-and-better-editor">
+<h2>v1.16 — Shorthand updates and better editor</h2>
+<ul class="docs-list">
+<li>Added <code>+=</code>, <code>-=</code>, <code>*=</code>, and <code>/=</code> shorthand updates. They work in tick loops, actions, update blocks, whole-value matrix/vector edits, and element edits such as <code>A[1, 2] += 1</code>. Each shorthand rewrites to <code>name = name op value</code> and uses the value at that point in the update order.</li>
+<li>Allowed plot <code>with</code>, <code>where</code>, and <code>for</code> clauses to start on a new line, and allowed style options to continue on a new line after a comma. Semicolons still end a statement explicitly.</li>
+<li>Allowed empty <code>tick</code>, <code>action</code>, <code>update</code>, and <code>grid</code> blocks. An empty block compiles to nothing and does not add a compile error or a Desmos row.</li>
+<li>Improved playground syntax highlighting: keywords, variables, style parameters (<code>fill</code>, <code>outline</code>, and so on), built-in functions, user functions, and constants each have their own color. Unknown variables get a red wavy underline.</li>
+<li>Added docstrings for every built-in function, special form, color helper, and constant. Built-in signatures and summaries appear in autocomplete and in the editor's function doc popup, and the full reference is in <code>docs/builtins.md</code>.</li>
+<li>Added custom function docstrings: put <code>#</code> or <code>//</code> comments directly above a <code>fn</code> definition. The signature and summary appear in autocomplete and the function doc popup. The same works for <code>action</code> and <code>update</code> blocks.</li>
+<li>Saved the v1.15 compiler snapshot in <code>versions/v1.15/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-15-direct-update-calls">
+<h2>v1.15 — Direct update calls</h2>
+<ul class="docs-list">
+<li>Added top-level <code>name()</code> calls for update blocks. Calling a block directly runs its updates once, in order, and later statements use the updated values.</li>
+<li>A direct call emits one <code>let</code>-style row for each updated variable with a fresh Desmos name, like a top-level matrix or color edit. Statements before the call keep the old values.</li>
+<li>A top-level call cannot use <code>dt</code> or an <code>if condition then name()</code> guard. Guarded calls remain available inside tick loops and actions.</li>
+<li>Saved the v1.14 compiler snapshot in <code>versions/v1.14/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-14-update-blocks">
+<h2>v1.14 — Update blocks</h2>
+<ul class="docs-list">
+<li>Added top-level <code>update name { ... }</code> blocks that group several variable updates. Each block updates existing top-level numbers, lists, matrices, and vectors in order, including element edits such as <code>A[1, 2] = value</code>.</li>
+<li>Added <code>name()</code> calls inside <code>tick</code> loops and <code>action</code> blocks. A call expands the block's assignments at that point, in order, and adds no Desmos rows of its own.</li>
+<li>Added guarded calls with <code>if condition then name()</code>. Each update applies only when the condition is true at that point; otherwise variables keep their current values. This compiles to native Desmos conditional update rules.</li>
+<li>Added <code>E_UPDATE</code> errors for empty or invalid update blocks and unknown block calls. Update blocks cannot call other update blocks and cannot update colors or grid settings directly.</li>
+<li>Added <code>update</code> to editor autocomplete and update block names as call suggestions.</li>
+<li>Saved the v1.13 compiler snapshot in <code>versions/v1.13/</code>.</li>
+</ul>
+</section>
+<section class="docs-section" id="v1-13-program-names">
+<h2>v1.13 — Program names</h2>
+<ul class="docs-list">
+<li>Added a leading program name comment such as <code># name: Heart Curve</code>. Supported forms include <code>// name: ...</code>, <code># program: ...</code>, and <code># desmoscript name: ...</code>; <code>=</code> can replace <code>:</code>, and matching quotes are removed. The comment does not add a Desmos expression row.</li>
+<li>Added <code>result.name</code> for the program name, or <code>null</code> when there is no name comment, and added <code>name</code> to CLI <code>--json</code> output.</li>
+<li>The playground <strong>Export</strong> button now saves named programs as <code>&lt;name&gt;.desmo</code>, replacing characters that are not allowed in file names with <code>-</code>. The browser tab title also shows the program name.</li>
+<li>Old compilers ignore the name comment, so named programs still parse with older saved compilers.</li>
+<li>Saved the v1.12 compiler snapshot in <code>versions/v1.12/</code>.</li>
+</ul>
 </section>
 <section class="docs-section" id="v1-12-click-actions">
 <h2>v1.12 — Click actions</h2>
@@ -222,7 +284,7 @@
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.12 · MIT License</span>
+          <span>Desmoscript v1.17 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

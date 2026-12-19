@@ -1,8 +1,8 @@
 import { compile } from '../src/index.js';
-import { BUILTINS, BUILTIN_CONSTANTS, COLOR_BUILTIN_NAMES, SPECIAL_BUILTINS } from '../src/builtins.js';
+import { BUILTINS, BUILTIN_CONSTANTS, BUILTIN_DOCS, COLOR_BUILTIN_NAMES, SPECIAL_BUILTINS } from '../src/builtins.js';
 import { CURRENT_VERSION, VERSIONS, detectVersionDirective, versionLabel } from '../src/versioning.js';
 import { DESMOS_API_KEY, DESMOS_API_VERSION } from './config.js';
-import { escapeHtml, highlightCodeBlocks, highlightSource } from './highlight.js';
+import { escapeHtml, extractDocstrings, highlightCodeBlocks, highlightSource } from './highlight.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,6 +13,8 @@ const els = {
   editorHighlightCode: $('editorHighlightCode'),
   autocomplete: $('autocomplete'),
   autocompleteList: $('autocompleteList'),
+  autocompleteDoc: $('autocompleteDoc'),
+  functionDoc: $('functionDoc'),
   wrapToggle: $('wrapToggle'),
   cursorPos: $('cursorPos'),
   loadExampleBtn: $('loadExampleBtn'),
@@ -70,6 +72,7 @@ const els = {
 
 const STORAGE_KEY = 'desmoscript.playground.v1';
 const SYNC_CHANNEL_NAME = 'desmoscript.playground.sync';
+const DEFAULT_DOCUMENT_TITLE = document.title;
 const PAGE_PARAMS = new URLSearchParams(window.location.search);
 const OUTPUT_MODE = PAGE_PARAMS.get('view') === 'output';
 const INITIAL_LINE = Number(PAGE_PARAMS.get('line'));
@@ -88,6 +91,10 @@ let editorWrap = false;
 let suppressAutocomplete = false;
 let autocompleteState = { items: [], index: 0, start: 0, end: 0 };
 let caretMirror = null;
+let docCacheSource = null;
+let docCache = new Map();
+let hoverDocWord = null;
+let charWidthCache = null;
 let currentExample = null;
 let currentFileName = 'program.desmo';
 let lastResult = null;
@@ -635,9 +642,18 @@ function runCompile() {
   const result = compile(source, options);
   lastResult = result;
   if (result.ok) lastValidResult = result;
+  updateDocumentTitle(result.name);
   renderResult(result, source);
   saveState();
   broadcastSource(source);
+}
+
+function updateDocumentTitle(programName) {
+  if (OUTPUT_MODE) {
+    document.title = programName ? `${programName} · Output · Desmoscript` : 'Output · Desmoscript';
+    return;
+  }
+  document.title = programName ? `${programName} · Desmoscript` : DEFAULT_DOCUMENT_TITLE;
 }
 
 function setStatus(kind, text, sub = '') {
@@ -1990,6 +2006,8 @@ function setEditorSource(text) {
   els.editor.value = text;
   els.editor.scrollTop = 0;
   els.editor.setSelectionRange(0, 0);
+  hoverDocWord = null;
+  hideFunctionDoc();
   updateGutter();
   updateHighlight();
   updateCursor();
@@ -2007,7 +2025,20 @@ async function onExampleOptionClick(event) {
   await selectExample(ex, { force: true });
 }
 
+function safeFileBase(raw, fallback = 'program') {
+  const cleaned = String(raw ?? '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.-]+|[\s.-]+$/g, '');
+  return cleaned || fallback;
+}
+
 function exportFileName() {
+  const programName = lastResult && lastResult.name;
+  if (programName) {
+    const base = safeFileBase(programName, '');
+    if (base) return /\.desmo$/i.test(base) ? base : `${base}.desmo`;
+  }
   const raw = String(currentFileName || 'program.desmo').trim();
   const safe = raw.replace(/[\\/:*?"<>|]+/g, '-') || 'program.desmo';
   return /\.[A-Za-z0-9]+$/.test(safe) ? safe : `${safe}.desmo`;
@@ -2073,11 +2104,13 @@ function resetAndRun() {
 const EDITOR_KEYWORDS = [
   'let',
   'fn',
+  'shape',
   'plot',
   'with',
   'grid',
   'tick',
   'action',
+  'update',
   'auto',
   'every',
   'delay',
@@ -2116,7 +2149,54 @@ const EDITOR_STYLE_OPTIONS = [
 ];
 
 const SUGGESTION_LIMIT = 12;
-const SUGGESTION_KIND_RANK = { variable: 0, function: 1, keyword: 2, style: 3, constant: 4 };
+const SUGGESTION_KIND_RANK = {
+  variable: 0,
+  function: 1,
+  'custom function': 1,
+  shape: 1,
+  action: 1,
+  update: 1,
+  keyword: 2,
+  style: 3,
+  constant: 4,
+};
+
+function getDocstringMap() {
+  const source = els.editor.value;
+  if (docCacheSource !== source) {
+    docCacheSource = source;
+    docCache = extractDocstrings(source);
+  }
+  return docCache;
+}
+
+function normalizeDocEntry(entry) {
+  if (!entry) return null;
+  const signature = entry.signature || (Array.isArray(entry.signatures) ? entry.signatures.join(' or ') : '');
+  const summary = entry.summary || '';
+  if (!signature && !summary) return null;
+  return { signature, summary };
+}
+
+function getFunctionDocInfo(name) {
+  if (BUILTIN_DOCS.has(name)) {
+    const info = BUILTIN_DOCS.get(name);
+    return {
+      name,
+      kind: info.category === 'Constants' ? 'constant' : 'function',
+      ...normalizeDocEntry(info),
+    };
+  }
+  const custom = getDocstringMap().get(name);
+  if (custom) {
+    return {
+      name,
+      kind: custom.kind,
+      ...normalizeDocEntry(custom),
+    };
+  }
+  return null;
+}
 
 function setEditorWrap(next) {
   editorWrap = Boolean(next);
@@ -2196,20 +2276,36 @@ function indentSelection(outdent = false) {
 
 function buildSuggestionPool() {
   const pool = new Map();
-  const add = (label, kind) => {
+  const add = (label, kind, entry = null) => {
     if (!label || pool.has(label)) return;
-    pool.set(label, { label, kind });
+    const doc = normalizeDocEntry(entry);
+    pool.set(label, { label, kind, ...(doc ? { doc } : {}) });
   };
   EDITOR_KEYWORDS.forEach((label) => add(label, 'keyword'));
   EDITOR_STYLE_OPTIONS.forEach((label) => add(label, 'style'));
-  Object.keys(BUILTINS).forEach((label) => add(label, 'function'));
-  SPECIAL_BUILTINS.forEach((label) => add(label, 'function'));
-  COLOR_BUILTIN_NAMES.forEach((label) => add(label, 'function'));
-  BUILTIN_CONSTANTS.forEach((_, label) => add(label, 'constant'));
+  for (const label of Object.keys(BUILTINS)) add(label, 'function', getFunctionDocInfo(label));
+  for (const label of SPECIAL_BUILTINS) add(label, 'function', getFunctionDocInfo(label));
+  for (const label of COLOR_BUILTIN_NAMES) add(label, 'function', getFunctionDocInfo(label));
+  for (const label of BUILTIN_CONSTANTS.keys()) add(label, 'constant', getFunctionDocInfo(label));
 
   const source = els.editor.value;
-  for (const m of source.matchAll(/\bfn\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'function');
-  for (const m of source.matchAll(/\baction\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'function');
+  const customDocs = getDocstringMap();
+  for (const [name, info] of customDocs) {
+    if (info.kind === 'function') add(name, 'custom function', info);
+    else add(name, info.kind, info);
+  }
+  for (const m of source.matchAll(/\bfn\s+([A-Za-z][A-Za-z0-9_]*)/g)) {
+    add(m[1], 'custom function', customDocs.get(m[1]) || null);
+  }
+  for (const m of source.matchAll(/\bshape\s+([A-Za-z][A-Za-z0-9_]*)/g)) {
+    add(m[1], 'shape', customDocs.get(m[1]) || null);
+  }
+  for (const m of source.matchAll(/\baction\s+([A-Za-z][A-Za-z0-9_]*)/g)) {
+    add(m[1], 'action', customDocs.get(m[1]) || null);
+  }
+  for (const m of source.matchAll(/\bupdate\s+([A-Za-z][A-Za-z0-9_]*)/g)) {
+    add(m[1], 'update', customDocs.get(m[1]) || null);
+  }
   for (const m of source.matchAll(/\blet\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'variable');
   for (const m of source.matchAll(/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=/gm)) add(m[1], 'variable');
   return [...pool.values()];
@@ -2244,6 +2340,33 @@ function getAutocompleteItems(prefix) {
     .slice(0, SUGGESTION_LIMIT);
 }
 
+function renderAutocompleteDoc() {
+  const el = els.autocompleteDoc;
+  if (!el) return;
+  const item = autocompleteState.items[autocompleteState.index];
+  const doc = item && item.doc;
+  if (!doc || (!doc.signature && !doc.summary)) {
+    el.hidden = true;
+    el.replaceChildren();
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  if (doc.signature) {
+    const signature = document.createElement('span');
+    signature.className = 'autocomplete-doc-signature';
+    signature.textContent = doc.signature;
+    fragment.appendChild(signature);
+  }
+  if (doc.summary) {
+    const summary = document.createElement('span');
+    summary.className = 'autocomplete-doc-summary';
+    summary.textContent = doc.summary;
+    fragment.appendChild(summary);
+  }
+  el.replaceChildren(fragment);
+  el.hidden = false;
+}
+
 function renderAutocomplete() {
   if (!els.autocomplete || !els.autocompleteList) return;
   if (autocompleteState.items.length === 0) {
@@ -2263,6 +2386,12 @@ function renderAutocomplete() {
     kind.className = 'autocomplete-kind';
     kind.textContent = item.kind;
     li.append(name, kind);
+    li.addEventListener('mouseenter', () => {
+      if (autocompleteState.index === index) return;
+      autocompleteState.index = index;
+      renderAutocomplete();
+      positionAutocomplete();
+    });
     li.addEventListener('mousedown', (event) => {
       event.preventDefault();
       acceptAutocomplete(index);
@@ -2270,6 +2399,7 @@ function renderAutocomplete() {
     fragment.appendChild(li);
   });
   els.autocompleteList.replaceChildren(fragment);
+  renderAutocompleteDoc();
   els.autocomplete.hidden = false;
   const active = els.autocompleteList.children[autocompleteState.index];
   if (active && typeof active.scrollIntoView === 'function') {
@@ -2323,6 +2453,167 @@ function closeAutocomplete() {
   autocompleteState = { items: [], index: 0, start: 0, end: 0 };
   if (els.autocomplete) els.autocomplete.hidden = true;
   if (els.autocompleteList) els.autocompleteList.replaceChildren();
+  if (els.autocompleteDoc) {
+    els.autocompleteDoc.hidden = true;
+    els.autocompleteDoc.replaceChildren();
+  }
+}
+
+function hideFunctionDoc() {
+  if (!els.functionDoc) return;
+  els.functionDoc.hidden = true;
+  els.functionDoc.replaceChildren();
+}
+
+function showFunctionDoc(info, left, top) {
+  if (!els.functionDoc || !info) return false;
+  const doc = normalizeDocEntry(info);
+  if (!doc) return false;
+  const fragment = document.createDocumentFragment();
+  if (doc.signature) {
+    const signature = document.createElement('span');
+    signature.className = 'function-doc-signature';
+    signature.textContent = doc.signature;
+    fragment.appendChild(signature);
+  }
+  if (doc.summary) {
+    const summary = document.createElement('span');
+    summary.className = 'function-doc-summary';
+    summary.textContent = doc.summary;
+    fragment.appendChild(summary);
+  }
+  els.functionDoc.replaceChildren(fragment);
+  els.functionDoc.hidden = false;
+  const shell = els.editorShell;
+  const width = els.functionDoc.offsetWidth;
+  const height = els.functionDoc.offsetHeight;
+  const maxLeft = Math.max(8, shell.clientWidth - width - 8);
+  const x = Math.min(Math.max(8, left), maxLeft);
+  let y = top;
+  if (y + height > shell.clientHeight - 8) y = Math.max(8, top - height - 30);
+  els.functionDoc.style.left = `${x}px`;
+  els.functionDoc.style.top = `${Math.max(8, y)}px`;
+  return true;
+}
+
+function getFunctionNameAtCursor() {
+  const value = els.editor.value;
+  const pos = els.editor.selectionStart;
+  if (pos !== els.editor.selectionEnd) return null;
+  let start = pos;
+  let end = pos;
+  while (start > 0 && /[A-Za-z0-9_]/.test(value[start - 1])) start--;
+  while (end < value.length && /[A-Za-z0-9_]/.test(value[end])) end++;
+  const word = value.slice(start, end);
+  if (word && /^[A-Za-z_]/.test(word) && value[start - 1] !== '.') {
+    const info = getFunctionDocInfo(word);
+    if (info && (info.kind === 'function' || info.kind === 'action' || info.kind === 'update')) {
+      return word;
+    }
+  }
+  let depth = 0;
+  for (let i = pos - 1; i >= 0 && i > pos - 800; i--) {
+    const ch = value[i];
+    if (ch === ')') depth++;
+    else if (ch === '(') {
+      if (depth === 0) {
+        let e = i;
+        while (e > 0 && /[ \t]/.test(value[e - 1])) e--;
+        let s = e;
+        while (s > 0 && /[A-Za-z0-9_]/.test(value[s - 1])) s--;
+        const name = value.slice(s, e);
+        if (/^[A-Za-z_]/.test(name) && value[s - 1] !== '.') return name;
+        break;
+      }
+      depth--;
+    } else if (ch === ';' && depth === 0) {
+      break;
+    }
+  }
+  return null;
+}
+
+function updateFunctionDoc() {
+  if (!els.functionDoc) return;
+  if (OUTPUT_MODE || autocompleteState.items.length > 0) {
+    hideFunctionDoc();
+    return;
+  }
+  const name = getFunctionNameAtCursor();
+  if (!name) {
+    hideFunctionDoc();
+    return;
+  }
+  const info = getFunctionDocInfo(name);
+  if (!info) {
+    hideFunctionDoc();
+    return;
+  }
+  const coords = getCaretCoordinates();
+  showFunctionDoc(info, coords.left, coords.top + 6);
+}
+
+function getEditorCharWidth() {
+  if (charWidthCache) return charWidthCache;
+  const style = window.getComputedStyle(els.editor);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext && canvas.getContext('2d');
+  if (!ctx) {
+    charWidthCache = 8;
+    return charWidthCache;
+  }
+  ctx.font = `${style.fontSize} ${style.fontFamily}`;
+  charWidthCache = ctx.measureText('MMMMMMMMMM').width / 10 || 8;
+  return charWidthCache;
+}
+
+function wordAtEditorPoint(event) {
+  if (editorWrap) return null;
+  const editor = els.editor;
+  const rect = editor.getBoundingClientRect();
+  const x = event.clientX - rect.left + editor.scrollLeft - 18;
+  const y = event.clientY - rect.top + editor.scrollTop - 16;
+  if (x < 0 || y < 0) return null;
+  const lines = editor.value.split('\n');
+  const lineIndex = Math.floor(y / 22);
+  if (lineIndex < 0 || lineIndex >= lines.length) return null;
+  const line = lines[lineIndex];
+  const col = Math.floor(x / getEditorCharWidth());
+  if (col < 0 || col > line.length) return null;
+  let start = col;
+  let end = col;
+  while (start > 0 && /[A-Za-z0-9_]/.test(line[start - 1])) start--;
+  while (end < line.length && /[A-Za-z0-9_]/.test(line[end])) end++;
+  if (start === end) return null;
+  const word = line.slice(start, end);
+  return /^[A-Za-z_]/.test(word) ? word : null;
+}
+
+function onEditorMouseMove(event) {
+  if (OUTPUT_MODE || editorWrap || autocompleteState.items.length > 0) {
+    hoverDocWord = null;
+    hideFunctionDoc();
+    return;
+  }
+  const word = wordAtEditorPoint(event);
+  if (!word) {
+    if (hoverDocWord) {
+      hoverDocWord = null;
+      hideFunctionDoc();
+    }
+    return;
+  }
+  const info = getFunctionDocInfo(word);
+  if (!info) {
+    if (hoverDocWord) {
+      hoverDocWord = null;
+      hideFunctionDoc();
+    }
+    return;
+  }
+  hoverDocWord = word;
+  const shellRect = els.editorShell.getBoundingClientRect();
+  showFunctionDoc(info, event.clientX - shellRect.left + 14, event.clientY - shellRect.top + 18);
 }
 
 function updateAutocomplete() {
@@ -2428,9 +2719,35 @@ function onEditorKeyDown(e) {
     return;
   }
 
+  if (e.key === '{' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    if (start === end && editor.value[start] !== '}') {
+      e.preventDefault();
+      insertTextAtCursor('{}');
+      const pos = start + 1;
+      editor.setSelectionRange(pos, pos);
+      updateCursor();
+      return;
+    }
+  }
+
   if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const { lineStart } = lineColAt(editor.selectionStart);
-    const before = editor.value.slice(lineStart, editor.selectionStart);
+    const pos = editor.selectionStart;
+    if (pos === editor.selectionEnd && editor.value[pos] === '}') {
+      const { lineStart } = lineColAt(pos);
+      const before = editor.value.slice(lineStart, pos);
+      const baseIndent = /^[ \t]*/.exec(before)?.[0] || '';
+      const innerIndent = `${baseIndent}\t`;
+      e.preventDefault();
+      insertTextAtCursor(`\n${innerIndent}\n${baseIndent}`);
+      const caret = pos + 1 + innerIndent.length;
+      editor.setSelectionRange(caret, caret);
+      updateCursor();
+      return;
+    }
+    const { lineStart } = lineColAt(pos);
+    const before = editor.value.slice(lineStart, pos);
     const indentMatch = /^[ \t]*/.exec(before);
     let indent = indentMatch ? indentMatch[0] : '';
     if (/\{\s*$/.test(before.trimEnd())) indent += '\t';
@@ -2465,31 +2782,55 @@ function closeGuide() {
 
 function wireEvents() {
   els.editor.addEventListener('input', () => {
+    hoverDocWord = null;
     updateGutter();
     updateHighlight();
     updateCursor();
     updateAutocomplete();
+    updateFunctionDoc();
     scheduleCompile();
   });
-  els.editor.addEventListener('keydown', onEditorKeyDown);
+  els.editor.addEventListener('keydown', (e) => {
+    hoverDocWord = null;
+    if (e.key !== 'Escape' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') hideFunctionDoc();
+    onEditorKeyDown(e);
+  });
   els.editor.addEventListener('scroll', () => {
+    hideFunctionDoc();
     syncGutterScroll();
     syncHighlightScroll();
     if (autocompleteState.items.length > 0) positionAutocomplete();
   }, { passive: true });
   els.editor.addEventListener('click', () => {
+    hoverDocWord = null;
     updateCursor();
     updateAutocomplete();
+    updateFunctionDoc();
   });
   els.editor.addEventListener('keyup', (e) => {
     updateCursor();
     if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
       updateAutocomplete();
     }
+    updateFunctionDoc();
   });
-  els.editor.addEventListener('select', updateCursor);
+  els.editor.addEventListener('mousemove', onEditorMouseMove);
+  els.editor.addEventListener('mouseleave', () => {
+    if (hoverDocWord) {
+      hoverDocWord = null;
+      hideFunctionDoc();
+    }
+  });
+  els.editor.addEventListener('select', () => {
+    hoverDocWord = null;
+    updateCursor();
+    updateFunctionDoc();
+  });
   els.editor.addEventListener('focus', updateCursor);
-  els.editor.addEventListener('blur', closeAutocomplete);
+  els.editor.addEventListener('blur', () => {
+    closeAutocomplete();
+    hideFunctionDoc();
+  });
   if (els.wrapToggle) {
     els.wrapToggle.addEventListener('click', () => setEditorWrap(!editorWrap));
   }

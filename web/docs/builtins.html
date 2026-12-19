@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Docstrings and summaries for every Desmoscript built-in function, special form, color helper, and constant." />
+    <title>Desmoscript Built-in Reference · Desmoscript</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e1c17'/%3E%3Cpath d='M10 44c8-22 16-28 22-18s14 8 22-12' fill='none' stroke='%235eead4' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../docs.css" />
+  </head>
+  <body class="docs-page">
+    <header class="topbar">
+      <a class="brand" href="../index.html" aria-label="Desmoscript playground">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect width="36" height="36" rx="9" fill="#0e1c17" />
+            <path d="M5 25c4.5-12.5 9-16 12.5-10.5S24 19 31 7.5" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" />
+            <circle cx="11" cy="25" r="2.2" fill="#f4b860" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Desmoscript</span>
+          <span class="brand-tag">write math · get Desmos</span>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Main">
+        <a class="btn btn-ghost" href="../index.html">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5 10 4l6 11.5M6.4 11.5h7.2"/></svg>
+          Playground
+        </a>
+        <a class="btn btn-dark" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">
+          Open Desmos
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 13 13 7M8 7h5v5"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <div class="docs-layout">
+      <aside class="docs-sidebar" aria-label="On this page">
+        <div class="docs-side-card">
+          <span class="docs-side-title">Versions</span>
+          <nav class="docs-toc docs-version-nav" aria-label="Documentation versions">
+            <a href="v1.0.html">v1.0</a>
+            <a href="v1.1.html">v1.1</a>
+            <a href="v1.2.html">v1.2</a>
+            <a href="v1.3.html">v1.3</a>
+            <a href="v1.4.html">v1.4</a>
+            <a href="v1.5.html">v1.5</a>
+            <a href="v1.6.html">v1.6</a>
+            <a href="v1.7.html">v1.7</a>
+            <a href="v1.8.html">v1.8</a>
+            <a href="v1.9.html">v1.9</a>
+            <a href="v1.10.html">v1.10</a>
+            <a href="v1.11.html">v1.11</a>
+            <a href="v1.12.html">v1.12</a>
+            <a href="v1.13.html">v1.13</a>
+            <a href="v1.14.html">v1.14</a>
+            <a href="v1.15.html">v1.15</a>
+            <a href="v1.16.html">v1.16</a>
+            <a href="v1.17.html">v1.17</a>
+          </nav>
+          <span class="docs-side-title docs-side-title-sep">On this page</span>
+          <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#trigonometry">Trigonometry</a>
+            <a href="#hyperbolic">Hyperbolic</a>
+            <a href="#powers-and-rounding">Powers and rounding</a>
+            <a href="#lists-and-statistics">Lists and statistics</a>
+            <a href="#matrices-and-vectors">Matrices and vectors</a>
+            <a href="#special-forms">Special forms</a>
+            <a href="#colors">Colors</a>
+            <a href="#constants">Constants</a>
+            <a href="#adding-your-own-function-docs">Adding your own function docs</a>
+          </nav>
+          <div class="docs-side-foot">
+            <span>Desmoscript v1.17</span>
+            <a href="index.html">All version docs</a>
+            <a href="../docs.html">Current reference (v1.17)</a>
+            <a href="../index.html">Playground</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="docs-main">
+        <header class="docs-hero">
+          <span class="eyebrow">Reference</span>
+          <h1>Built-in functions and constants</h1>
+          <div class="docs-hero-actions">
+            <a class="btn btn-primary" href="../index.html">Open the playground</a>
+            <a class="btn btn-outline" href="index.html">All version docs</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.17)</a>
+          </div>
+        </header>
+
+        <section class="docs-section">
+<p>Every built-in has a docstring in the compiler metadata and a summary here. In the playground, function suggestions and the editor doc popup show these signatures and summaries. Built-in names cannot be reused for variables, functions, parameters, or update blocks.</p>
+</section>
+<section class="docs-section" id="trigonometry">
+<h2>Trigonometry</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>sin</code></td><td><code>sin(x)</code></td><td>Sine of an angle in radians.</td></tr>
+<tr><td><code>cos</code></td><td><code>cos(x)</code></td><td>Cosine of an angle in radians.</td></tr>
+<tr><td><code>tan</code></td><td><code>tan(x)</code></td><td>Tangent of an angle in radians.</td></tr>
+<tr><td><code>csc</code></td><td><code>csc(x)</code></td><td>Cosecant: 1 / sin(x).</td></tr>
+<tr><td><code>sec</code></td><td><code>sec(x)</code></td><td>Secant: 1 / cos(x).</td></tr>
+<tr><td><code>cot</code></td><td><code>cot(x)</code></td><td>Cotangent: cos(x) / sin(x).</td></tr>
+<tr><td><code>arcsin</code></td><td><code>arcsin(x)</code></td><td>Inverse sine: the angle whose sine is x.</td></tr>
+<tr><td><code>arccos</code></td><td><code>arccos(x)</code></td><td>Inverse cosine: the angle whose cosine is x.</td></tr>
+<tr><td><code>arctan</code></td><td><code>arctan(x)</code></td><td>Inverse tangent: the angle whose tangent is x.</td></tr>
+<tr><td><code>asin</code></td><td><code>asin(x)</code></td><td>Alias for arcsin(x).</td></tr>
+<tr><td><code>acos</code></td><td><code>acos(x)</code></td><td>Alias for arccos(x).</td></tr>
+<tr><td><code>atan</code></td><td><code>atan(x)</code></td><td>Alias for arctan(x).</td></tr>
+<tr><td><code>arccsc</code></td><td><code>arccsc(x)</code></td><td>Inverse cosecant.</td></tr>
+<tr><td><code>arcsec</code></td><td><code>arcsec(x)</code></td><td>Inverse secant.</td></tr>
+<tr><td><code>arccot</code></td><td><code>arccot(x)</code></td><td>Inverse cotangent.</td></tr>
+<tr><td><code>acsc</code></td><td><code>acsc(x)</code></td><td>Alias for arccsc(x).</td></tr>
+<tr><td><code>asec</code></td><td><code>asec(x)</code></td><td>Alias for arcsec(x).</td></tr>
+<tr><td><code>acot</code></td><td><code>acot(x)</code></td><td>Alias for arccot(x).</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="hyperbolic">
+<h2>Hyperbolic</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>sinh</code></td><td><code>sinh(x)</code></td><td>Hyperbolic sine.</td></tr>
+<tr><td><code>cosh</code></td><td><code>cosh(x)</code></td><td>Hyperbolic cosine.</td></tr>
+<tr><td><code>tanh</code></td><td><code>tanh(x)</code></td><td>Hyperbolic tangent.</td></tr>
+<tr><td><code>csch</code></td><td><code>csch(x)</code></td><td>Hyperbolic cosecant: 1 / sinh(x).</td></tr>
+<tr><td><code>sech</code></td><td><code>sech(x)</code></td><td>Hyperbolic secant: 1 / cosh(x).</td></tr>
+<tr><td><code>coth</code></td><td><code>coth(x)</code></td><td>Hyperbolic cotangent: cosh(x) / sinh(x).</td></tr>
+<tr><td><code>arcsinh</code></td><td><code>arcsinh(x)</code></td><td>Inverse hyperbolic sine.</td></tr>
+<tr><td><code>arccosh</code></td><td><code>arccosh(x)</code></td><td>Inverse hyperbolic cosine.</td></tr>
+<tr><td><code>arctanh</code></td><td><code>arctanh(x)</code></td><td>Inverse hyperbolic tangent.</td></tr>
+<tr><td><code>asinh</code></td><td><code>asinh(x)</code></td><td>Alias for arcsinh(x).</td></tr>
+<tr><td><code>acosh</code></td><td><code>acosh(x)</code></td><td>Alias for arccosh(x).</td></tr>
+<tr><td><code>atanh</code></td><td><code>atanh(x)</code></td><td>Alias for arctanh(x).</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="powers-and-rounding">
+<h2>Powers and rounding</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>sqrt</code></td><td><code>sqrt(x)</code></td><td>Square root of x.</td></tr>
+<tr><td><code>nthroot</code></td><td><code>nthroot(x, n)</code></td><td>The n-th root of x.</td></tr>
+<tr><td><code>exp</code></td><td><code>exp(x)</code></td><td>e raised to the power x.</td></tr>
+<tr><td><code>ln</code></td><td><code>ln(x)</code></td><td>Natural logarithm of x.</td></tr>
+<tr><td><code>log</code></td><td><code>log(x)</code>, <code>log(x, base)</code></td><td>Base-10 logarithm of x.</td></tr>
+<tr><td><code>log2</code></td><td><code>log2(x)</code></td><td>Base-2 logarithm of x.</td></tr>
+<tr><td><code>log10</code></td><td><code>log10(x)</code></td><td>Base-10 logarithm of x.</td></tr>
+<tr><td><code>abs</code></td><td><code>abs(x)</code></td><td>Absolute value of x.</td></tr>
+<tr><td><code>floor</code></td><td><code>floor(x)</code></td><td>Round x down to the nearest whole number.</td></tr>
+<tr><td><code>ceil</code></td><td><code>ceil(x)</code></td><td>Round x up to the nearest whole number.</td></tr>
+<tr><td><code>round</code></td><td><code>round(x)</code>, <code>round(x, digits)</code></td><td>Round x to the nearest whole number.</td></tr>
+<tr><td><code>sign</code></td><td><code>sign(x)</code></td><td>Returns -1, 0, or 1 for the sign of x.</td></tr>
+<tr><td><code>mod</code></td><td><code>mod(a, b)</code></td><td>Remainder of a divided by b.</td></tr>
+<tr><td><code>gcd</code></td><td><code>gcd(a, b)</code></td><td>Greatest common divisor of a and b.</td></tr>
+<tr><td><code>lcm</code></td><td><code>lcm(a, b)</code></td><td>Least common multiple of a and b.</td></tr>
+<tr><td><code>hypot</code></td><td><code>hypot(a, b)</code></td><td>Length of the hypotenuse: sqrt(a^2 + b^2).</td></tr>
+<tr><td><code>min</code></td><td><code>min(a, b, ...)</code></td><td>Smallest of one or more values.</td></tr>
+<tr><td><code>max</code></td><td><code>max(a, b, ...)</code></td><td>Largest of one or more values.</td></tr>
+<tr><td><code>clamp</code></td><td><code>clamp(x, lo, hi)</code></td><td>Limit x to the range lo to hi.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="lists-and-statistics">
+<h2>Lists and statistics</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>length</code></td><td><code>length(list)</code></td><td>Number of items in a list.</td></tr>
+<tr><td><code>len</code></td><td><code>len(list)</code></td><td>Alias for length(list).</td></tr>
+<tr><td><code>mean</code></td><td><code>mean(list)</code></td><td>Average of the values in a list.</td></tr>
+<tr><td><code>median</code></td><td><code>median(list)</code></td><td>Median of the values in a list.</td></tr>
+<tr><td><code>total</code></td><td><code>total(list)</code></td><td>Sum of the values in a list.</td></tr>
+<tr><td><code>sort</code></td><td><code>sort(list)</code></td><td>Sort a list from smallest to largest.</td></tr>
+<tr><td><code>unique</code></td><td><code>unique(list)</code></td><td>Remove duplicate values from a list.</td></tr>
+<tr><td><code>shuffle</code></td><td><code>shuffle(list)</code></td><td>Return a list in random order.</td></tr>
+<tr><td><code>stdev</code></td><td><code>stdev(list)</code></td><td>Sample standard deviation of a list.</td></tr>
+<tr><td><code>stdevp</code></td><td><code>stdevp(list)</code></td><td>Population standard deviation of a list.</td></tr>
+<tr><td><code>mad</code></td><td><code>mad(list)</code></td><td>Mean absolute deviation of a list.</td></tr>
+<tr><td><code>var</code></td><td><code>var(list)</code></td><td>Sample variance of a list.</td></tr>
+<tr><td><code>variance</code></td><td><code>variance(list)</code></td><td>Alias for var(list).</td></tr>
+<tr><td><code>repeat</code></td><td><code>repeat(value, times)</code></td><td>List with the value repeated the given number of times.</td></tr>
+<tr><td><code>join</code></td><td><code>join(list1, list2, ...)</code></td><td>Join two or more lists into one list.</td></tr>
+<tr><td><code>cov</code></td><td><code>cov(list1, list2)</code></td><td>Covariance of two lists.</td></tr>
+<tr><td><code>corr</code></td><td><code>corr(list1, list2)</code></td><td>Correlation of two lists.</td></tr>
+<tr><td><code>quantile</code></td><td><code>quantile(list, p)</code></td><td>Quantile of a list for probability p.</td></tr>
+<tr><td><code>quartile</code></td><td><code>quartile(list, q)</code></td><td>Quartile of a list: 1, 2, 3, or 4.</td></tr>
+<tr><td><code>random</code></td><td><code>random()</code></td><td>Random number between 0 and 1.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="matrices-and-vectors">
+<h2>Matrices and vectors</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>transpose</code></td><td><code>transpose(M)</code></td><td>Transpose a matrix or vector.</td></tr>
+<tr><td><code>det</code></td><td><code>det(M)</code></td><td>Determinant of a square matrix.</td></tr>
+<tr><td><code>trace</code></td><td><code>trace(M)</code></td><td>Sum of the values on the main diagonal.</td></tr>
+<tr><td><code>rank</code></td><td><code>rank(M)</code></td><td>Rank of a matrix.</td></tr>
+<tr><td><code>rref</code></td><td><code>rref(M)</code></td><td>Reduced row echelon form of a matrix.</td></tr>
+<tr><td><code>dot</code></td><td><code>dot(u, v)</code></td><td>Dot product of two vectors.</td></tr>
+<tr><td><code>vector</code></td><td><code>vector(a, b, ...)</code></td><td>Create a column vector from one or more numbers.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="special-forms">
+<h2>Special forms</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>sum</code></td><td><code>sum(list)</code>, <code>sum(expr, i, lo, hi)</code></td><td>Sum of the values in a list.</td></tr>
+<tr><td><code>prod</code></td><td><code>prod(expr, i, lo, hi)</code></td><td>Product notation: multiply expr for i from lo to hi.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="colors">
+<h2>Colors</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>rgb</code></td><td><code>rgb(r, g, b)</code></td><td>Create a color from red, green, and blue channels (0-255).</td></tr>
+<tr><td><code>color</code></td><td><code>color(r, g, b)</code></td><td>Alias for rgb(r, g, b).</td></tr>
+<tr><td><code>hsv</code></td><td><code>hsv(h, s, v)</code></td><td>Create a color from hue (0-360), saturation (0-100), and value (0-100).</td></tr>
+<tr><td><code>mix</code></td><td><code>mix(a, b, t)</code></td><td>Blend two colors; t from 0 to 1.</td></tr>
+<tr><td><code>lighten</code></td><td><code>lighten(c, t)</code></td><td>Mix a color toward white by t (0-1).</td></tr>
+<tr><td><code>darken</code></td><td><code>darken(c, t)</code></td><td>Mix a color toward black by t (0-1).</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="constants">
+<h2>Constants</h2>
+<div class="docs-table-wrap">
+<table class="docs-table">
+<thead>
+<tr><th>Name</th><th>Signature</th><th>Summary</th></tr>
+</thead>
+<tbody>
+<tr><td><code>pi</code></td><td><code>pi</code></td><td>Pi, about 3.14159.</td></tr>
+<tr><td><code>tau</code></td><td><code>tau</code></td><td>Tau: 2 times pi.</td></tr>
+<tr><td><code>e</code></td><td><code>e</code></td><td>Euler number, about 2.71828.</td></tr>
+<tr><td><code>inf</code></td><td><code>inf</code></td><td>Infinity.</td></tr>
+<tr><td><code>infinity</code></td><td><code>infinity</code></td><td>Alias for inf.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="docs-section" id="adding-your-own-function-docs">
+<h2>Adding your own function docs</h2>
+<p>Put a comment directly above a function to give it a docstring. The playground shows the signature and docstring in autocomplete and when the cursor is inside a function call.</p>
+<pre class="docs-code"><code># Area of a circle with radius r.
+fn circleArea(r) = pi * r^2
+
+plot y = circleArea(2)</code></pre>
+<p>Both <code>#</code> and <code>//</code> comments work. A blank line between the comment and <code>fn</code> ends the docstring. Doc comments are ordinary comments for the compiler, so older saved compilers ignore them and the same file still works.</p>
+</section>
+
+        <footer class="docs-footer">
+          <span>Desmoscript v1.17 · MIT License</span>
+          <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="../docs.js"></script>
+  </body>
+</html>

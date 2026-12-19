@@ -764,7 +764,7 @@ plot y = x with action = bump
 plot y = cos(x) with visible = count > 0
 `);
   assert.equal(r.ok, true, r.error);
-  assert.equal(r.version, '1.12');
+  assert.equal(r.version, '1.17');
   assert.deepEqual(r.actions, [
     {
       name: 'bump',
@@ -823,7 +823,6 @@ plot (3, 3) with clickable = true, action = dec
 
 test('errors: click actions and action plot styles', () => {
   const cases = [
-    ['action empty { }', 'E_ACTION', /needs at least one variable assignment/],
     ['let show = 1\nplot y = x with clickable = show', 'E_STYLE', /needs an action/],
     ['let a = 0\naction bump { a = a + 1 }\nplot (2, 3) with action = nope', 'E_STYLE', /I don't know an action called 'nope'/],
     ['let a = 0\naction bump { a = a + 1 }\nplot (2, 3) with action = 5', 'E_STYLE', /needs an action name/],
@@ -836,6 +835,344 @@ test('errors: click actions and action plot styles', () => {
     ['let c = rgb(1, 2, 3)\naction paint { c = rgb(2, 3, 4) }', 'E_COLOR', /Colors cannot be changed inside an action/],
     ['grid { x = -1..1 }\nlet a = 0\naction bump { grid.zoom = 2 }', 'E_GRID', /Grid settings cannot be updated inside an action/],
     ['action bump { a = a + 1 }', 'E_UNDEFINED', /Cannot update 'a' because it is not a top-level variable/],
+  ];
+  for (const [source, code, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, code, source);
+    assert.match(err.message, pattern, source);
+  }
+});
+
+test('shapes: calls emit every shape plot at the call with parameters', () => {
+  const r = program(String.raw`
+# A ring and its center point.
+shape ring(cx, cy, r) {
+  plot (cx + r * cos(t), cy + r * sin(t)) for t in 0..2*pi
+  plot (cx, cy)
+}
+ring(0, 0, 1)
+ring(3, 1, 2)
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.lines.map((line) => line.kind), ['plot', 'plot', 'plot', 'plot']);
+  assert.deepEqual(r.lines.map((line) => line.latex), [
+    String.raw`\left(0+1\cdot \cos\left(t\right),0+1\cdot \sin\left(t\right)\right)\operatorname{for}0\le t\le \left(2\cdot \pi\right)`,
+    String.raw`\left(0,0\right)`,
+    String.raw`\left(3+2\cdot \cos\left(t\right),1+2\cdot \sin\left(t\right)\right)\operatorname{for}0\le t\le \left(2\cdot \pi\right)`,
+    String.raw`\left(3,1\right)`,
+  ]);
+  assert.deepEqual(r.lines.map((line) => line.sourceLine), [4, 5, 4, 5]);
+  assert.deepEqual(r.symbols, {});
+  assert.equal(r.desmosNames.size, 0);
+  assert.equal(r.text, r.lines.map((line) => line.latex).join('\n'));
+});
+
+test('shapes: parameters work in styles, colors, where, and constant style values', () => {
+  const r = program(String.raw`
+let red = rgb(255, 0, 0)
+let limit = 2
+# A ring with a center point.
+shape ring(cx, cy, r, tone, opacity) {
+  plot (cx + r * cos(t), cy + r * sin(t)) for t in 0..2*pi with color = tone, fill = opacity, width = 3, visible = r > 0
+  plot (cx, cy) with color = tone
+}
+ring(0, 0, limit, red, 0.4)
+`);
+  assert.equal(r.ok, true, r.error);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.equal(plots.length, 2);
+  assert.deepEqual(plots[0].style, {
+    color: '#ff0000',
+    fillOpacity: 0.4,
+    lineWidth: 3,
+    visible: true,
+  });
+  assert.deepEqual(plots[1].style, { color: '#ff0000' });
+});
+
+test('shapes: color parameters stay linked to ticker colors', () => {
+  const r = program(String.raw`
+let hue = 0
+let accent = rgb(255, 0, 0)
+shape mark(x, tone) {
+  plot (x, 0) with color = tone
+}
+mark(1, accent)
+tick spin auto {
+  hue = hue + 1
+  accent = hsv(hue, 80, 90)
+}
+`);
+  assert.equal(r.ok, true, r.error);
+  const plot = r.lines.find((line) => line.kind === 'plot');
+  assert.equal(plot.style.colorDynamic.op, 'hsv');
+});
+
+test('shapes: parameters can feed function calls and where clauses', () => {
+  const r = program(String.raw`
+let k = 2
+fn wave(x) = sin(k * x)
+shape waveAt(x0, y0, s) {
+  plot y = y0 + s * wave(x - x0) where x0 <= x <= x0 + 2
+  plot (x0, y0)
+}
+waveAt(0, 0, 1)
+waveAt(2, 1, 0.5)
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.lines.length, 6);
+  assert.deepEqual(r.lines.map((line) => line.kind), ['let', 'fn', 'plot', 'plot', 'plot', 'plot']);
+  assert.match(r.lines[2].latex, /0\+2/);
+  assert.ok(r.lines[2].latex.includes('w_{wave}'));
+  assert.ok(r.lines[2].latex.includes(String.raw`\left\{0\le x\le 0+2\right\}`));
+  assert.ok(r.lines[4].latex.includes(String.raw`\left\{2\le x\le 2+2\right\}`));
+});
+
+test('errors: shapes', () => {
+  const cases = [
+    ['shape ring(x) { plot y = x }\nshape ring(x) { plot y = x }', 'E_NAME', /already defined on line/],
+    ['let s = 1\nshape s(x) { plot y = x }', 'E_NAME', /already defined on line/],
+    ['shape s(x) { plot y = x }\nlet s = 2', 'E_NAME', /already a shape name/],
+    ['let a = 0\nshape s(x) { plot y = x }\naction s { a = 1 }', 'E_NAME', /already a shape name/],
+    ['shape s(x) { plot y = x }\nupdate s { }', 'E_NAME', /already a shape name/],
+    ['shape s(x) { plot y = x }\ns()', 'E_ARITY', /expects 1 parameter/],
+    ['shape s(x) { plot y = x }\ns(1, 2)', 'E_ARITY', /expects 1 parameter/],
+    ['s(1)', 'E_UPDATE', /don't know a shape called 's'/],
+    ['shape s(x, x) { plot y = x }', 'E_NAME', /repeated/],
+    ['shape sin(x) { plot y = x }', 'E_NAME', /built-in/],
+    ['let a = sin(1)\nshape s(opacity) { plot y = x with fill = opacity }\ns(a)', 'E_STYLE', /fixed number/],
+    ['let c = rgb(1, 2, 3)\nshape s(opacity) { plot y = x with fill = opacity }\ns(c)', 'E_STYLE', /not a number/],
+  ];
+  for (const [source, code, pattern] of cases) {
+    const err = compileError(source);
+    assert.equal(err.code, code, source);
+    assert.match(err.message, pattern, source);
+  }
+});
+
+test('empty blocks compile to nothing without errors', () => {
+  for (const source of [
+    'tick auto { }',
+    'action empty { }',
+    'update empty { }',
+    'grid { }',
+    'update empty { }\nempty()',
+  ]) {
+    const r = compile(source);
+    assert.equal(r.ok, true, `${source}: ${r.error}`);
+    assert.deepEqual(r.lines, [], source);
+    assert.equal(r.ticker, null, source);
+  }
+  const emptyAction = compile('action empty { }');
+  assert.deepEqual(emptyAction.actions, []);
+});
+
+test('compound assignments compile in ticks, actions, update blocks, and matrix edits', () => {
+  const tick = program('let a = 1\nlet b = 4\nlet c = 2\nlet d = 8\ntick auto { a += 2; b -= 1; c *= 3; d /= 2 }');
+  assert.equal(tick.ok, true, tick.error);
+  assert.equal(
+    tick.ticker.handlerLatex,
+    String.raw`a\to a+2,b\to b-1,c\to c\cdot 3,d\to \frac{d}{2}`,
+  );
+
+  const action = program('let a = 1\nlet b = 2\naction bump { a += 1; b *= a }');
+  assert.equal(action.ok, true, action.error);
+  assert.equal(action.actions[0].latex, String.raw`a\to a+1,b\to b\cdot \left(a+1\right)`);
+
+  const block = program('let a = 1\nupdate u { a -= 1; a *= 4 }\nu()\nplot a');
+  assert.equal(block.ok, true, block.error);
+  assert.deepEqual(block.lines.map((line) => line.latex), [
+    'a=1',
+    String.raw`a_{2}=\left(a-1\right)\cdot 4`,
+    'a_{2}',
+  ]);
+
+  const matrix = program('let A = [[1, 2], [3, 4]]\ntick auto { A[1, 2] += 5 }');
+  assert.equal(matrix.ok, true, matrix.error);
+  assert.equal(
+    matrix.ticker.handlerLatex,
+    String.raw`A\to \begin{bmatrix}A\left[1;1\right]&A\left[1;2\right]+5\\A\left[2;1\right]&A\left[2;2\right]\end{bmatrix}`,
+  );
+
+  const topIndex = program('let A = [[1, 2], [3, 4]]\nA[1, 2] *= 3\nplot A[1, 2]');
+  assert.equal(topIndex.ok, true, topIndex.error);
+  assert.match(topIndex.text, /A_\{2\}=\\begin\{bmatrix\}A\\left\[1;1\\right\]&A\\left\[1;2\\right\]\\cdot 3/);
+});
+
+test('plots: with, where, and for clauses can start on a new line', () => {
+  const r = program('let c = rgb(1, 2, 3)\nplot y = x\n  with color = c,\n    fill = 0.2\nplot y = sin(x)\n  where x > 0\n  with outline = 0.5');
+  assert.equal(r.ok, true, r.error);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.equal(plots.length, 2);
+  assert.equal(plots[0].style.fillOpacity, 0.2);
+  assert.equal(plots[1].style.lineOpacity, 0.5);
+  assert.ok(r.text.includes(String.raw`\left\{x>0\right\}`));
+
+  const ended = program('plot y = x;\nplot y = x^2');
+  assert.equal(ended.ok, true, ended.error);
+  assert.deepEqual(ended.lines.map((line) => line.latex), ['y=x', 'y=x^{2}']);
+});
+
+test('update blocks: calls expand updates in order inside actions and tick loops', () => {
+  const r = program(String.raw`
+let a = 0
+let b = 0
+update bump {
+  a = a + 1
+  b = a * 2
+}
+action press {
+  bump()
+}
+tick auto {
+  bump()
+}
+plot (2, 3) with action = press
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.lines.map((line) => line.kind), ['let', 'let', 'plot', 'ticker']);
+  assert.deepEqual(r.actions, [
+    {
+      name: 'press',
+      sourceLine: 8,
+      updates: ['a', 'b'],
+      latex: String.raw`a\to a+1,b\to \left(a+1\right)\cdot 2`,
+    },
+  ]);
+  assert.equal(r.ticker.handlerLatex, String.raw`a\to a+1,b\to \left(a+1\right)\cdot 2`);
+  assert.deepEqual(r.ticker.loops[0].updates, ['a', 'b']);
+});
+
+test('update blocks: guarded calls compile to conditional update rules', () => {
+  const r = program(String.raw`
+let pressed = 0
+let elapsed = 0
+let result = 0
+
+action press {
+  pressed = 1
+  elapsed = 0
+}
+
+update release {
+  result = 1
+  pressed = 0
+  elapsed = 0
+}
+
+tick waiter auto every 50 ms {
+  elapsed = if pressed > 0 then elapsed + dt else 0
+  if pressed > 0 and elapsed >= 1000 then release()
+}
+
+plot (2, 1) with clickable = true, action = press
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.ticker.minStepLatex, '50');
+  assert.deepEqual(r.ticker.loops[0].updates, ['elapsed', 'result', 'pressed']);
+  assert.match(r.ticker.handlerLatex, /^e_\{elapsed\}\\to /);
+  assert.match(r.ticker.handlerLatex, /r_\{result\}\\to \\left\\\{/);
+  assert.match(r.ticker.handlerLatex, /p_\{pressed\}\\to \\left\\\{/);
+  assert.match(r.ticker.handlerLatex, /: 0, /);
+  assert.match(r.ticker.handlerLatex, /: 1, r_\{result\}/);
+  assert.match(r.ticker.handlerLatex, /: 0, p_\{pressed\}/);
+});
+
+test('update blocks: guarded calls keep old values and work with lists and matrices', () => {
+  const r = program(String.raw`
+let a = 0
+let b = 0
+update both {
+  a = 1
+  b = 2
+}
+tick auto {
+  if a == 0 then both()
+}
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.ticker.handlerLatex, String.raw`a\to \left\{a=0: 1, a\right\},b\to \left\{a=0: 2, b\right\}`);
+
+  const m = program(String.raw`
+let A = [[1, 2], [3, 4]]
+update bump {
+  A[1, 2] = A[1, 2] + 1
+  A = A * 2
+}
+tick auto {
+  bump()
+}
+plot A[1, 2]
+`);
+  assert.equal(m.ok, true, m.error);
+  assert.equal(
+    m.ticker.handlerLatex,
+    String.raw`A\to \begin{bmatrix}A\left[1;1\right]&A\left[1;2\right]+1\\A\left[2;1\right]&A\left[2;2\right]\end{bmatrix}\cdot 2`,
+  );
+});
+
+test('update blocks: direct top-level calls run updates once in order', () => {
+  const r = program(String.raw`
+let a = 0
+let b = 0
+update bump {
+  a = a + 1
+  b = a * 2
+}
+bump()
+plot a
+plot b
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.lines.map((line) => line.latex), [
+    'a=0',
+    'b=0',
+    String.raw`a_{2}=a+1`,
+    String.raw`b_{2}=\left(a+1\right)\cdot 2`,
+    'a_{2}',
+    'b_{2}',
+  ]);
+  assert.deepEqual(r.lines.slice(2, 4).map((line) => line.note), ['update bump', 'update bump']);
+  assert.equal(r.ticker, null);
+
+  const m = program(String.raw`
+let A = [[1, 2], [3, 4]]
+update edit {
+  A[1, 2] = 9
+  A = A * 2
+}
+edit()
+plot A[1, 2]
+`);
+  assert.equal(m.ok, true, m.error);
+  assert.deepEqual(m.lines.map((line) => line.latex), [
+    String.raw`A=\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
+    String.raw`A_{2}=\begin{bmatrix}A\left[1;1\right]&9\\A\left[2;1\right]&A\left[2;2\right]\end{bmatrix}\cdot 2`,
+    String.raw`A_{2}\left[1;2\right]`,
+  ]);
+});
+
+test('errors: update blocks and calls', () => {
+  const cases = [
+    ['let a = 0\ntick auto { reset() }', 'E_UPDATE', /don't know an update block called 'reset'/],
+    ['let a = 0\ntick auto { reset() }\nupdate reset { a = 1 }', 'E_UPDATE', /don't know an update block called 'reset'/],
+    ['update reset { a = 1 }', 'E_UNDEFINED', /Cannot update 'a' because it is not a top-level variable/],
+    ['let c = rgb(1, 2, 3)\nupdate paint { c = rgb(2, 3, 4) }', 'E_COLOR', /Colors cannot be changed inside an update block/],
+    ['let a = 0\nupdate bump { a = 1 }\nlet bump = 2', 'E_NAME', /already an update block name/],
+    ['let bump = 0\nupdate bump { bump = 1 }', 'E_NAME', /already defined on line/],
+    ['let a = 0\nupdate bump { a = 1 }\nupdate bump { a = 2 }', 'E_NAME', /already defined on line/],
+    ['let a = 0\nupdate bump { a = 1 }\naction bump { a = 2 }', 'E_NAME', /already an update block name/],
+    ['let a = 0\naction bump { a = 1 }\nupdate bump { a = 2 }', 'E_NAME', /Action 'bump' is already defined/],
+    ['let a = 0\nupdate bump { a = a + 1 }\ntick auto { bump() }\ntick auto { bump() }', 'E_TICK', /already updated by tick loop/],
+    ['let a = 0\nupdate ticker { a = a + dt }\naction press { ticker() }', 'E_NAME', /Click actions do not have a time step/],
+    ['nope()', 'E_UPDATE', /don't know an update block called 'nope'/],
+    ['let a = 0\nupdate reset { a = 1 }\nreset(1)', 'E_ARITY', /Update blocks do not take arguments/],
+    ['let a = 0\nupdate bump { a = a + dt }\nbump()', 'E_NAME', /not available in a top-level update call/],
+    ['let a = 0\nupdate reset { a = 1 }\ntick auto { reset(1) }', 'E_PARSE', /Update blocks do not take arguments/],
+    ['let a = 0\ntick auto { if a > 0 reset() }', 'E_PARSE', /Expected 'then' after the condition of 'if'/],
+    ['let a = 0\ntick auto { if a > 0 then a = 1 }', 'E_PARSE', /After 'then' in a conditional update, call an update block/],
+    ['let a = 0\nupdate reset { let b = 1; a = b }', 'E_PARSE', /local 'let' values are not supported/],
+    ['let a = 0\nupdate one { a = 1 }\nupdate two { one() }', 'E_PARSE', /Update blocks cannot call other update blocks/],
   ];
   for (const [source, code, pattern] of cases) {
     const err = compileError(source);
@@ -1200,7 +1537,6 @@ tick slow every 250 ms delay 1 s {
 test('tick: errors for bad update targets and conflicting loops', () => {
   const cases = [
     ['tick { a = a + 1 }', 'E_UNDEFINED', /Cannot update 'a' because it is not a top-level variable/],
-    ['let a = 0\ntick { }', 'E_TICK', /needs at least one variable assignment/],
     ['let a = 0\ntick { let x = 1 }', 'E_TICK', /needs at least one variable assignment/],
     ['let a = 0\ntick { a = a + 1 }\ntick { a = a + 2 }', 'E_TICK', /already updated by tick loop 'tick1'/],
     ['fn f(x) = x\nlet a = 0\ntick { f = 1 }', 'E_NAME', /'f' is a function, not a variable/],

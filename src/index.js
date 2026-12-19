@@ -5,6 +5,7 @@ import { tokenize } from './lexer.js';
 import {
   BUILTINS,
   BUILTIN_CONSTANTS,
+  BUILTIN_DOCS,
   RESERVED_BUILTIN_NAMES,
   COLOR_BUILTIN_NAMES,
 } from './builtins.js';
@@ -12,6 +13,7 @@ import {
   CURRENT_VERSION,
   VERSIONS,
   detectVersionDirective,
+  detectProgramNameDirective,
   normalizeVersion,
   resolveVersion,
   getLegacyCompiler,
@@ -80,9 +82,10 @@ function compileCurrent(src) {
   }
 }
 
-function withVersion(result, version, sourceVersion) {
+function withVersion(result, version, sourceVersion, programName) {
   return {
     ...result,
+    name: programName ?? null,
     ticker: result.ticker ?? null,
     grid: result.grid ?? null,
     logs: result.logs ?? [],
@@ -92,7 +95,7 @@ function withVersion(result, version, sourceVersion) {
   };
 }
 
-function versionErrorResult(src, error, sourceVersion) {
+function versionErrorResult(src, error, sourceVersion, programName) {
   return {
     ok: false,
     text: '',
@@ -101,6 +104,7 @@ function versionErrorResult(src, error, sourceVersion) {
     error: formatError(error, src, 'program'),
     symbols: {},
     desmosNames: new Map(),
+    name: programName ?? null,
     ticker: null,
     grid: null,
     logs: [],
@@ -127,6 +131,7 @@ function versionErrorResult(src, error, sourceVersion) {
  *   error: string | null,
  *   symbols: Record<string, {kind: string, desmos?: string, color?: string, dynamic?: boolean, arity?: number, internal?: boolean}>,
  *   desmosNames: Map<string, string>,
+ *   name: string | null,
  *   ticker: {handlerLatex: string, minStepLatex: string, playing: boolean, loops: Array<object>} | null,
  *   grid: {options: Record<string, object>, helpers: Array<{desmos: string, latex: string}>} | null,
  *   logs: Array<{name: string, kind: string, latex: string, value: any, color?: string, sourceLine: number, loop?: string}>,
@@ -140,13 +145,14 @@ export function compile(source, options = {}) {
   const requestedVersion =
     typeof options === 'string' ? options : options && typeof options === 'object' ? options.version : undefined;
   const resolved = resolveVersion(src, requestedVersion);
+  const programName = detectProgramNameDirective(src).name;
   if (resolved.error) {
-    return versionErrorResult(src, resolved.error, resolved.sourceVersion);
+    return versionErrorResult(src, resolved.error, resolved.sourceVersion, programName);
   }
 
   const { version, sourceVersion } = resolved;
   if (version === CURRENT_VERSION) {
-    return withVersion(compileCurrent(src), version, sourceVersion);
+    return withVersion(compileCurrent(src), version, sourceVersion, programName);
   }
 
   const legacyCompile = getLegacyCompiler(version);
@@ -156,9 +162,9 @@ export function compile(source, options = {}) {
       {},
       'E_VERSION',
     );
-    return versionErrorResult(src, error, sourceVersion);
+    return versionErrorResult(src, error, sourceVersion, programName);
   }
-  return withVersion(legacyCompile(src), version, sourceVersion);
+  return withVersion(legacyCompile(src), version, sourceVersion, programName);
 }
 
 /** Compile and throw DesmoError on failure (handy in scripts and tests). */
@@ -179,11 +185,13 @@ export {
   formatNumber,
   BUILTINS,
   BUILTIN_CONSTANTS,
+  BUILTIN_DOCS,
   RESERVED_BUILTIN_NAMES,
   COLOR_BUILTIN_NAMES,
   CURRENT_VERSION,
   VERSIONS,
   detectVersionDirective,
+  detectProgramNameDirective,
   normalizeVersion,
   resolveVersion,
   getLegacyCompiler,

@@ -54,12 +54,18 @@
             <a href="./docs/v1.9.html">v1.9</a>
             <a href="./docs/v1.10.html">v1.10</a>
             <a href="./docs/v1.11.html">v1.11</a>
-            <a href="./docs.html" class="active" aria-current="page">v1.12</a>
+            <a href="./docs/v1.12.html">v1.12</a>
+            <a href="./docs/v1.13.html">v1.13</a>
+            <a href="./docs/v1.14.html">v1.14</a>
+            <a href="./docs/v1.15.html">v1.15</a>
+            <a href="./docs/v1.16.html">v1.16</a>
+            <a href="./docs.html" class="active" aria-current="page">v1.17</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
             <a href="#overview">Overview</a>
             <a href="#programs">Programs</a>
+            <a href="#naming-a-program">Naming a program</a>
             <a href="#values">Values &amp; types</a>
             <a href="#functions">Variables &amp; functions</a>
             <a href="#operators">Operators</a>
@@ -70,6 +76,7 @@
             <a href="#matrices">Matrices &amp; vectors</a>
             <a href="#grid">Grid control</a>
             <a href="#tickers">Tickers</a>
+            <a href="#update-blocks">Update blocks</a>
             <a href="#debug-logging">Debug logging</a>
             <a href="#builtins">Built-ins</a>
             <a href="#names">Names in Desmos</a>
@@ -78,7 +85,7 @@
             <a href="#playground">Playground tips</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.12</span>
+            <span>Desmoscript v1.17</span>
             <a href="./docs/index.html">All version docs</a>
           </div>
         </div>
@@ -87,12 +94,12 @@
       <!-- ────────────────────────────────────────────── article -->
       <main class="docs-main">
         <header class="docs-hero" id="overview">
-          <span class="eyebrow">Language reference · v1.12</span>
+          <span class="eyebrow">Language reference · v1.17</span>
           <h1>Everything Desmoscript supports</h1>
           <p class="docs-lead">
             Desmoscript is a friendly programming language that compiles straight to plain Desmos LaTeX.
-            This page is the full tour of what the language can do: variables, functions, logic, lists,
-            matrices and vectors, sums, plots, plot visibility and point dragging, click actions, grid control, editable Desmos color variables, debug logging, built-ins, and the few things Desmos itself can't express.
+            This page is the full tour of what the language can do: variables, functions, reusable shape blocks, logic, lists,
+            matrices and vectors, sums, plots, plot visibility and point dragging, click actions, update blocks and direct top-level update calls, shorthand updates, multiline plot clauses, empty blocks, grid control, editable Desmos color variables, debug logging, program names, built-ins with docstrings, editor highlighting, and the few things Desmos itself can't express.
           </p>
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="./">Open the playground</a>
@@ -129,10 +136,12 @@
           <p>
             A Desmoscript program is a sequence of top-level statements. Each <code>let</code>, color definition, function, or plot
             compiles to <strong>one Desmos expression</strong>, and the generated expressions keep the same order as the
-            source. Color definitions become real Desmos color variables such as <code>c = rgb(3, 2, 1)</code>. A block function may also emit helper functions immediately before itself. A <code>tick</code> loop
+            source. Color definitions become real Desmos color variables such as <code>c = rgb(3, 2, 1)</code>. A block function may also emit helper functions immediately before itself. A <code>shape</code> definition adds no equations; each call adds one equation for every plot in the shape. A <code>tick</code> loop
             adds update rules to the Desmos ticker, may add timer rows to the output, and adds one Ticker row for the combined handler.
             A <code>grid</code> block does not add an equation row; it configures the live graph viewport and graphpaper options.
             A <code>log</code> statement does not add an equation row; it shows values in the playground debug console and the CLI.
+            A program name comment such as <code># name: Heart Curve</code> also does not add an equation row; it names the program and the exported file.
+            An <code>update</code> block groups variable updates and adds no equation row of its own; calling it directly at the top level adds one updated <code>let</code> row per variable. A direct top-level call emits one <code>let</code>-style expression for each updated variable, and later statements use the new value. Empty <code>tick</code>, <code>action</code>, <code>update</code>, and <code>grid</code> blocks compile to nothing without an error.
           </p>
           <div class="docs-table-wrap">
             <table class="docs-table">
@@ -142,10 +151,15 @@
               <tbody>
                 <tr><td>Variable</td><td><code>let name = expr</code> or <code>name = expr</code></td><td><code>let radius = 2</code></td></tr>
                 <tr><td>Function</td><td><code>fn name(params) = expr</code> or a block body</td><td><code>fn square(x) = x^2</code></td></tr>
+                <tr><td>Shape</td><td><code>shape name(params) { plot ... }</code>, then call <code>name(args)</code></td><td><code>shape ring(cx, cy, r) { ... }</code></td></tr>
                 <tr><td>Plot</td><td><code>plot ...</code></td><td><code>plot y = x^2</code></td></tr>
                 <tr><td>Grid</td><td><code>grid { options }</code></td><td><code>grid { x = -5..5; y = -3..3 }</code></td></tr>
                 <tr><td>Ticker</td><td><code>tick [name] [options] { updates }</code></td><td><code>tick auto { a = a + 1 }</code></td></tr>
+                <tr><td>Click action</td><td><code>action name { updates }</code></td><td><code>action bump { a = a + 1 }</code></td></tr>
+                <tr><td>Update block</td><td><code>update name { updates }</code>, then call <code>name()</code> at the top level (once), in a tick loop, or in an action</td><td><code>update reset { a = 0 }</code>, then <code>reset()</code></td></tr>
+                <tr><td>Shorthand update</td><td><code>name += expr</code>, <code>-=</code>, <code>*=</code>, <code>/=</code></td><td><code>angle += 1</code></td></tr>
                 <tr><td>Debug log</td><td><code>log value</code> or <code>log a, b</code></td><td><code>log radius, area</code></td></tr>
+                <tr><td>Program name</td><td><code># name: My Program</code></td><td><code># name: Heart Curve</code></td></tr>
               </tbody>
             </table>
           </div>
@@ -162,21 +176,44 @@
     <span class="tok-k">then</span> -1
     <span class="tok-k">else</span> 0</code></pre>
           <p>
-            Statements end at a newline or a semicolon (<code>;</code>). An expression can continue across lines
+            Statements end at a newline or a semicolon (<code>;</code>). Put a semicolon at the end of a line when
+            you want to declare the end of a statement explicitly. An expression can continue across lines
             inside parentheses or brackets, after a binary operator, or around <code>if</code>, <code>then</code>,
-            and <code>else</code>.
+            and <code>else</code>. Plot <code>with</code>, <code>where</code>, and <code>for</code> clauses can also
+            start on a new line.
           </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> a = 1;
+<span class="tok-k">plot</span> y = a * x
+  <span class="tok-k">with</span> fill = 0.2, outline = 0.8</code></pre>
 
           <h3>Comments</h3>
           <pre class="docs-code"><code><span class="tok-c"># Hash comments run to the end of the line.</span>
 <span class="tok-c">// Double-slash comments work too.</span>
 <span class="tok-c">/* Block comments
    span lines. */</span></code></pre>
-          <p>Comments are ignored and never appear in the generated output. A comment at the very top of a program can select a language version.</p>
+          <p>Comments are ignored and never appear in the generated output. A comment at the very top of a program can select a language version or name the program.</p>
+
+          <h3 id="naming-a-program">Naming a program</h3>
+          <p>
+            Put a name comment at the top of the program, before the first statement. The supported forms are
+            <code># name: My Program</code>, <code>// name: My Program</code>, <code># program: My Program</code>,
+            and <code># desmoscript name: My Program</code>. <code>=</code> also works in place of <code>:</code>,
+            and matching quotes around the name are removed. The name does not add a Desmos expression row.
+            <code>result.name</code> holds the name, or <code>null</code> when there is no name comment.
+          </p>
+          <pre class="docs-code"><code><span class="tok-c"># name: Heart Curve</span>
+<span class="tok-k">let</span> a = 1
+<span class="tok-k">plot</span> y = a * x^2</code></pre>
+          <p>
+            In the playground, <strong>Export</strong> saves a named program as <code>&lt;name&gt;.desmo</code>.
+            Characters that are not allowed in file names become <code>-</code>, and spaces are kept. The browser tab
+            title also shows the program name. CLI <code>--json</code> output includes <code>name</code>. Old compilers
+            treat the name comment as an ordinary comment, so the program still parses.
+          </p>
 
           <h3>Versions</h3>
           <p>
-            The current language version is <strong>v1.12</strong>. Every new language addition bumps the version, and the
+            The current language version is <strong>v1.17</strong>. Every new language addition bumps the version, and the
             previous compiler is saved in <code>versions/</code> so old programs keep working. Put a version comment before the
             first statement to load a program with its original compiler:
           </p>
@@ -196,8 +233,10 @@
             <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>,
             <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>,
             <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>,
-            <a href="./docs/v1.11.html">v1.11</a>, and <a href="./docs/v1.12.html">v1.12</a>.
-            See <a href="./docs/index.html">all version docs</a>.
+            <a href="./docs/v1.11.html">v1.11</a>, <a href="./docs/v1.12.html">v1.12</a>,
+            <a href="./docs/v1.13.html">v1.13</a>, <a href="./docs/v1.14.html">v1.14</a>,
+            <a href="./docs/v1.15.html">v1.15</a>, <a href="./docs/v1.16.html">v1.16</a>, and <a href="./docs/v1.17.html">v1.17</a>.
+            See <a href="./docs/index.html">all version docs</a> and the <a href="./docs/builtins.html">built-in reference</a>.
           </p>
           <div class="docs-table-wrap">
             <table class="docs-table">
@@ -218,6 +257,11 @@
                 <tr><td><a href="./docs/v1.10.html">v1.10</a></td><td>Debug logging with <code>log</code> statements, the playground debug console, live logged values, full variable reset on recompile or reset, and the saved v1.9 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.11.html">v1.11</a></td><td>Plot styles <code>visible</code> and <code>draggable</code> for lines and points, live visibility and dragging from variables, and the saved v1.10 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.12.html">v1.12</a></td><td>Named <code>action</code> blocks and <code>clickable</code>/<code>action</code> plot styles for click updates, and the saved v1.11 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.13.html">v1.13</a></td><td>Program name comments (<code># name: My Program</code>), <code>result.name</code>, named <code>.desmo</code> exports, and the saved v1.12 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.14.html">v1.14</a></td><td>Multi-variable <code>update</code> blocks, <code>name()</code> calls in tick loops and actions, guarded calls with <code>if condition then name()</code>, <code>E_UPDATE</code> errors, and the saved v1.13 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.15.html">v1.15</a></td><td>Direct top-level <code>name()</code> update calls that run a block once, and the saved v1.14 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.16.html">v1.16</a></td><td>Shorthand <code>+=</code>/<code>-=</code>/<code>*=</code>/<code>/=` updates, multiline plot clauses, empty blocks, richer editor highlighting, function docstrings, and the saved v1.15 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.17.html">v1.17</a></td><td>Reusable <code>shape</code> blocks that draw the same group of plots in different places, shape docstrings, and the saved v1.16 compiler.</td></tr>
               </tbody>
             </table>
           </div>
@@ -234,10 +278,12 @@
           <div class="docs-tags">
             <span class="docs-tag">let</span>
             <span class="docs-tag">fn</span>
+            <span class="docs-tag">shape</span>
             <span class="docs-tag">plot</span>
             <span class="docs-tag">grid</span>
             <span class="docs-tag">tick</span>
             <span class="docs-tag">action</span>
+            <span class="docs-tag">update</span>
             <span class="docs-tag">where</span>
             <span class="docs-tag">for</span>
             <span class="docs-tag">in</span>
@@ -253,7 +299,7 @@
           </div>
           <ul class="docs-list">
             <li><strong>Define before use.</strong> Top-level names must exist on an earlier line; there is no forward referencing.</li>
-            <li><strong>Unique top-level names.</strong> A top-level <code>let</code> or <code>fn</code> may only be defined once.</li>
+            <li><strong>Unique top-level names.</strong> A top-level <code>let</code>, <code>fn</code>, <code>shape</code>, <code>action</code>, or <code>update</code> name may only be used once.</li>
             <li><strong>Reserved names.</strong> <code>x</code> and <code>y</code> are reserved for the graph axes, and built-in function and constant names cannot be reused.</li>
           </ul>
         </section>
@@ -276,6 +322,7 @@
                 <tr><td>Vector</td><td><code>vector(1, 2, 3)</code></td><td>Column vector for matrix calculations. Indexed from 1 as <code>v[i]</code>.</td></tr>
                 <tr><td>Point</td><td><code>(3, 4)</code></td><td>2D points. Read coordinates with <code>.x</code> and <code>.y</code>.</td></tr>
                 <tr><td>Function</td><td><code>fn f(x) = ...</code></td><td>Always named; functions are not first-class values.</td></tr>
+                <tr><td>Shape</td><td><code>shape s(x) { plot ... }</code></td><td>Reusable group of plots with parameters; each call emits the plots in place.</td></tr>
               </tbody>
             </table>
           </div>
@@ -378,6 +425,50 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             a top-level name, the local gets a suffixed Desmos name such as <code>s_{speed2}</code> so the global
             stays untouched.
           </p>
+
+          <h3>Function docstrings</h3>
+          <p>
+            Put a <code>#</code> or <code>//</code> comment directly above a <code>fn</code> definition to give it a
+            docstring. The playground shows the signature and summary in autocomplete and when the cursor is inside a
+            call. A blank line ends the docstring. The same comments work for <code>shape</code>, <code>action</code>, and <code>update</code>
+            blocks, and every built-in has its own signature and summary. See the
+            <a href="./docs/builtins.html">built-in reference</a>.
+          </p>
+          <pre class="docs-code"><code><span class="tok-c"># Area of a circle with radius r.</span>
+<span class="tok-k">fn</span> circleArea(r) = pi * r^2
+
+<span class="tok-k">plot</span> y = circleArea(2)</code></pre>
+
+          <h3 id="shape-functions">Shape functions</h3>
+          <p>
+            Use a <code>shape</code> block to draw the same group of plots many times in different places. A shape
+            takes zero or more parameters and contains one or more <code>plot</code> statements. Calling the shape
+            emits every plot in the block at that point, with the arguments filled in.
+          </p>
+          <pre class="docs-code"><code><span class="tok-c"># A ring with a center point.</span>
+<span class="tok-k">shape</span> ring(cx, cy, r, tone) {
+  <span class="tok-k">plot</span> (cx + r * cos(t), cy + r * sin(t)) <span class="tok-k">for</span> t <span class="tok-k">in</span> 0..2*pi
+  <span class="tok-k">plot</span> (cx, cy) <span class="tok-k">with</span> color = tone
+}
+
+<span class="tok-k">let</span> red = rgb(255, 0, 0)
+ring(0, 0, 2, red)
+ring(4, 1, 1, red)</code></pre>
+          <p>
+            The shape definition adds no Desmos rows. Each call adds the shape's plots in order, keeping their styles,
+            <code>where</code> restrictions, and <code>for</code> clauses. This example draws two rings and two center points.
+          </p>
+          <ul class="docs-list">
+            <li>The syntax is <code>shape name(parameters) { ... }</code>. Its body contains zero or more <code>plot</code> statements; other statements are not allowed inside a shape.</li>
+            <li>Shapes can take zero or more parameters. Parameters can be numbers, lists, points, or colors, and they can be used in plot expressions, <code>where</code> conditions, <code>for</code> loops, and plot styles.</li>
+            <li>Arguments are positional and the count is checked. Call a shape at the top level as <code>name(arguments)</code>.</li>
+            <li>Define the shape before the first call. Shape names are unique and cannot reuse a variable, function, action, update block, or built-in name.</li>
+            <li>A zero-parameter shape is called as <code>name()</code>. A shape and an update block cannot share a name, so the call is never ambiguous.</li>
+            <li>Shape parameters may shadow top-level variables and the graph axes inside the body, like function parameters. Use names such as <code>cx</code> and <code>cy</code> to keep <code>x</code> and <code>y</code> as graph axes in plots.</li>
+            <li>Plot colors may come from a parameter, including a color that changes in a tick loop. Plot opacity, width, and point size must be fixed numbers, so a parameter used there must be a constant at the call.</li>
+            <li>A shape cannot be called from a tick loop or action, and a shape body cannot call another shape. Use ordinary <code>fn</code> functions for reusable math inside plots.</li>
+            <li>A comment directly above <code>shape</code> is a docstring, like a <code>fn</code> docstring. Autocomplete and the function doc popup show the shape signature and summary.</li>
+          </ul>
         </section>
 
         <!-- ────────────────────────────────────────────── 4. operators -->
@@ -409,6 +500,26 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             For matrices and vectors, <code>+</code> and <code>-</code> need matching sizes, <code>*</code> uses
             matrix multiplication (or scalar scaling), <code>/</code> divides by a number, and <code>^</code> raises
             a square matrix to an integer power (<code>A^-1</code> is the inverse).
+          </p>
+
+          <h3>Shorthand updates</h3>
+          <p>
+            Use <code>+=</code>, <code>-=</code>, <code>*=</code>, and <code>/=</code> to update a variable without
+            repeating its name. <code>angle += dt / 1000</code> means <code>angle = angle + dt / 1000</code>, and the
+            other shorthands work the same way with <code>-</code>, <code>*</code>, and <code>/</code>.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> angle = 0
+
+<span class="tok-k">tick</span> spin <span class="tok-k">auto</span> <span class="tok-k">every</span> 50 ms {
+  angle += dt / 1000
+}
+
+<span class="tok-k">let</span> A = [[1, 2], [3, 4]]
+A[1, 2] *= 3</code></pre>
+          <p>
+            Shorthands work in tick loops, actions, update blocks, whole-value matrix/vector edits, and element
+            edits such as <code>A[1, 2] *= 3</code>. The right-hand expression reads the variable's current value
+            at that point, so earlier updates in the same block are visible.
           </p>
 
           <h3>Comparisons and logic</h3>
@@ -577,7 +688,7 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           <h2>Plots</h2>
           <p>
             A <code>plot</code> statement produces expressions on the Desmos graph. Inside plots — and only inside
-            plots — <code>x</code> and <code>y</code> refer to the graph axes. An undeclared <code>t</code> is also
+            plots — <code>x</code> and <code>y</code> refer to the graph axes unless a shape parameter shadows them. An undeclared <code>t</code> is also
             allowed as a free graph variable.
           </p>
 
@@ -640,7 +751,7 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
             </table>
           </div>
           <div class="docs-callout">
-            <strong>Graph variables.</strong> Inside plots, <code>x</code> and <code>y</code> are always the graph axes,
+            <strong>Graph variables.</strong> Inside plots, <code>x</code> and <code>y</code> are the graph axes unless a shape parameter with that name shadows them,
             and a free <code>t</code> is allowed even without a loop or global. Outside plots, <code>x</code> and
             <code>y</code> are reserved at top level, but may be used as function, parameter, or local names.
           </div>
@@ -648,8 +759,13 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           <h3>Plot styles and colors</h3>
           <p>
             Add a <code>with</code> clause after a plot (and after any <code>for</code> or <code>where</code> clause)
-            to set Desmos expression properties.
+            to set Desmos expression properties. The <code>with</code>, <code>where</code>, and <code>for</code> clauses
+            can start on a new line, and style options can continue on the next line after a comma. Use a semicolon
+            when you want to end the statement explicitly.
           </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> a = 1;
+<span class="tok-k">plot</span> y = a * x
+  <span class="tok-k">with</span> fill = 0.2, outline = 0.8</code></pre>
           <pre class="docs-code"><code><span class="tok-k">let</span> ocean = rgb(45, 112, 179)
 <span class="tok-k">let</span> coral = mix(ocean, rgb(255, 120, 80), 0.75)
 <span class="tok-k">let</span> opacity = 0.75
@@ -764,8 +880,8 @@ accent = darken(accent, 0.5)                          <span class="tok-c"># edit
             <li><strong>Indexing</strong> is 1-based: <code>A[row, col]</code> and <code>v[i]</code>. Missing/extra indices, slices, and filters on matrices or vectors report an error.</li>
             <li><strong>Arithmetic</strong> follows Desmos matrix rules: addition/subtraction, scalar and matrix/vector multiplication, division by a number, unary negation, and integer powers (<code>A^-1</code> for a square matrix inverse). Known dimensions are checked.</li>
             <li><strong>Built-ins</strong>: <code>transpose(M)</code>, <code>det(M)</code>, <code>trace(M)</code>, <code>rank(M)</code>, <code>rref(M)</code>, and <code>dot(u, v)</code> for two vectors.</li>
-            <li><strong>Editing whole values:</strong> assign a matrix/vector variable again with <code>A = [[5, 6], [7, 8]]</code>, at the top level or in a tick loop.</li>
-            <li><strong>Editing one element:</strong> use <code>A[row, col] = value</code> or <code>v[i] = value</code>, at the top level or in a tick loop. The index can be an expression, including a ticker variable.</li>
+            <li><strong>Editing whole values:</strong> assign a matrix/vector variable again with <code>A = [[5, 6], [7, 8]]</code>, or use a shorthand such as <code>A += B</code>, at the top level or in a tick loop.</li>
+            <li><strong>Editing one element:</strong> use <code>A[row, col] = value</code> or <code>v[i] = value</code>, or a shorthand such as <code>A[row, col] *= 2</code>, at the top level or in a tick loop. The index can be an expression, including a ticker variable.</li>
             <li><strong>Sizes stay fixed when editing.</strong> Reassigning or editing an existing matrix/vector must keep the same shape and dimensions; use a new variable name for a different size.</li>
             <li>Top-level edits affect later statements (and emit a new Desmos definition); tick edits update the live variable in place. Invalid shapes and edits report <code>E_MATRIX</code>.</li>
           </ul>
@@ -822,7 +938,7 @@ A[1, 2] = 10
             <li>Unset ranges default to <code>-10</code> to <code>10</code>. If <code>aspect</code> is set and only one range is set, the other range is centered at <code>0</code> and sized to match the ratio.</li>
             <li><code>aspect = actual</code> uses the actual graph canvas width divided by height instead of a fixed ratio. It does not resize the canvas. With only x or only y set, the other range changes when the graph resizes, keeping equal scale on both axes. For example, <code>grid { x = -5..5; aspect = actual }</code> keeps x fixed and updates y to match the canvas. If neither range is set, x stays <code>-10..10</code> and y follows the canvas aspect.</li>
             <li>Values can be fixed numbers or expressions that use top-level variables. Booleans can be literals or boolean expressions.</li>
-            <li>Only one <code>grid</code> block is allowed. Invalid options, missing bounds, non-positive zoom/aspect, duplicate blocks, and reading grid values before the block report <code>E_GRID</code>.</li>
+            <li>An empty <code>grid { }</code> block is allowed and does nothing. Only one non-empty <code>grid</code> block is allowed. Invalid options, missing bounds, non-positive zoom/aspect, duplicate blocks, and reading grid values before the block report <code>E_GRID</code>.</li>
             <li>In the full Desmos calculator, set the viewport and graph options with the wrench menu. Expressions cannot set them.</li>
           </ul>
 
@@ -906,7 +1022,8 @@ A[1, 2] = 10
             </table>
           </div>
           <ul class="docs-list">
-            <li>A loop body updates top-level <code>let</code> variables that were defined earlier, and may use local <code>let</code> temporaries. It can also reassign a color variable (emitting a new Desmos color variable row that uses the tick variables) or set a grid setting such as <code>grid.zoom</code>.</li>
+            <li>An empty <code>tick</code> block is allowed and does nothing; it adds no ticker row. A non-empty tick loop must update something.</li>
+            <li>A loop body updates top-level <code>let</code> variables that were defined earlier, and may use local <code>let</code> temporaries. It supports shorthand updates such as <code>angle += dt / 1000</code>, <code>a -= 1</code>, <code>b *= 2</code>, and <code>c /= 4</code>. It can also reassign a color variable (emitting a new Desmos color variable row that uses the tick variables), set a grid setting such as <code>grid.zoom</code>, or call an update block with <code>name()</code> or <code>if condition then name()</code>.</li>
             <li>Assignments in one loop run in order. The compiler folds them into simultaneous Desmos update actions such as <code>a\to a+1</code>.</li>
             <li>A variable or grid setting can be updated by only one tick loop. Updating an undefined variable, using an invalid grid setting, or using <code>dt</code> outside a tick loop reports an error.</li>
             <li>A color assignment in a tick loop cannot use its own previous value; build the color from numeric variables that change in the loop.</li>
@@ -946,11 +1063,50 @@ A[1, 2] = 10
 <span class="tok-k">plot</span> (3, 3) <span class="tok-k">with</span> <span class="tok-k">clickable</span> = <span class="tok-k">true</span>, <span class="tok-k">action</span> = reset</code></pre>
           <ul class="docs-list">
             <li>An action must be defined before the plot that uses it. Action names are unique and cannot reuse a variable or function name. Updated variables must be top-level <code>let</code> variables defined earlier.</li>
+            <li>An empty <code>action</code> block is allowed and does nothing when called. Actions support shorthand updates such as <code>score += 10</code> and element edits such as <code>A[1, 2] *= 2</code>.</li>
             <li>Assignments in one action run in order. The compiler folds them into simultaneous native Desmos click rules such as <code>a\to a+1</code>.</li>
             <li>Several actions may update the same variable, and a <code>tick</code> loop may also update a variable that an action updates. Each click runs only the attached action.</li>
             <li>Local <code>let</code> temporaries and <code>log</code> are allowed inside an action. Actions can update numbers, lists, matrices, and vectors, including element edits such as <code>A[1, 2] = value</code>.</li>
             <li>Actions cannot update colors or grid settings directly, and <code>dt</code> is not available inside an action. Update a numeric variable and build the color or grid setting from it instead.</li>
             <li>Actions do not add equation rows. <code>result.actions</code> lists each action's <code>name</code>, <code>sourceLine</code>, <code>updates</code>, and <code>latex</code>. Attached plots include <code>style.action</code> and <code>style.actionLatex</code>; the playground sends the rule to Desmos as the expression's native click action.</li>
+          </ul>
+
+          <h3 id="update-blocks">Update blocks</h3>
+          <p>
+            An <code>update</code> block groups several variable updates under one name. Define it at the top level,
+            then call it with <code>name()</code> at the top level (runs once), inside a <code>tick</code> loop, or inside an <code>action</code>.
+            Add <code>if condition then name()</code> inside a tick loop or action to run the block only when the condition is true; otherwise
+            every variable in the block keeps its current value. A top-level call cannot use <code>dt</code> or a guard.
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">let</span> pressed = 0
+<span class="tok-k">let</span> elapsed = 0
+<span class="tok-k">let</span> result = 0
+
+<span class="tok-k">action</span> press {
+  pressed = 1
+  elapsed = 0
+}
+
+<span class="tok-k">update</span> release {
+  result = 1
+  pressed = 0
+  elapsed = 0
+}
+
+<span class="tok-k">tick</span> waiter <span class="tok-k">auto</span> <span class="tok-k">every</span> 50 ms {
+  elapsed = <span class="tok-k">if</span> pressed &gt; 0 <span class="tok-k">then</span> elapsed + dt <span class="tok-k">else</span> 0
+  <span class="tok-k">if</span> pressed &gt; 0 <span class="tok-k">and</span> elapsed &gt;= 1000 <span class="tok-k">then</span> release()
+}
+
+<span class="tok-k">plot</span> (2, 1) <span class="tok-k">with</span> <span class="tok-k">clickable</span> = <span class="tok-k">true</span>, <span class="tok-k">action</span> = press</code></pre>
+          <ul class="docs-list">
+            <li>Define an update block before any call to it. Update block names are unique and cannot reuse a variable, function, or action name. An empty <code>update</code> block is allowed; calling it does nothing. Update blocks support shorthand updates such as <code>a += 1</code> and <code>A[1, 2] += 1</code>.</li>
+            <li>A call is written <code>name()</code> with empty parentheses. Update blocks take no arguments. Calls are allowed at the top level, inside a <code>tick</code> loop, or inside an <code>action</code>, not inside another update block.</li>
+            <li>A direct top-level call runs the block once when the program loads, just like a top-level matrix or color edit. It emits one <code>let</code> row per updated variable with a fresh Desmos name, so later statements use the new value and earlier statements keep the old value. Put it before plots, tick loops, and actions that should use the updated values.</li>
+            <li>Calling a block runs its assignments in order, as if they were written at the call site. Earlier assignments are visible to later assignments, and the caller's earlier folded updates are visible to the block.</li>
+            <li>A guarded call <code>if condition then name()</code> evaluates the condition once and compiles to native Desmos conditional update rules such as <code>a\to \left\{condition: value, a\right\}</code>.</li>
+            <li>Blocks can update top-level numbers, lists, matrices, and vectors defined earlier, including element edits such as <code>A[1, 2] = value</code>. Colors, grid settings, local <code>let</code> values, and <code>log</code> are not allowed inside an update block. An update block called from an action cannot use <code>dt</code>.</li>
+            <li>Update blocks add no ticker or click rules of their own. A direct top-level call adds one <code>let</code> row per updated variable; inside tick loops and actions their assignments become ordinary ticker or click update rules. The usual rule still applies that each variable can be updated by only one tick loop.</li>
           </ul>
         </section>
 
@@ -994,7 +1150,9 @@ A[1, 2] = 10
           <h2>Built-in functions &amp; constants</h2>
           <p>
             Built-ins cannot be redefined as variables, functions, or parameters. Aliases are listed next to their
-            canonical name.
+            canonical name. Every built-in has a signature and a short docstring: hover or place the cursor inside a
+            call to see it in the playground, or open the
+            <a href="./docs/builtins.html">built-in reference</a> for the complete list with summaries.
           </p>
 
           <h3>Trigonometry</h3>
@@ -1173,7 +1331,7 @@ A[1, 2] = 10
                 <tr><td><code>E_PARSE</code></td><td>Syntax error: missing <code>then</code>/<code>else</code>, unclosed block, trailing comma, etc.</td></tr>
                 <tr><td><code>E_NAME</code></td><td>Invalid or reserved name, duplicate definition, repeated parameter, <code>x</code>/<code>y</code> misuse.</td></tr>
                 <tr><td><code>E_UNDEFINED</code></td><td>Unknown variable or function, with “Did you mean …?” suggestions.</td></tr>
-                <tr><td><code>E_ARITY</code></td><td>Wrong number of arguments, zero-parameter function, bad <code>sum</code>/<code>prod</code> shape.</td></tr>
+                <tr><td><code>E_ARITY</code></td><td>Wrong number of arguments, zero-parameter function, bad <code>sum</code>/<code>prod</code> shape, or wrong shape call argument count.</td></tr>
                 <tr><td><code>E_CALL</code></td><td>Calling a non-function, or using a function without calling it.</td></tr>
                 <tr><td><code>E_RECURSION</code></td><td>A function calls itself.</td></tr>
                 <tr><td><code>E_ARG</code></td><td>Invalid argument, e.g. <code>sum</code>'s index is not a variable name.</td></tr>
@@ -1182,8 +1340,9 @@ A[1, 2] = 10
                 <tr><td><code>E_POINT</code>, <code>E_LIST</code>, <code>E_INDEX</code>, <code>E_MEMBER</code>, <code>E_FILTER</code></td><td>Point, list, index, member (including <code>.x</code>/<code>.y</code> on non-points and <code>.length</code>/<code>.len</code> on non-lists), or filter restrictions.</td></tr>
                 <tr><td><code>E_MATRIX</code></td><td>Matrix/vector misuse: ragged rows, wrong dimensions, invalid indexing or editing, or unsupported matrix operations.</td></tr>
                 <tr><td><code>E_PLOT</code></td><td>Invalid plot form: graphing <code>!=</code>, invalid <code>for</code> placement, or too many continuous intervals.</td></tr>
-                <tr><td><code>E_TICK</code></td><td>Invalid tick loop: no assignments, or a variable or grid setting updated by more than one tick loop.</td></tr>
-                <tr><td><code>E_ACTION</code></td><td>Invalid click action: no variable assignments.</td></tr>
+                <tr><td><code>E_TICK</code></td><td>Invalid tick loop: a non-empty body with no variable or grid updates, or a variable or grid setting updated by more than one tick loop.</td></tr>
+                <tr><td><code>E_ACTION</code></td><td>Invalid click action: invalid body. Empty actions are allowed and do nothing.</td></tr>
+                <tr><td><code>E_UPDATE</code></td><td>Invalid update block: invalid body or an unknown update block or shape call. Empty update blocks are allowed and do nothing.</td></tr>
                 <tr><td><code>E_COLOR</code></td><td>Color misuse: used in math, created inside a function, reading channels of a dynamic color, or a tick loop using its own previous color value.</td></tr>
                 <tr><td><code>E_GRID</code></td><td>Grid misuse: duplicate grid block, missing or invalid bounds, non-positive zoom/aspect, invalid option or update, updating read-only <code>grid.aspect</code> with <code>aspect = actual</code>, or reading a grid value before the grid block.</td></tr>
                 <tr><td><code>E_STYLE</code></td><td>Invalid plot style value or duplicate style option.</td></tr>
@@ -1211,6 +1370,8 @@ A[1, 2] = 10
                 <li><strong>Implicit multiplication</strong> — write <code>2 * x</code>; <code>2x</code> is a syntax error.</li>
                 <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once. Use a <code>tick</code> loop or click <code>action</code> to change numeric variables over time, a bare assignment to edit a color variable, or whole/element assignments to edit matrix and vector variables (same size).</li>
                 <li><strong>Click actions outside the playground</strong> — actions compile to native Desmos click rules and run in the playground's live graph. Copied LaTeX expressions do not carry click rules. Actions cannot update colors or grid settings directly or use <code>dt</code>.</li>
+                <li><strong>Update blocks are not functions</strong> — an <code>update</code> block has no parameters and no return value, cannot call another update block, and cannot update colors or grid settings directly. Define it before calling it. Call it at the top level to run it once, or from a tick loop or an action; use <code>if condition then name()</code> inside a tick loop or action to run it under a condition. A top-level call cannot use <code>dt</code> or a guard.</li>
+                <li><strong>Shapes are compile-time templates</strong> — a <code>shape</code> body contains only <code>plot</code> statements. Shapes cannot be called from a tick loop or action, and cannot call other shapes. Each call adds its plots at the call site; the definition adds no rows.</li>
                 <li><strong>Animated opacity and sizes</strong> — plot opacities, widths, and point sizes are fixed when the program compiles. Plot colors can be dynamic through changing variables, tick loops, and click actions. Color definitions are real Desmos color variables included in copied LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not; choose the color variable in Desmos's color menu.</li>
                 <li><strong>Multiple grid blocks or invalid grid bounds</strong> — one <code>grid</code> block is allowed, bounds need both sides, and <code>zoom</code>/numeric <code>aspect</code> must be positive. <code>aspect = actual</code> uses the live graph canvas aspect, makes <code>grid.aspect</code> read-only, and uses <code>1</code> as the initial value in the CLI.</li>
                 <li><strong>Zero-argument functions</strong> — every function needs at least one parameter.</li>
@@ -1228,10 +1389,12 @@ A[1, 2] = 10
                 <li><strong>Canonical LaTeX</strong> — <code>\left(...\right)</code>, <code>\cdot</code>, <code>\operatorname{...}</code>, and exact spacing that Desmos accepts.</li>
                 <li><strong>Piecewise logic</strong> — <code>if</code>/<code>else</code>, <code>!=</code>, and <code>not</code> are normalized into Desmos-compatible conditions.</li>
                 <li><strong>Block functions</strong> — locals are inlined or lifted into helper functions automatically.</li>
+                <li><strong>Shape blocks</strong> — reusable groups of plots expand in place with their parameters substituted, keeping their styles and colors.</li>
                 <li><strong><code>where</code> restrictions</strong> — native Desmos domain windows when possible, with a reliable indicator fallback otherwise.</li>
                 <li><strong>Lists and loops</strong> — ranges, slices, filters, comprehensions, <code>\sum</code>, and <code>\prod</code>.</li>
                 <li><strong>Ticker loops</strong> — live variable updates with automatic start, per-loop intervals, and delayed starts, including live grid settings and plot colors.</li>
                 <li><strong>Click actions</strong> — named <code>action</code> blocks run via native Desmos click rules on <code>clickable</code> plots, with live clickability from variables.</li>
+                <li><strong>Update blocks</strong> — grouped variable updates callable with <code>name()</code> at the top level (once), in tick loops, or in actions, or guarded with <code>if condition then name()</code>, compiled into native Desmos conditional update rules.</li>
                 <li><strong>Debug logging</strong> — <code>log</code> statements show values in a playground console and the CLI without adding Desmos rows.</li>
                 <li><strong>Friendly errors</strong> with exact columns, source excerpts, and spelling suggestions.</li>
               </ul>
@@ -1241,7 +1404,7 @@ A[1, 2] = 10
           <ul class="docs-list">
             <li>Lists are <strong>1-based</strong> in Desmos and in Desmoscript.</li>
             <li>Booleans are <code>1</code> and <code>0</code> when used as values.</li>
-            <li><code>x</code> and <code>y</code> are reserved at top level, but can be function, parameter, or local names. Inside plots they are always the graph axes. <code>t</code> is not reserved.</li>
+            <li><code>x</code> and <code>y</code> are reserved at top level, but can be function, parameter, or local names. Inside plots they are the graph axes unless a shape parameter with that name shadows them. <code>t</code> is not reserved.</li>
             <li>Output is validated against the current Desmos Graphing Calculator. If a future Desmos release changes its syntax, re-validate generated expressions.</li>
           </ul>
         </section>
@@ -1254,7 +1417,10 @@ A[1, 2] = 10
             The <a href="./">playground</a> compiles as you type and shows three panes: the editor, the generated
             LaTeX rows, and a real embedded Desmos graph. Editing shortcuts: <strong>Ctrl/⌘ + Enter</strong> compiles
             immediately, <strong>Tab</strong> inserts a tab character, <strong>Shift + Tab</strong> outdents, and <strong>Enter</strong>
-            keeps the current indentation. Type a word to see autocomplete suggestions (use <strong>↑/↓</strong> and
+            keeps the current indentation. Keywords, variables, style parameters such as <code>fill</code> and
+            <code>outline</code>, built-in functions, custom functions, shape names, and constants each have their own highlight
+            color; unknown variables get a red wavy underline. Type a word to see autocomplete suggestions with
+            signatures and docstrings (use <strong>↑/↓</strong> and
             <strong>Enter</strong> or <strong>Tab</strong> to accept, <strong>Esc</strong> to dismiss), and use the
             <strong>Wrap</strong> button in the editor footer to toggle line wrapping. Use the <strong>Load example</strong> bar at the top of the editor to pick a
             sample program, and use <strong>Import</strong> and <strong>Export</strong> in the editor header to load a
@@ -1300,7 +1466,7 @@ A[1, 2] = 10
         </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.10 · MIT License</span>
+          <span>Desmoscript v1.17 · MIT License</span>
           <span><a href="./">← Back to the playground</a> · <a href="./docs/index.html">All version docs</a></span>
         </footer>
       </main>

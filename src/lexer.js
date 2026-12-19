@@ -4,6 +4,7 @@ import { DesmoError } from './errors.js';
 export const KEYWORDS = new Map([
   ['let', 'LET'],
   ['fn', 'FN'],
+  ['shape', 'SHAPE'],
   ['plot', 'PLOT'],
   ['where', 'WHERE'],
   ['for', 'FOR'],
@@ -19,6 +20,7 @@ export const KEYWORDS = new Map([
   ['return', 'RETURN'],
   ['tick', 'TICK'],
   ['action', 'ACTION'],
+  ['update', 'UPDATE'],
 ]);
 
 export const KEYWORD_LIST = [...KEYWORDS.keys()];
@@ -31,6 +33,10 @@ const TWO_CHAR = new Map([
   ['>=', 'GTE'],
   ['&&', 'AND'],
   ['||', 'OR'],
+  ['+=', 'ADD_ASSIGN'],
+  ['-=', 'SUB_ASSIGN'],
+  ['*=', 'MUL_ASSIGN'],
+  ['/=', 'DIV_ASSIGN'],
 ]);
 
 const ONE_CHAR = new Map([

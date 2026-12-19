@@ -108,12 +108,14 @@
           ></textarea>
           <div class="autocomplete" id="autocomplete" role="listbox" aria-label="Code suggestions" hidden>
             <ul class="autocomplete-list" id="autocompleteList"></ul>
+            <div class="autocomplete-doc" id="autocompleteDoc" hidden></div>
           </div>
+          <div class="function-doc" id="functionDoc" role="tooltip" hidden></div>
         </div>
 
         <div class="pane-foot editor-foot">
           <span id="cursorPos">Ln 1, Col 1</span>
-          <span class="editor-hint">Tab inserts tabs · Shift+Tab outdents · Ctrl/⌘ + Enter compiles</span>
+          <span class="editor-hint">Tab inserts tabs · Shift+Tab outdents · Ctrl/⌘ + Enter compiles · Hover docs show on functions</span>
           <button class="editor-toggle" id="wrapToggle" type="button" aria-pressed="false" title="Turn line wrapping on">Wrap: off</button>
         </div>
       </section>
@@ -268,11 +270,19 @@
         </section>
 
         <section class="guide-section">
+          <h3>Name your program</h3>
+          <pre class="code-card"><code><span class="tok-c"># name: Heart Curve</span>
+<span class="tok-k">let</span> a = 1
+<span class="tok-k">plot</span> y = a * x^2</code></pre>
+          <p>Put a name comment at the top of the program. <strong>Export</strong> then saves the file as <code>Heart Curve.desmo</code>, and the browser tab shows the program name. <code>// name: ...</code>, <code># program: ...</code>, and <code># desmoscript name: ...</code> also work. The name comment adds no Desmos equation row.</p>
+        </section>
+
+        <section class="guide-section">
           <h3>Versions</h3>
           <pre class="code-card"><code><span class="tok-c"># desmoscript v1.2</span>
 <span class="tok-k">let</span> ocean = rgb(45, 112, 179)
 <span class="tok-k">plot</span> y = sin(x) <span class="tok-k">with</span> color = ocean</code></pre>
-          <p>A version comment at the top selects that version's saved compiler automatically. Use the <strong>Version</strong> menu in the editor header to choose a compiler by hand. The current version is <strong>v1.12</strong>; older versions still compile their programs. v1.8 adds <code>aspect = actual</code> so grid bounds follow the real graph canvas aspect and update when the graph resizes, v1.9 makes color definitions real editable Desmos color variables such as <code>c = rgb(3, 2, 1)</code>, v1.10 adds <code>log</code> statements and the debug console, v1.11 adds <code>visible</code> and <code>draggable</code> plot styles that can change while the program runs, and v1.12 adds named <code>action</code> blocks plus <code>clickable</code> and <code>action</code> plot styles for click updates. Each version has its own reference page: <a href="./docs/v1.0.html">v1.0</a>, <a href="./docs/v1.1.html">v1.1</a>, <a href="./docs/v1.2.html">v1.2</a>, <a href="./docs/v1.3.html">v1.3</a>, <a href="./docs/v1.4.html">v1.4</a>, <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>, <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>, <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>, <a href="./docs/v1.11.html">v1.11</a>, and <a href="./docs/v1.12.html">v1.12</a>.</p>
+          <p>A version comment at the top selects that version's saved compiler automatically. Use the <strong>Version</strong> menu in the editor header to choose a compiler by hand. The current version is <strong>v1.17</strong>; older versions still compile their programs. v1.8 adds <code>aspect = actual</code> so grid bounds follow the real graph canvas aspect and update when the graph resizes, v1.9 makes color definitions real editable Desmos color variables such as <code>c = rgb(3, 2, 1)</code>, v1.10 adds <code>log</code> statements and the debug console, v1.11 adds <code>visible</code> and <code>draggable</code> plot styles that can change while the program runs, v1.12 adds named <code>action</code> blocks plus <code>clickable</code> and <code>action</code> plot styles for click updates, v1.13 adds <code># name:</code> comments so saved files use the program name, v1.14 adds <code>update</code> blocks that group several variable updates behind one <code>name()</code> call, v1.15 adds direct top-level calls like <code>release()</code> that run an update block once, v1.16 adds shorthand updates like <code>angle += 1</code>, multiline plot clauses, empty blocks, richer highlighting, and function docstrings, and v1.17 adds reusable <code>shape</code> blocks that draw the same group of plots in different places. Each version has its own reference page: <a href="./docs/v1.0.html">v1.0</a>, <a href="./docs/v1.1.html">v1.1</a>, <a href="./docs/v1.2.html">v1.2</a>, <a href="./docs/v1.3.html">v1.3</a>, <a href="./docs/v1.4.html">v1.4</a>, <a href="./docs/v1.5.html">v1.5</a>, <a href="./docs/v1.6.html">v1.6</a>, <a href="./docs/v1.7.html">v1.7</a>, <a href="./docs/v1.8.html">v1.8</a>, <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>, <a href="./docs/v1.11.html">v1.11</a>, <a href="./docs/v1.12.html">v1.12</a>, <a href="./docs/v1.13.html">v1.13</a>, <a href="./docs/v1.14.html">v1.14</a>, <a href="./docs/v1.15.html">v1.15</a>, <a href="./docs/v1.16.html">v1.16</a>, and <a href="./docs/v1.17.html">v1.17</a>. The <a href="./docs/builtins.html">built-in reference</a> summarizes every function.</p>
         </section>
 
         <section class="guide-section">
@@ -344,6 +354,21 @@
 }
 <span class="tok-k">plot</span> (2, 3) <span class="tok-k">with</span> <span class="tok-k">clickable</span> = <span class="tok-k">true</span>, <span class="tok-k">action</span> = addLike</code></pre>
           <p>An <code>action</code> block names a set of variable updates, like a tick loop that runs once per click. Attach it to a plot with <code>clickable = true, action = name</code>. Updates run in order, and local <code>let</code> temporaries and <code>log</code> work inside actions. The playground attaches the action to the live Desmos plot as its native click rule. Actions cannot update colors or grid settings directly or use <code>dt</code>; change a numeric variable and use it instead.</p>
+        </section>
+
+        <section class="guide-section">
+          <h3>Update blocks</h3>
+          <pre class="code-card"><code><span class="tok-k">let</span> ready = 0
+<span class="tok-k">let</span> a = 0
+<span class="tok-k">let</span> b = 0
+<span class="tok-k">update</span> reset {
+  a = 0
+  b = 0
+}
+<span class="tok-k">tick</span> <span class="tok-k">auto</span> {
+  <span class="tok-k">if</span> ready &gt; 0 <span class="tok-k">then</span> reset()
+}</code></pre>
+          <p>An <code>update</code> block groups several variable updates under one name. Call it with <code>name()</code> at the top level to run it once, or inside a <code>tick</code> loop or an <code>action</code>. Add <code>if condition then name()</code> inside a tick loop or action to run the block only when a condition is true; each variable keeps its current value otherwise. Update blocks take no arguments and can update numbers, lists, matrices, and vectors. A direct top-level call adds one <code>let</code> row per updated variable; calls inside tick loops and actions add no equation rows of their own.</p>
         </section>
 
         <section class="guide-section">

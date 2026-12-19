@@ -18,12 +18,13 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT_DIR = 'web/docs';
 
-const VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12'];
-const CURRENT_VERSION = '1.12';
+const VERSIONS = ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11', '1.12', '1.13', '1.14', '1.15', '1.16', '1.17'];
+const CURRENT_VERSION = '1.17';
 
 const TARGETS = new Map([
   ['docs/versions/README.md', 'web/docs/index.html'],
   ['docs/language.md', 'web/docs.html'],
+  ['docs/builtins.md', 'web/docs/builtins.html'],
   ['CHANGELOG.md', 'web/docs/changelog.html'],
   ['README.md', 'web/docs/readme.html'],
   ['versions/README.md', 'web/docs/compilers.html'],
@@ -64,6 +65,14 @@ const PAGES = [
     description: `Reference for Desmoscript v${version}: what the saved v${version} compiler supports.`,
     version,
   })),
+  {
+    src: 'docs/builtins.md',
+    out: 'web/docs/builtins.html',
+    eyebrow: 'Reference',
+    heroTitle: 'Built-in functions and constants',
+    description: 'Docstrings and summaries for every Desmoscript built-in function, special form, color helper, and constant.',
+    version: null,
+  },
   {
     src: 'CHANGELOG.md',
     out: 'web/docs/changelog.html',

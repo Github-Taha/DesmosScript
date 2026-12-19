@@ -11,6 +11,11 @@ import { compile as compileV18 } from '../versions/v1.8/index.js';
 import { compile as compileV19 } from '../versions/v1.9/index.js';
 import { compile as compileV110 } from '../versions/v1.10/index.js';
 import { compile as compileV111 } from '../versions/v1.11/index.js';
+import { compile as compileV112 } from '../versions/v1.12/index.js';
+import { compile as compileV113 } from '../versions/v1.13/index.js';
+import { compile as compileV114 } from '../versions/v1.14/index.js';
+import { compile as compileV115 } from '../versions/v1.15/index.js';
+import { compile as compileV116 } from '../versions/v1.16/index.js';
 
 /**
  * Every feature addition bumps the language version and saves a snapshot of
@@ -159,9 +164,70 @@ export const VERSIONS = [
       'Saved the v1.11 compiler snapshot.',
     ],
   },
+  {
+    version: '1.13',
+    label: 'v1.13',
+    title: 'Program names',
+    summary: 'Name a program at the top of the source so saved files have the right name.',
+    changes: [
+      'Added a leading name comment such as # name: Heart Curve.',
+      'Added result.name metadata and name in CLI --json output.',
+      'Made playground Export use the program name for the .desmo file name.',
+      'Saved the v1.12 compiler snapshot.',
+    ],
+  },
+  {
+    version: '1.14',
+    label: 'v1.14',
+    title: 'Update blocks',
+    summary: 'Group several variable updates in a named block and call them with one command.',
+    changes: [
+      'Added update name { ... } blocks that group variable updates.',
+      'Added name() calls inside tick loops and actions, and guarded calls with if condition then name().',
+      'Added E_UPDATE errors and made playground autocomplete suggest update blocks.',
+      'Saved the v1.13 compiler snapshot.',
+    ],
+  },
+  {
+    version: '1.15',
+    label: 'v1.15',
+    title: 'Direct update calls',
+    summary: 'Run an update block directly at the top level with name().',
+    changes: [
+      'Added top-level name() calls that run an update block once and emit the updated top-level values.',
+      'Direct calls apply updates in order, and later statements use the new values.',
+      'Saved the v1.14 compiler snapshot.',
+    ],
+  },
+  {
+    version: '1.16',
+    label: 'v1.16',
+    title: 'Shorthand updates and better editor',
+    summary: 'Compound updates, multiline plot clauses, empty blocks, and a richer editor with function docs.',
+    changes: [
+      'Added +=, -=, *=, and /= shorthand updates for variables, matrix elements, tick loops, actions, and update blocks.',
+      'Allowed plot with, where, and for clauses to start on a new line; semicolons still end a line explicitly.',
+      'Allowed empty tick, action, update, and grid blocks without compile errors.',
+      'Improved syntax highlighting for keywords, variables, style parameters, built-ins, user functions, and unknown variables.',
+      'Added docstrings and summaries for built-in functions and custom functions, plus a built-in reference page.',
+      'Saved the v1.15 compiler snapshot.',
+    ],
+  },
+  {
+    version: '1.17',
+    label: 'v1.17',
+    title: 'Shape functions',
+    summary: 'Draw the same group of plots many times with parameters.',
+    changes: [
+      'Added shape name(parameters) { ... } blocks that contain several plots and take parameters.',
+      'Added top-level shape calls like shapeName(args) that emit all of the shape plots at the call.',
+      'Shapes support plot styles, colors, where/for clauses, and comments above the definition as docstrings.',
+      'Saved the v1.16 compiler snapshot.',
+    ],
+  },
 ];
 
-export const CURRENT_VERSION = '1.12';
+export const CURRENT_VERSION = '1.17';
 export const SUPPORTED_VERSION_NUMBERS = VERSIONS.map((entry) => entry.version);
 const SUPPORTED_VERSION_SET = new Set(SUPPORTED_VERSION_NUMBERS);
 
@@ -216,6 +282,39 @@ export function detectVersionDirective(source) {
   return { explicit: false, version: null, raw: null, line: null, col: null };
 }
 
+// A program name comment also sits at the top of the program, before the first
+// statement. Older compilers ignore it as a normal comment.
+const PROGRAM_NAME_RE =
+  /^\s*(?:#|\/\/)\s*(?:@?desmoscript\s+)?(?:(?:program\s+)?name|program)\s*[:=]\s*(.*?)\s*$/i;
+
+/**
+ * Find a leading program name comment such as:
+ *   # name: Heart Curve
+ *   // name: Heart Curve
+ *   # program: Heart Curve
+ *   # desmoscript name: Heart Curve
+ */
+export function detectProgramNameDirective(source) {
+  const lines = String(source ?? '').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*$/.test(line)) continue;
+    if (!/^\s*(?:#|\/\/)/.test(line)) break;
+    const match = PROGRAM_NAME_RE.exec(line);
+    if (!match) continue;
+    let name = match[1].trim();
+    if (
+      name.length >= 2 &&
+      ((name.startsWith('"') && name.endsWith('"')) || (name.startsWith("'") && name.endsWith("'")))
+    ) {
+      name = name.slice(1, -1).trim();
+    }
+    if (!name) continue;
+    return { name, line: i + 1, col: match.index + 1 };
+  }
+  return { name: null, line: null, col: null };
+}
+
 /** Resolve the compiler version from an explicit option or the source comment. */
 export function resolveVersion(source, requestedVersion) {
   const detected = detectVersionDirective(source);
@@ -265,6 +364,11 @@ export const LEGACY_COMPILERS = new Map([
   ['1.9', compileV19],
   ['1.10', compileV110],
   ['1.11', compileV111],
+  ['1.12', compileV112],
+  ['1.13', compileV113],
+  ['1.14', compileV114],
+  ['1.15', compileV115],
+  ['1.16', compileV116],
 ]);
 
 export function getLegacyCompiler(version) {

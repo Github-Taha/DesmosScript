@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, BUILTINS, BUILTIN_CONSTANTS, RESERVED_BUILTIN_NAMES } from '../src/index.js';
+import { readFile } from 'node:fs/promises';
+import { compile, BUILTINS, BUILTIN_CONSTANTS, BUILTIN_DOCS, RESERVED_BUILTIN_NAMES } from '../src/index.js';
 
 function valueOf(expr) {
   const r = compile(`let v = ${expr}`);
@@ -173,6 +174,25 @@ test('arity mistakes for builtins are reported clearly', () => {
     assert.equal(r.ok, false, source);
     assert.equal(r.errors[0].code, 'E_ARITY', source);
     assert.match(r.errors[0].message, pattern, source);
+  }
+});
+
+test('every builtin, special form, color helper, and constant has documentation', async () => {
+  const special = ['sum', 'prod', 'vector'];
+  const colors = ['color', 'rgb', 'hsv', 'mix', 'lighten', 'darken'];
+  const names = [
+    ...Object.keys(BUILTINS),
+    ...special,
+    ...colors,
+    ...BUILTIN_CONSTANTS.keys(),
+  ];
+  const docPage = await readFile(new URL('../docs/builtins.md', import.meta.url), 'utf8');
+  for (const name of names) {
+    const entry = BUILTIN_DOCS.get(name);
+    assert.ok(entry, `${name} has a doc entry`);
+    assert.ok(entry.summary && entry.summary.length > 5, `${name} has a summary`);
+    assert.ok(entry.signature, `${name} has a signature`);
+    assert.ok(docPage.includes('`' + name + '`'), `${name} appears in docs/builtins.md`);
   }
 });
 

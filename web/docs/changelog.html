@@ -52,9 +52,11 @@
             <a href="v1.8.html">v1.8</a>
             <a href="v1.9.html">v1.9</a>
             <a href="v1.10.html">v1.10</a>
+            <a href="v1.11.html">v1.11</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#v1-11-plot-visibility-and-point-dragging">v1.11 — Plot visibility and point dragging</a>
             <a href="#v1-10-debug-logging-and-reset-fixes">v1.10 — Debug logging and reset fixes</a>
             <a href="#v1-9-desmos-color-variables">v1.9 — Desmos color variables</a>
             <a href="#v1-8-live-canvas-aspect">v1.8 — Live canvas aspect</a>
@@ -68,9 +70,9 @@
             <a href="#v1-0-core-language">v1.0 — Core language</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.10</span>
+            <span>Desmoscript v1.11</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.10)</a>
+            <a href="../docs.html">Current reference (v1.11)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -83,12 +85,23 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.10)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.11)</a>
           </div>
         </header>
 
         <section class="docs-section">
 <p>Desmoscript uses a language version (<code>vX.Y</code>). Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code>.</p>
+</section>
+<section class="docs-section" id="v1-11-plot-visibility-and-point-dragging">
+<h2>v1.11 — Plot visibility and point dragging</h2>
+<ul class="docs-list">
+<li>Added the <code>visible</code> plot style for lines and points. <code>visible = false</code> hides the plot, like Desmos's visibility button; <code>visible = true</code> is the default.</li>
+<li>Added the <code>draggable</code> plot style for points. <code>draggable = false</code> locks points in place with Desmos <code>dragMode = NONE</code>; <code>draggable = true</code> is the default.</li>
+<li>Made both styles accept boolean expressions, including variables changed by tick loops. The playground updates visibility and dragging live.</li>
+<li>Added <code>visibleDynamic</code> and <code>draggableDynamic</code> style details to compiled lines and CLI <code>--json</code> output when a style depends on changing variables.</li>
+<li>Saved the v1.10 compiler snapshot in <code>versions/v1.10/</code>.</li>
+<li>Playground editor: added a line-wrap toggle, made Tab insert real tab characters (Shift+Tab outdents), and added autocomplete for language words, built-ins, style names, and program variables/functions.</li>
+</ul>
 </section>
 <section class="docs-section" id="v1-10-debug-logging-and-reset-fixes">
 <h2>v1.10 — Debug logging and reset fixes</h2>
@@ -197,7 +210,7 @@
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.10 · MIT License</span>
+          <span>Desmoscript v1.11 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

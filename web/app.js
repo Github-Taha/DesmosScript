@@ -1,4 +1,5 @@
 import { compile } from '../src/index.js';
+import { BUILTINS, BUILTIN_CONSTANTS, COLOR_BUILTIN_NAMES, SPECIAL_BUILTINS } from '../src/builtins.js';
 import { CURRENT_VERSION, VERSIONS, detectVersionDirective, versionLabel } from '../src/versioning.js';
 import { DESMOS_API_KEY, DESMOS_API_VERSION } from './config.js';
 import { escapeHtml, highlightCodeBlocks, highlightSource } from './highlight.js';
@@ -7,8 +8,12 @@ const $ = (id) => document.getElementById(id);
 
 const els = {
   editor: $('editor'),
+  editorShell: document.querySelector('.editor-shell'),
   gutter: $('gutter'),
   editorHighlightCode: $('editorHighlightCode'),
+  autocomplete: $('autocomplete'),
+  autocompleteList: $('autocompleteList'),
+  wrapToggle: $('wrapToggle'),
   cursorPos: $('cursorPos'),
   loadExampleBtn: $('loadExampleBtn'),
   examplePanel: $('examplePanel'),
@@ -78,6 +83,11 @@ plot y = parabola(x)
 if (OUTPUT_MODE) document.body.classList.add('output-mode');
 
 let examples = [];
+
+let editorWrap = false;
+let suppressAutocomplete = false;
+let autocompleteState = { items: [], index: 0, start: 0, end: 0 };
+let caretMirror = null;
 let currentExample = null;
 let currentFileName = 'program.desmo';
 let lastResult = null;
@@ -459,13 +469,33 @@ function setPaneMinimized(name, minimized) {
 
 // ------------------------------------------------------------------ gutter
 
+function getWrappedLineCounts(lines) {
+  if (!editorWrap || !els.editorShell) return null;
+  const width = Math.max(40, els.editor.clientWidth - 36);
+  const measure = document.createElement('div');
+  measure.className = 'editor-wrap-measure';
+  measure.style.width = `${width}px`;
+  const rows = lines.map((line) => {
+    const row = document.createElement('div');
+    row.textContent = line.length ? line : ' ';
+    return row;
+  });
+  measure.append(...rows);
+  els.editorShell.appendChild(measure);
+  const counts = rows.map((row) => Math.max(1, Math.round(row.getBoundingClientRect().height / 22)));
+  measure.remove();
+  return counts;
+}
+
 function updateGutter() {
   const value = els.editor.value;
-  const count = value.split('\n').length;
+  const lines = value.split('\n');
   const activeLine = lineColAt(els.editor.selectionStart).line;
+  const wrapCounts = getWrappedLineCounts(lines);
   let html = '<div class="gutter-inner">';
-  for (let i = 1; i <= count; i++) {
-    html += `<div class="gutter-line${i === activeLine ? ' active' : ''}">${i}</div>`;
+  for (let i = 1; i <= lines.length; i++) {
+    const height = wrapCounts ? ` style="height:${wrapCounts[i - 1] * 22}px"` : '';
+    html += `<div class="gutter-line${i === activeLine ? ' active' : ''}"${height}>${i}</div>`;
   }
   html += '</div>';
   els.gutter.innerHTML = html;
@@ -1817,7 +1847,7 @@ function syncGraph(result, { forceReset = false } = {}) {
   } catch (err) {
     console.warn('Desmoscript: could not update graph', err);
   }
-      applyTicker(result);
+    applyTicker(result);
     syncGrid(result);
     syncColorWatches(result);
     applyDynamicColors();
@@ -1996,6 +2026,66 @@ function resetAndRun() {
 
 // -------------------------------------------------------------- editor keys
 
+const EDITOR_KEYWORDS = [
+  'let',
+  'fn',
+  'plot',
+  'with',
+  'grid',
+  'tick',
+  'auto',
+  'every',
+  'delay',
+  'where',
+  'for',
+  'in',
+  'if',
+  'then',
+  'else',
+  'and',
+  'or',
+  'not',
+  'true',
+  'false',
+  'return',
+];
+
+const EDITOR_STYLE_OPTIONS = [
+  'color',
+  'fill',
+  'fillOpacity',
+  'outline',
+  'lineOpacity',
+  'width',
+  'lineWidth',
+  'pointSize',
+  'pointOpacity',
+  'lineStyle',
+  'solid',
+  'dashed',
+  'dotted',
+  'visible',
+  'draggable',
+];
+
+const SUGGESTION_LIMIT = 12;
+const SUGGESTION_KIND_RANK = { variable: 0, function: 1, keyword: 2, style: 3, constant: 4 };
+
+function setEditorWrap(next) {
+  editorWrap = Boolean(next);
+  els.editor.setAttribute('wrap', editorWrap ? 'soft' : 'off');
+  if (els.editorShell) els.editorShell.classList.toggle('is-wrapped', editorWrap);
+  if (els.wrapToggle) {
+    els.wrapToggle.setAttribute('aria-pressed', String(editorWrap));
+    els.wrapToggle.textContent = editorWrap ? 'Wrap: on' : 'Wrap: off';
+    els.wrapToggle.title = editorWrap ? 'Turn line wrapping off' : 'Turn line wrapping on';
+  }
+  updateGutter();
+  updateHighlight();
+  syncHighlightScroll();
+  updateAutocomplete();
+}
+
 function insertTextAtCursor(text) {
   const ok = document.execCommand && document.execCommand('insertText', false, text);
   if (!ok) {
@@ -2021,23 +2111,21 @@ function indentSelection(outdent = false) {
   const { start, end } = getSelectedLineRange();
   const segment = value.slice(start, end);
   const lines = segment.split('\n');
-  let removedFirst = 0;
   let deltaBeforeSel = 0;
   let deltaTotal = 0;
 
   const changed = lines.map((line, idx) => {
     let next = line;
     if (outdent) {
-      const m = /^ {1,2}/.exec(line);
+      const m = /^\t|^ {1,2}/.exec(line);
       const n = m ? m[0].length : 0;
       next = line.slice(n);
-      if (idx === 0) removedFirst = n;
       deltaBeforeSel -= n;
       deltaTotal -= n;
     } else {
-      next = `  ${line}`;
-      deltaTotal += 2;
-      if (idx === 0) deltaBeforeSel += 2;
+      next = `\t${line}`;
+      deltaTotal += 1;
+      if (idx === 0) deltaBeforeSel += 1;
     }
     return next;
   });
@@ -2059,6 +2147,184 @@ function indentSelection(outdent = false) {
   updateCursor();
 }
 
+function buildSuggestionPool() {
+  const pool = new Map();
+  const add = (label, kind) => {
+    if (!label || pool.has(label)) return;
+    pool.set(label, { label, kind });
+  };
+  EDITOR_KEYWORDS.forEach((label) => add(label, 'keyword'));
+  EDITOR_STYLE_OPTIONS.forEach((label) => add(label, 'style'));
+  Object.keys(BUILTINS).forEach((label) => add(label, 'function'));
+  SPECIAL_BUILTINS.forEach((label) => add(label, 'function'));
+  COLOR_BUILTIN_NAMES.forEach((label) => add(label, 'function'));
+  BUILTIN_CONSTANTS.forEach((_, label) => add(label, 'constant'));
+
+  const source = els.editor.value;
+  for (const m of source.matchAll(/\bfn\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'function');
+  for (const m of source.matchAll(/\blet\s+([A-Za-z][A-Za-z0-9_]*)/g)) add(m[1], 'variable');
+  for (const m of source.matchAll(/^\s*([A-Za-z][A-Za-z0-9_]*)\s*=/gm)) add(m[1], 'variable');
+  return [...pool.values()];
+}
+
+function getWordAtCursor() {
+  const value = els.editor.value;
+  const pos = els.editor.selectionStart;
+  if (pos !== els.editor.selectionEnd) return null;
+  let start = pos;
+  while (start > 0 && /[A-Za-z0-9_]/.test(value[start - 1])) start -= 1;
+  let end = pos;
+  while (end < value.length && /[A-Za-z0-9_]/.test(value[end])) end += 1;
+  const prefix = value.slice(start, pos);
+  if (!prefix || !/^[A-Za-z_]/.test(prefix)) return null;
+  if (start > 0 && value[start - 1] === '.') return null;
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const lineBefore = value.slice(lineStart, start).trimStart();
+  if (lineBefore.startsWith('#') || lineBefore.startsWith('//')) return null;
+  return { start, end, prefix };
+}
+
+function getAutocompleteItems(prefix) {
+  const needle = prefix.toLowerCase();
+  return buildSuggestionPool()
+    .filter((item) => item.label !== prefix && item.label.toLowerCase().startsWith(needle))
+    .sort((a, b) => {
+      const rank = (SUGGESTION_KIND_RANK[a.kind] ?? 9) - (SUGGESTION_KIND_RANK[b.kind] ?? 9);
+      if (rank !== 0) return rank;
+      return a.label.localeCompare(b.label);
+    })
+    .slice(0, SUGGESTION_LIMIT);
+}
+
+function renderAutocomplete() {
+  if (!els.autocomplete || !els.autocompleteList) return;
+  if (autocompleteState.items.length === 0) {
+    closeAutocomplete();
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  autocompleteState.items.forEach((item, index) => {
+    const li = document.createElement('li');
+    li.className = `autocomplete-item${index === autocompleteState.index ? ' is-active' : ''}`;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', String(index === autocompleteState.index));
+    const name = document.createElement('span');
+    name.className = 'autocomplete-name';
+    name.textContent = item.label;
+    const kind = document.createElement('span');
+    kind.className = 'autocomplete-kind';
+    kind.textContent = item.kind;
+    li.append(name, kind);
+    li.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      acceptAutocomplete(index);
+    });
+    fragment.appendChild(li);
+  });
+  els.autocompleteList.replaceChildren(fragment);
+  els.autocomplete.hidden = false;
+  const active = els.autocompleteList.children[autocompleteState.index];
+  if (active && typeof active.scrollIntoView === 'function') {
+    active.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function ensureCaretMirror() {
+  if (caretMirror && caretMirror.isConnected) return caretMirror;
+  caretMirror = document.createElement('div');
+  caretMirror.className = 'editor-caret-mirror';
+  caretMirror.setAttribute('aria-hidden', 'true');
+  els.editorShell.appendChild(caretMirror);
+  return caretMirror;
+}
+
+function getCaretCoordinates() {
+  const editor = els.editor;
+  const mirror = ensureCaretMirror();
+  mirror.classList.toggle('is-wrapped', editorWrap);
+  mirror.style.left = `${editor.offsetLeft}px`;
+  mirror.style.width = `${editor.clientWidth}px`;
+  mirror.textContent = editor.value.slice(0, editor.selectionStart);
+  const marker = document.createElement('span');
+  marker.textContent = '\u200b';
+  mirror.appendChild(marker);
+  const shellRect = els.editorShell.getBoundingClientRect();
+  const markerRect = marker.getBoundingClientRect();
+  return {
+    left: markerRect.left - shellRect.left - editor.scrollLeft,
+    top: markerRect.bottom - shellRect.top - editor.scrollTop + 2,
+  };
+}
+
+function positionAutocomplete() {
+  if (!els.autocomplete || els.autocomplete.hidden) return;
+  const coords = getCaretCoordinates();
+  const popup = els.autocomplete;
+  const width = popup.offsetWidth;
+  const height = popup.offsetHeight;
+  const maxLeft = Math.max(8, els.editorShell.clientWidth - width - 8);
+  let top = coords.top;
+  if (top + height > els.editorShell.clientHeight - 8) {
+    top = Math.max(8, coords.top - height - 26);
+  }
+  popup.style.left = `${Math.min(Math.max(8, coords.left), maxLeft)}px`;
+  popup.style.top = `${Math.max(8, top)}px`;
+}
+
+function closeAutocomplete() {
+  autocompleteState = { items: [], index: 0, start: 0, end: 0 };
+  if (els.autocomplete) els.autocomplete.hidden = true;
+  if (els.autocompleteList) els.autocompleteList.replaceChildren();
+}
+
+function updateAutocomplete() {
+  if (OUTPUT_MODE || suppressAutocomplete) {
+    closeAutocomplete();
+    return;
+  }
+  const info = getWordAtCursor();
+  if (!info) {
+    closeAutocomplete();
+    return;
+  }
+  const items = getAutocompleteItems(info.prefix);
+  if (items.length === 0) {
+    closeAutocomplete();
+    return;
+  }
+  const previousLabel = autocompleteState.items[autocompleteState.index]?.label;
+  let index = items.findIndex((item) => item.label === previousLabel);
+  if (index < 0) index = 0;
+  autocompleteState = { items, index, start: info.start, end: info.end };
+  renderAutocomplete();
+  positionAutocomplete();
+}
+
+function moveAutocomplete(delta) {
+  if (autocompleteState.items.length === 0) return;
+  const total = autocompleteState.items.length;
+  autocompleteState.index = (autocompleteState.index + delta + total) % total;
+  renderAutocomplete();
+  positionAutocomplete();
+}
+
+function acceptAutocomplete(index = autocompleteState.index) {
+  const item = autocompleteState.items[index];
+  if (!item) return;
+  const { start, end } = autocompleteState;
+  suppressAutocomplete = true;
+  els.editor.setSelectionRange(start, end);
+  insertTextAtCursor(item.label);
+  const pos = start + item.label.length;
+  els.editor.setSelectionRange(pos, pos);
+  suppressAutocomplete = false;
+  closeAutocomplete();
+  updateGutter();
+  updateHighlight();
+  updateCursor();
+  scheduleCompile();
+}
+
 function onEditorKeyDown(e) {
   const editor = els.editor;
 
@@ -2067,6 +2333,35 @@ function onEditorKeyDown(e) {
     runCompile();
     showToast('Compiled');
     return;
+  }
+
+  if (autocompleteState.items.length > 0) {
+    if (e.key === 'ArrowDown' && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      moveAutocomplete(1);
+      return;
+    }
+    if (e.key === 'ArrowUp' && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      moveAutocomplete(-1);
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      acceptAutocomplete();
+      return;
+    }
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      acceptAutocomplete();
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAutocomplete();
+      return;
+    }
   }
 
   if (e.key === 'Tab') {
@@ -2079,7 +2374,7 @@ function onEditorKeyDown(e) {
       if (selStart !== selEnd && editor.value.slice(selStart, selEnd).includes('\n')) {
         indentSelection(false);
       } else {
-        insertTextAtCursor('  ');
+        insertTextAtCursor('\t');
       }
     }
     return;
@@ -2090,7 +2385,7 @@ function onEditorKeyDown(e) {
     const before = editor.value.slice(lineStart, editor.selectionStart);
     const indentMatch = /^[ \t]*/.exec(before);
     let indent = indentMatch ? indentMatch[0] : '';
-    if (/\{\s*$/.test(before.trimEnd())) indent += '  ';
+    if (/\{\s*$/.test(before.trimEnd())) indent += '\t';
     e.preventDefault();
     insertTextAtCursor(`\n${indent}`);
     return;
@@ -2125,17 +2420,31 @@ function wireEvents() {
     updateGutter();
     updateHighlight();
     updateCursor();
+    updateAutocomplete();
     scheduleCompile();
   });
   els.editor.addEventListener('keydown', onEditorKeyDown);
   els.editor.addEventListener('scroll', () => {
     syncGutterScroll();
     syncHighlightScroll();
+    if (autocompleteState.items.length > 0) positionAutocomplete();
   }, { passive: true });
-  els.editor.addEventListener('click', updateCursor);
-  els.editor.addEventListener('keyup', updateCursor);
+  els.editor.addEventListener('click', () => {
+    updateCursor();
+    updateAutocomplete();
+  });
+  els.editor.addEventListener('keyup', (e) => {
+    updateCursor();
+    if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+      updateAutocomplete();
+    }
+  });
   els.editor.addEventListener('select', updateCursor);
   els.editor.addEventListener('focus', updateCursor);
+  els.editor.addEventListener('blur', closeAutocomplete);
+  if (els.wrapToggle) {
+    els.wrapToggle.addEventListener('click', () => setEditorWrap(!editorWrap));
+  }
 
   if (els.loadExampleBtn) {
     els.loadExampleBtn.addEventListener('click', () => {
@@ -2180,6 +2489,19 @@ function wireEvents() {
       });
     });
     observer.observe(els.desmosGraph.parentElement || els.desmosGraph);
+  }
+
+  if (typeof ResizeObserver !== 'undefined' && els.editorShell) {
+    let editorResizeRaf = 0;
+    const editorObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(editorResizeRaf);
+      editorResizeRaf = requestAnimationFrame(() => {
+        if (editorWrap) updateGutter();
+        syncHighlightScroll();
+        if (autocompleteState.items.length > 0) positionAutocomplete();
+      });
+    });
+    editorObserver.observe(els.editorShell);
   }
 
   els.guideBtn.addEventListener('click', openGuide);

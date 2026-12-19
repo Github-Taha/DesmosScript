@@ -52,6 +52,7 @@
             <a href="v1.8.html">v1.8</a>
             <a href="v1.9.html">v1.9</a>
             <a href="v1.10.html">v1.10</a>
+            <a href="v1.11.html">v1.11</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -67,9 +68,9 @@
             <a href="#license">License</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.10</span>
+            <span>Desmoscript v1.11</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.10)</a>
+            <a href="../docs.html">Current reference (v1.11)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -82,12 +83,12 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.10)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.11)</a>
           </div>
         </header>
 
         <section class="docs-section">
-<p><strong>Desmoscript v1.10 · Write math, get Desmos equations.</strong></p>
+<p><strong>Desmoscript v1.11 · Write math, get Desmos equations.</strong></p>
 <p>Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the <a href="https://www.desmos.com/calculator">Desmos Graphing Calculator</a>. Write readable programs with named variables, functions, pieces, lists, matrices, vectors, loops, and ticker-driven live variables — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.</p>
 <p>No runtime, no libraries, no dependencies. The compiler is plain JavaScript (ES modules) and runs in Node.js and in the browser.</p>
 <p><img src="../../docs/playground.png" alt="Desmoscript playground" /></p>
@@ -131,7 +132,7 @@ y=a_{amplitude}\cdot \cos\left(f_{frequency}\cdot x\right)\left\{0\le x\le 4\cdo
 <tr><th>Option</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--lang-version &lt;v&gt;</code></td><td>Compile with a specific language version (<code>1.0</code>, <code>1.1</code>, <code>1.2</code>, <code>1.3</code>, <code>1.4</code>, <code>1.5</code>, <code>1.6</code>, <code>1.7</code>, <code>1.8</code>, <code>1.9</code>, or <code>1.10</code>).</td></tr>
+<tr><td><code>--lang-version &lt;v&gt;</code></td><td>Compile with a specific language version (<code>1.0</code>, <code>1.1</code>, <code>1.2</code>, <code>1.3</code>, <code>1.4</code>, <code>1.5</code>, <code>1.6</code>, <code>1.7</code>, <code>1.8</code>, <code>1.9</code>, <code>1.10</code>, or <code>1.11</code>).</td></tr>
 <tr><td><code>--json</code></td><td>Print a JSON object with <code>lines</code>, <code>symbols</code>, <code>logs</code>, version metadata, and errors, useful for tools.</td></tr>
 <tr><td><code>--check</code></td><td>Compile only; print errors and exit with a status code.</td></tr>
 <tr><td><code>--no-color</code></td><td>Disable ANSI colors in error output.</td></tr>
@@ -144,7 +145,7 @@ y=a_{amplitude}\cdot \cos\left(f_{frequency}\cdot x\right)\left\{0\le x\le 4\cdo
 </section>
 <section class="docs-section" id="versions-and-older-programs">
 <h2>Versions and older programs</h2>
-<p>The current language version is <strong>Desmoscript v1.10</strong>. Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code> so old programs keep working.</p>
+<p>The current language version is <strong>Desmoscript v1.11</strong>. Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code> so old programs keep working.</p>
 <div class="docs-table-wrap">
 <table class="docs-table">
 <thead>
@@ -162,6 +163,7 @@ y=a_{amplitude}\cdot \cos\left(f_{frequency}\cdot x\right)\left\{0\le x\le 4\cdo
 <tr><td>v1.8</td><td><a href="v1.8.html">v1.8 reference</a></td><td>Live canvas aspect (<code>aspect = actual</code>) and live <code>grid.aspect</code> reads, plus saved v1.7 compiler.</td></tr>
 <tr><td>v1.9</td><td><a href="v1.9.html">v1.9 reference</a></td><td>Desmos color variables for color definitions, plus editable dynamic colors, blends, and saved v1.8 compiler.</td></tr>
 <tr><td>v1.10</td><td><a href="v1.10.html">v1.10 reference</a></td><td><code>log</code> debug statements, the playground debug console, live logged values, full variable reset on recompile or reset, and saved v1.9 compiler.</td></tr>
+<tr><td>v1.11</td><td><a href="v1.11.html">v1.11 reference</a></td><td>Plot <code>visible</code> and point <code>draggable</code> styles, live visibility and dragging from variables, and saved v1.10 compiler.</td></tr>
 </tbody>
 </table>
 </div>
@@ -173,7 +175,7 @@ plot y = sin(x) with color = ocean</code></pre>
 <p>The comment is ignored by the old compilers, so the same file also works in older tools. You can also choose a version by hand:</p>
 <pre class="docs-code is-output"><code>node src/cli.js old-program.desmo --lang-version 1.2</code></pre>
 <pre class="docs-code is-output"><code>const result = compile(source, { version: '1.2' });</code></pre>
-<p>In the playground, the <strong>Version</strong> menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.10) is used. Unknown versions report an <code>E_VERSION</code> error. See <a href="changelog.html">the changelog</a> and <a href="compilers.html">the saved compiler guide</a>.</p>
+<p>In the playground, the <strong>Version</strong> menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.11) is used. Unknown versions report an <code>E_VERSION</code> error. See <a href="changelog.html">the changelog</a> and <a href="compilers.html">the saved compiler guide</a>.</p>
 </section>
 <section class="docs-section" id="a-taste-of-the-language">
 <h2>A taste of the language</h2>
@@ -325,15 +327,15 @@ plot (1.2 * cos(pulse), 1.2 * sin(pulse))</code></pre>
 │   ├── output.html     opens the output-only tab view
 │   ├── highlight.js    syntax highlighting for the editor and code blocks
 │   ├── app.js          editing, compiling, copy buttons, live graph sync
-│   ├── docs.html       current (v1.10) language reference page
+│   ├── docs.html       current (v1.11) language reference page
 │   ├── docs.css        documentation page styles
 │   ├── docs.js         docs table of contents and highlighting
 │   ├── docs/           built HTML reference page for each version
 │   └── style.css       responsive three-pane layout
 ├── examples/           sample programs + manifest.json
 ├── docs/
-│   ├── language.md     complete language reference (v1.10)
-│   └── versions/       separate reference for each version (v1.0–v1.10)
+│   ├── language.md     complete language reference (v1.11)
+│   └── versions/       separate reference for each version (v1.0–v1.11)
 ├── scripts/
 │   ├── serve.mjs       tiny static server for the playground
 │   ├── build-docs.mjs  builds the per-version HTML reference pages
@@ -352,7 +354,7 @@ if (result.ok) {
   console.log(result.symbols);       // { radius: { kind: 'let', desmos: 'r_{radius}' } }
   console.log(result.ticker);        // ticker settings for `tick` loops, or null
   console.log(result.logs);          // [{ name, kind, latex, value, sourceLine, ... }, ...]
-  console.log(result.version);       // '1.10'
+  console.log(result.version);       // '1.11'
   console.log(result.sourceVersion); // null, or '1.2' from a version comment
 } else {
   console.error(result.error);       // formatted, with source line and caret
@@ -365,7 +367,7 @@ const old = compile(oldProgramSource, { version: '1.2' });</code></pre>
 </section>
 <section class="docs-section" id="testing">
 <h2>Testing</h2>
-<pre class="docs-code is-output"><code>npm test               # 130 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
+<pre class="docs-code is-output"><code>npm test               # 131 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
 npm run check:examples # compile every example and summarize generated expressions</code></pre>
 <p>The test suite runs on Node's built-in test runner, so there are still no dependencies to install.</p>
 </section>
@@ -390,7 +392,7 @@ npm run check:examples # compile every example and summarize generated expressio
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.10 · MIT License</span>
+          <span>Desmoscript v1.11 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

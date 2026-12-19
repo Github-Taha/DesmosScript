@@ -309,7 +309,7 @@ const old = compile(oldProgramSource, { version: '1.2' });
 ## Testing
 
 ```bash
-npm test               # 132 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
+npm test               # 131 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions)
 npm run check:examples # compile every example and summarize generated expressions
 ```
 

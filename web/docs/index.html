@@ -52,6 +52,7 @@
             <a href="v1.8.html">v1.8</a>
             <a href="v1.9.html">v1.9</a>
             <a href="v1.10.html">v1.10</a>
+            <a href="v1.11.html">v1.11</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -60,9 +61,9 @@
             <a href="#adding-a-new-version">Adding a new version</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.10</span>
+            <span>Desmoscript v1.11</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.10)</a>
+            <a href="../docs.html">Current reference (v1.11)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -74,7 +75,7 @@
           <h1>Desmoscript version docs</h1>
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.10)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.11)</a>
           </div>
         </header>
 
@@ -96,11 +97,12 @@
 <tr><td>v1.7</td><td><a href="v1.7.html">v1.7</a></td><td>v1.6 plus matrices and vectors: literals, indexing, editing, arithmetic, and matrix built-ins</td><td><code>versions/v1.7/</code></td></tr>
 <tr><td>v1.8</td><td><a href="v1.8.html">v1.8</a></td><td>v1.7 plus live canvas aspect (<code>aspect = actual</code>) and live <code>grid.aspect</code> reads; colors still do not create Desmos rows</td><td><code>versions/v1.8/</code></td></tr>
 <tr><td>v1.9</td><td><a href="v1.9.html">v1.9</a></td><td>v1.8 plus real Desmos color variables for color definitions, dynamic colors, blends, and edits</td><td><code>versions/v1.9/</code></td></tr>
-<tr><td>v1.10</td><td><a href="v1.10.html">v1.10</a></td><td>v1.9 plus <code>log</code> statements, the playground debug console, live logged values, and full variable reset on recompile or reset</td><td><code>src/</code> (current)</td></tr>
+<tr><td>v1.10</td><td><a href="v1.10.html">v1.10</a></td><td>v1.9 plus <code>log</code> statements, the playground debug console, live logged values, and full variable reset on recompile or reset</td><td><code>versions/v1.10/</code></td></tr>
+<tr><td>v1.11</td><td><a href="v1.11.html">v1.11</a></td><td>v1.10 plus <code>visible</code> and <code>draggable</code> plot styles, including live visibility and dragging controlled by variables</td><td><code>src/</code> (current)</td></tr>
 </tbody>
 </table>
 </div>
-<p>The current full reference is <a href="../docs.html">the language reference</a>, which matches <a href="v1.10.html">v1.10</a>. The shared compiler history is in <a href="changelog.html">the changelog</a>, and the saved compiler folders are described in <a href="compilers.html">the saved compiler guide</a>.</p>
+<p>The current full reference is <a href="../docs.html">the language reference</a>, which matches <a href="v1.11.html">v1.11</a>. The shared compiler history is in <a href="changelog.html">the changelog</a>, and the saved compiler folders are described in <a href="compilers.html">the saved compiler guide</a>.</p>
 </section>
 <section class="docs-section" id="using-an-old-version">
 <h2>Using an old version</h2>
@@ -114,33 +116,34 @@ plot y = sin(x) with color = ocean</code></pre>
 <li><strong>CLI:</strong> <code>node src/cli.js program.desmo --lang-version 1.2</code></li>
 <li><strong>Library:</strong> <code>compile(source, { version: '1.2' })</code></li>
 </ul>
-<p>An explicit version option overrides a version comment. Without either, the current version (v1.10) is used. An unknown version reports <code>E_VERSION</code>.</p>
+<p>An explicit version option overrides a version comment. Without either, the current version (v1.11) is used. An unknown version reports <code>E_VERSION</code>.</p>
 </section>
 <section class="docs-section" id="feature-matrix">
 <h2>Feature matrix</h2>
 <div class="docs-table-wrap">
 <table class="docs-table">
 <thead>
-<tr><th>Feature</th><th>v1.0</th><th>v1.1</th><th>v1.2</th><th>v1.3</th><th>v1.4</th><th>v1.5</th><th>v1.6</th><th>v1.7</th><th>v1.8</th><th>v1.9</th><th>v1.10</th></tr>
+<tr><th>Feature</th><th>v1.0</th><th>v1.1</th><th>v1.2</th><th>v1.3</th><th>v1.4</th><th>v1.5</th><th>v1.6</th><th>v1.7</th><th>v1.8</th><th>v1.9</th><th>v1.10</th><th>v1.11</th></tr>
 </thead>
 <tbody>
-<tr><td><code>let</code>, <code>fn</code>, blocks, <code>if</code>, lists, ranges, comprehensions</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>sum</code> and <code>prod</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>plot</code>, <code>where</code>, <code>for</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Built-ins and constants</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>tick</code> loops, <code>dt</code>, <code>auto</code>, <code>every</code>, <code>delay</code></td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>rgb</code>, <code>color</code>, <code>hsv</code>, color channels</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Plot <code>with</code> styles</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Visible Ticker output row</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Version comments and version selection</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>.x</code>/<code>.y</code> rejected on numbers and other non-points</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>.length</code>/<code>.len</code> on lists</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>grid { ... }</code>, grid settings, and <code>grid.aspect</code></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Dynamic colors and tick loop color/grid updates</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Matrices, vectors, indexing, editing, and matrix built-ins</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Live canvas aspect (<code>aspect = actual</code>) and live <code>grid.aspect</code></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td></tr>
-<tr><td>Real Desmos color variables and expressions</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td></tr>
-<tr><td><code>log</code> statements, debug console, and live log values</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td></tr>
+<tr><td><code>let</code>, <code>fn</code>, blocks, <code>if</code>, lists, ranges, comprehensions</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>sum</code> and <code>prod</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>plot</code>, <code>where</code>, <code>for</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Built-ins and constants</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>tick</code> loops, <code>dt</code>, <code>auto</code>, <code>every</code>, <code>delay</code></td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>rgb</code>, <code>color</code>, <code>hsv</code>, color channels</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Plot <code>with</code> styles</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Visible Ticker output row</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Version comments and version selection</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>.x</code>/<code>.y</code> rejected on numbers and other non-points</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>.length</code>/<code>.len</code> on lists</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>grid { ... }</code>, grid settings, and <code>grid.aspect</code></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Dynamic colors and tick loop color/grid updates</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Matrices, vectors, indexing, editing, and matrix built-ins</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Live canvas aspect (<code>aspect = actual</code>) and live <code>grid.aspect</code></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Real Desmos color variables and expressions</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>log</code> statements, debug console, and live log values</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td><td>yes</td></tr>
+<tr><td>Plot <code>visible</code> and point <code>draggable</code> styles, with live updates</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -151,7 +154,7 @@ plot y = sin(x) with color = ocean</code></pre>
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.10 · MIT License</span>
+          <span>Desmoscript v1.11 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

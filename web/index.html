@@ -106,11 +106,15 @@
             wrap="off"
             aria-label="Desmoscript source code"
           ></textarea>
+          <div class="autocomplete" id="autocomplete" role="listbox" aria-label="Code suggestions" hidden>
+            <ul class="autocomplete-list" id="autocompleteList"></ul>
+          </div>
         </div>
 
         <div class="pane-foot editor-foot">
           <span id="cursorPos">Ln 1, Col 1</span>
-          <span class="editor-hint">Tab inserts spaces · Ctrl/⌘ + Enter compiles</span>
+          <span class="editor-hint">Tab inserts tabs · Shift+Tab outdents · Ctrl/⌘ + Enter compiles</span>
+          <button class="editor-toggle" id="wrapToggle" type="button" aria-pressed="false" title="Turn line wrapping on">Wrap: off</button>
         </div>
       </section>
 

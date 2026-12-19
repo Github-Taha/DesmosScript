@@ -197,7 +197,7 @@ test('versions: saved compilers keep old language behavior', () => {
   assert.equal(colorInV19.lines[0].latex, String.raw`c=\operatorname{rgb}\left(3,2,1\right)`);
   assert.deepEqual(colorInV19.symbols.c, { kind: 'color', desmos: 'c', color: '#030201' });
 
-  const colorInV110 = compile('let c = rgb(3, 2, 1)\nplot y = x with color = c');
+  const colorInV110 = compile('# desmoscript v1.10\nlet c = rgb(3, 2, 1)\nplot y = x with color = c');
   assert.equal(colorInV110.ok, true, colorInV110.error);
   assert.equal(colorInV110.version, '1.10');
   assert.equal(colorInV110.lines[0].latex, String.raw`c=\operatorname{rgb}\left(3,2,1\right)`);
@@ -207,7 +207,7 @@ test('versions: saved compilers keep old language behavior', () => {
   assert.equal(logInV19.ok, false);
   assert.equal(logInV19.version, '1.9');
 
-  const logInV110 = compile('let a = 2\nlog a');
+  const logInV110 = compile('# desmoscript v1.10\nlet a = 2\nlog a');
   assert.equal(logInV110.ok, true, logInV110.error);
   assert.equal(logInV110.version, '1.10');
   assert.deepEqual(logInV110.logs.map((entry) => entry.value), [2]);

@@ -14,6 +14,9 @@ a new version, and the previous compiler is saved in `versions/`.
 - Added `visibleDynamic` and `draggableDynamic` style details to compiled lines
   and CLI `--json` output when a style depends on changing variables.
 - Saved the v1.10 compiler snapshot in `versions/v1.10/`.
+- Playground editor: added a line-wrap toggle, made Tab insert real tab
+  characters (Shift+Tab outdents), and added autocomplete for language words,
+  built-ins, style names, and program variables/functions.
 
 ## v1.10 — Debug logging and reset fixes
 

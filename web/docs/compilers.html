@@ -59,6 +59,7 @@
             <a href="v1.15.html">v1.15</a>
             <a href="v1.16.html">v1.16</a>
             <a href="v1.17.html">v1.17</a>
+            <a href="v1.18.html">v1.18</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -66,9 +67,9 @@
             <a href="#adding-a-new-version">Adding a new version</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.17</span>
+            <span>Desmoscript v1.18</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.17)</a>
+            <a href="../docs.html">Current reference (v1.18)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -81,7 +82,7 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.17)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.18)</a>
           </div>
         </header>
 
@@ -110,11 +111,12 @@
 <tr><td><code>v1.14/</code></td><td>v1.14</td><td><a href="v1.14.html">v1.14 reference</a></td><td>Adds <code>update</code> blocks and <code>name()</code> calls in tick loops and actions; rejects direct top-level <code>name()</code> calls</td></tr>
 <tr><td><code>v1.15/</code></td><td>v1.15</td><td><a href="v1.15.html">v1.15 reference</a></td><td>Adds direct top-level <code>name()</code> update calls that run a block once</td></tr>
 <tr><td><code>v1.16/</code></td><td>v1.16</td><td><a href="v1.16.html">v1.16 reference</a></td><td>Adds shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, and function docstrings; rejects <code>shape</code> blocks</td></tr>
+<tr><td><code>v1.17/</code></td><td>v1.17</td><td><a href="v1.17.html">v1.17 reference</a></td><td>Adds <code>shape</code> blocks with parameters, styles, colors, and docstrings; rejects shape calls inside shape bodies</td></tr>
 </tbody>
 </table>
 </div>
-<p>The current version (v1.17) reference is <a href="v1.17.html">v1.17 reference</a>.</p>
-<p>The current compiler (v1.17) lives in <code>../src/</code>. Do not edit the saved snapshots; they must keep compiling old programs the same way forever.</p>
+<p>The current version (v1.18) reference is <a href="v1.18.html">v1.18 reference</a>.</p>
+<p>The current compiler (v1.18) lives in <code>../src/</code>. Do not edit the saved snapshots; they must keep compiling old programs the same way forever.</p>
 </section>
 <section class="docs-section" id="loading-an-old-program">
 <h2>Loading an old program</h2>
@@ -122,7 +124,7 @@
 <pre class="docs-code"><code># desmoscript v1.2
 let ocean = rgb(45, 112, 179)
 plot y = sin(x) with color = ocean</code></pre>
-<p>The compiler reads the comment and uses the matching saved compiler. v1.17 adds <code>shape</code> blocks for reusable groups of plots with parameters; v1.16 and older reject <code>shape</code> blocks. v1.16 adds shorthand updates (<code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>), multiline plot clauses, empty blocks, and richer editor highlighting and function docs; v1.15 and older reject those language features. v1.16 also keeps direct top-level <code>name()</code> update calls. v1.15 adds direct top-level <code>name()</code> calls that run an update block once; v1.14 and older reject those calls. v1.14 adds multi-variable <code>update</code> blocks and <code>name()</code> calls inside tick loops and actions, with guarded calls like <code>if condition then name()</code>; v1.13 and older reject those features. v1.13 adds program name comments such as <code># name: My Program</code> for named exports; older compilers treat the comment as an ordinary comment. v1.12 adds named <code>action</code> blocks and <code>clickable</code>/<code>action</code> plot styles for click updates; v1.11 and older reject those features. v1.11 adds plot <code>visible</code> and point <code>draggable</code> styles, including live visibility and dragging from variables; v1.10 and older reject those styles. v1.10 adds <code>log</code> statements, the playground debug console, live logged values, and full variable reset on recompile or reset; v1.9 and older reject <code>log</code> statements. v1.9 makes color definitions real Desmos color variables; v1.8 and older keep colors compile-time only and do not emit color rows. v1.8 adds <code>aspect = actual</code> so grid bounds can follow the live graph canvas aspect; v1.7 and older reject <code>aspect = actual</code>. v1.7 adds matrices and vectors with indexing, editing, arithmetic, and matrix built-ins; v1.6 and older reject matrix/vector syntax. v1.6 adds <code>grid { ... }</code> and dynamic colors that can change from tick loops; v1.5 and older reject grid blocks and dynamic tick loop color/grid updates. v1.5 adds <code>.length</code> and <code>.len</code> on lists; v1.4 and older reject those members. v1.4 reports <code>E_MEMBER</code> when <code>.x</code> or <code>.y</code> is used on a value that is not a point; v1.3 and older still compile such programs. You can also pick a version with:</p>
+<p>The compiler reads the comment and uses the matching saved compiler. v1.18 adds shape calls inside shape bodies, so shapes can contain other shapes; v1.17 and older reject shape calls inside shape bodies. v1.17 adds <code>shape</code> blocks for reusable groups of plots with parameters; v1.16 and older reject <code>shape</code> blocks. v1.16 adds shorthand updates (<code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>), multiline plot clauses, empty blocks, and richer editor highlighting and function docs; v1.15 and older reject those language features. v1.16 also keeps direct top-level <code>name()</code> update calls. v1.15 adds direct top-level <code>name()</code> calls that run an update block once; v1.14 and older reject those calls. v1.14 adds multi-variable <code>update</code> blocks and <code>name()</code> calls inside tick loops and actions, with guarded calls like <code>if condition then name()</code>; v1.13 and older reject those features. v1.13 adds program name comments such as <code># name: My Program</code> for named exports; older compilers treat the comment as an ordinary comment. v1.12 adds named <code>action</code> blocks and <code>clickable</code>/<code>action</code> plot styles for click updates; v1.11 and older reject those features. v1.11 adds plot <code>visible</code> and point <code>draggable</code> styles, including live visibility and dragging from variables; v1.10 and older reject those styles. v1.10 adds <code>log</code> statements, the playground debug console, live logged values, and full variable reset on recompile or reset; v1.9 and older reject <code>log</code> statements. v1.9 makes color definitions real Desmos color variables; v1.8 and older keep colors compile-time only and do not emit color rows. v1.8 adds <code>aspect = actual</code> so grid bounds can follow the live graph canvas aspect; v1.7 and older reject <code>aspect = actual</code>. v1.7 adds matrices and vectors with indexing, editing, arithmetic, and matrix built-ins; v1.6 and older reject matrix/vector syntax. v1.6 adds <code>grid { ... }</code> and dynamic colors that can change from tick loops; v1.5 and older reject grid blocks and dynamic tick loop color/grid updates. v1.5 adds <code>.length</code> and <code>.len</code> on lists; v1.4 and older reject those members. v1.4 reports <code>E_MEMBER</code> when <code>.x</code> or <code>.y</code> is used on a value that is not a point; v1.3 and older still compile such programs. You can also pick a version with:</p>
 <ul class="docs-list">
 <li>CLI: <code>node src/cli.js old.desmo --lang-version 1.2</code></li>
 <li>API: <code>compile(source, { version: '1.2' })</code></li>
@@ -143,7 +145,7 @@ plot y = sin(x) with color = ocean</code></pre>
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.17 · MIT License</span>
+          <span>Desmoscript v1.18 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

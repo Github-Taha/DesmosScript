@@ -1087,7 +1087,17 @@ export class Compiler {
     });
   }
 
-  compileShapeCall(stmt, shape) {
+  compileShapeCall(stmt, shape, options = {}) {
+    const callerEnv = options.env || null;
+    const stack = options.stack || [];
+    if (stack.includes(shape.name)) {
+      const chain = [...stack, shape.name].join(' -> ');
+      this.error(
+        `Shape '${shape.name}' cannot call itself, directly or through other shapes (${chain}).`,
+        stmt.loc,
+        'E_RECURSION',
+      );
+    }
     const args = stmt.args || [];
     if (args.length !== shape.params.length) {
       const paramText = shape.params.map((p) => p.name).join(', ');
@@ -1099,7 +1109,7 @@ export class Compiler {
       );
     }
 
-    const callerCtx = { env: null, allowGraphVars: false, inFunction: false };
+    const callerCtx = { env: callerEnv, allowGraphVars: false, inFunction: false };
     const values = args.map((arg) => this.resolveExpr(arg, callerCtx));
     let env = null;
     for (let i = 0; i < shape.params.length; i++) {
@@ -1114,9 +1124,40 @@ export class Compiler {
       });
     }
 
-    for (const plotStmt of shape.body) {
-      this.compilePlot(plotStmt, { env });
+    const nextStack = [...stack, shape.name];
+    for (const bodyStmt of shape.body) {
+      if (bodyStmt.type === 'PlotStmt') {
+        this.compilePlot(bodyStmt, { env });
+      } else if (bodyStmt.type === 'CallStmt') {
+        this.compileShapeBodyCall(bodyStmt, env, nextStack);
+      } else {
+        this.error(
+          `Internal compiler error: unknown shape statement '${bodyStmt.type}'.`,
+          bodyStmt.loc,
+          'E_INTERNAL',
+        );
+      }
     }
+  }
+
+  compileShapeBodyCall(stmt, env, stack) {
+    if (this.shapes.has(stmt.name)) {
+      this.compileShapeCall(stmt, this.shapes.get(stmt.name), { env, stack });
+      return;
+    }
+    if (this.updateBlocks.has(stmt.name)) {
+      this.error(
+        `Update block '${stmt.name}' cannot be called inside a shape. Only shapes can be called inside a shape block.`,
+        stmt.nameLoc ?? stmt.loc,
+        'E_UPDATE',
+      );
+    }
+    const hint = suggestName(stmt.name, this.shapes.keys());
+    this.error(
+      `I don't know a shape called '${stmt.name}'.${hint}${hint ? '' : ` Define it with 'shape ${stmt.name}(...) { ... }' before calling it.`}`,
+      stmt.nameLoc ?? stmt.loc,
+      'E_UPDATE',
+    );
   }
 
   compileTopCall(stmt) {

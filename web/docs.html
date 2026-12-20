@@ -59,7 +59,8 @@
             <a href="./docs/v1.14.html">v1.14</a>
             <a href="./docs/v1.15.html">v1.15</a>
             <a href="./docs/v1.16.html">v1.16</a>
-            <a href="./docs.html" class="active" aria-current="page">v1.17</a>
+            <a href="./docs/v1.17.html">v1.17</a>
+            <a href="./docs.html" class="active" aria-current="page">v1.18</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -85,7 +86,7 @@
             <a href="#playground">Playground tips</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.17</span>
+            <span>Desmoscript v1.18</span>
             <a href="./docs/index.html">All version docs</a>
           </div>
         </div>
@@ -94,11 +95,11 @@
       <!-- ────────────────────────────────────────────── article -->
       <main class="docs-main">
         <header class="docs-hero" id="overview">
-          <span class="eyebrow">Language reference · v1.17</span>
+          <span class="eyebrow">Language reference · v1.18</span>
           <h1>Everything Desmoscript supports</h1>
           <p class="docs-lead">
             Desmoscript is a friendly programming language that compiles straight to plain Desmos LaTeX.
-            This page is the full tour of what the language can do: variables, functions, reusable shape blocks, logic, lists,
+            This page is the full tour of what the language can do: variables, functions, reusable shape blocks (including shapes inside shapes), logic, lists,
             matrices and vectors, sums, plots, plot visibility and point dragging, click actions, update blocks and direct top-level update calls, shorthand updates, multiline plot clauses, empty blocks, grid control, editable Desmos color variables, debug logging, program names, built-ins with docstrings, editor highlighting, and the few things Desmos itself can't express.
           </p>
           <div class="docs-hero-actions">
@@ -136,7 +137,7 @@
           <p>
             A Desmoscript program is a sequence of top-level statements. Each <code>let</code>, color definition, function, or plot
             compiles to <strong>one Desmos expression</strong>, and the generated expressions keep the same order as the
-            source. Color definitions become real Desmos color variables such as <code>c = rgb(3, 2, 1)</code>. A block function may also emit helper functions immediately before itself. A <code>shape</code> definition adds no equations; each call adds one equation for every plot in the shape. A <code>tick</code> loop
+            source. Color definitions become real Desmos color variables such as <code>c = rgb(3, 2, 1)</code>. A block function may also emit helper functions immediately before itself. A <code>shape</code> definition adds no equations; each call adds one equation for every plot in the shape, including plots from other shapes it calls. A <code>tick</code> loop
             adds update rules to the Desmos ticker, may add timer rows to the output, and adds one Ticker row for the combined handler.
             A <code>grid</code> block does not add an equation row; it configures the live graph viewport and graphpaper options.
             A <code>log</code> statement does not add an equation row; it shows values in the playground debug console and the CLI.
@@ -151,7 +152,7 @@
               <tbody>
                 <tr><td>Variable</td><td><code>let name = expr</code> or <code>name = expr</code></td><td><code>let radius = 2</code></td></tr>
                 <tr><td>Function</td><td><code>fn name(params) = expr</code> or a block body</td><td><code>fn square(x) = x^2</code></td></tr>
-                <tr><td>Shape</td><td><code>shape name(params) { plot ... }</code>, then call <code>name(args)</code></td><td><code>shape ring(cx, cy, r) { ... }</code></td></tr>
+                <tr><td>Shape</td><td><code>shape name(params) { plot ...; otherShape(...) }</code>, then call <code>name(args)</code></td><td><code>shape ring(cx, cy, r) { ... }</code></td></tr>
                 <tr><td>Plot</td><td><code>plot ...</code></td><td><code>plot y = x^2</code></td></tr>
                 <tr><td>Grid</td><td><code>grid { options }</code></td><td><code>grid { x = -5..5; y = -3..3 }</code></td></tr>
                 <tr><td>Ticker</td><td><code>tick [name] [options] { updates }</code></td><td><code>tick auto { a = a + 1 }</code></td></tr>
@@ -213,7 +214,7 @@
 
           <h3>Versions</h3>
           <p>
-            The current language version is <strong>v1.17</strong>. Every new language addition bumps the version, and the
+            The current language version is <strong>v1.18</strong>. Every new language addition bumps the version, and the
             previous compiler is saved in <code>versions/</code> so old programs keep working. Put a version comment before the
             first statement to load a program with its original compiler:
           </p>
@@ -235,7 +236,8 @@
             <a href="./docs/v1.9.html">v1.9</a>, <a href="./docs/v1.10.html">v1.10</a>,
             <a href="./docs/v1.11.html">v1.11</a>, <a href="./docs/v1.12.html">v1.12</a>,
             <a href="./docs/v1.13.html">v1.13</a>, <a href="./docs/v1.14.html">v1.14</a>,
-            <a href="./docs/v1.15.html">v1.15</a>, <a href="./docs/v1.16.html">v1.16</a>, and <a href="./docs/v1.17.html">v1.17</a>.
+            <a href="./docs/v1.15.html">v1.15</a>, <a href="./docs/v1.16.html">v1.16</a>,
+            <a href="./docs/v1.17.html">v1.17</a>, and <a href="./docs/v1.18.html">v1.18</a>.
             See <a href="./docs/index.html">all version docs</a> and the <a href="./docs/builtins.html">built-in reference</a>.
           </p>
           <div class="docs-table-wrap">
@@ -262,6 +264,7 @@
                 <tr><td><a href="./docs/v1.15.html">v1.15</a></td><td>Direct top-level <code>name()</code> update calls that run a block once, and the saved v1.14 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.16.html">v1.16</a></td><td>Shorthand <code>+=</code>/<code>-=</code>/<code>*=</code>/<code>/=` updates, multiline plot clauses, empty blocks, richer editor highlighting, function docstrings, and the saved v1.15 compiler.</td></tr>
                 <tr><td><a href="./docs/v1.17.html">v1.17</a></td><td>Reusable <code>shape</code> blocks that draw the same group of plots in different places, shape docstrings, and the saved v1.16 compiler.</td></tr>
+                <tr><td><a href="./docs/v1.18.html">v1.18</a></td><td>Nested <code>shape</code> calls inside shape bodies, <code>E_RECURSION</code> errors for shape cycles, and the saved v1.17 compiler.</td></tr>
               </tbody>
             </table>
           </div>
@@ -322,7 +325,7 @@
                 <tr><td>Vector</td><td><code>vector(1, 2, 3)</code></td><td>Column vector for matrix calculations. Indexed from 1 as <code>v[i]</code>.</td></tr>
                 <tr><td>Point</td><td><code>(3, 4)</code></td><td>2D points. Read coordinates with <code>.x</code> and <code>.y</code>.</td></tr>
                 <tr><td>Function</td><td><code>fn f(x) = ...</code></td><td>Always named; functions are not first-class values.</td></tr>
-                <tr><td>Shape</td><td><code>shape s(x) { plot ... }</code></td><td>Reusable group of plots with parameters; each call emits the plots in place.</td></tr>
+                <tr><td>Shape</td><td><code>shape s(x) { plot ...; otherShape(...) }</code></td><td>Reusable group of plots with parameters; each call emits the plots, and shape calls, in place.</td></tr>
               </tbody>
             </table>
           </div>
@@ -442,8 +445,8 @@ f\left(x\right)=h_{fC}\left(x\right)\cdot h_{fC}\left(x\right)</code></pre>
           <h3 id="shape-functions">Shape functions</h3>
           <p>
             Use a <code>shape</code> block to draw the same group of plots many times in different places. A shape
-            takes zero or more parameters and contains one or more <code>plot</code> statements. Calling the shape
-            emits every plot in the block at that point, with the arguments filled in.
+            takes zero or more parameters and contains one or more <code>plot</code> statements or calls to other shapes.
+            Calling the shape emits every plot in the block at that point, with the arguments filled in.
           </p>
           <pre class="docs-code"><code><span class="tok-c"># A ring with a center point.</span>
 <span class="tok-k">shape</span> ring(cx, cy, r, tone) {
@@ -458,15 +461,36 @@ ring(4, 1, 1, red)</code></pre>
             The shape definition adds no Desmos rows. Each call adds the shape's plots in order, keeping their styles,
             <code>where</code> restrictions, and <code>for</code> clauses. This example draws two rings and two center points.
           </p>
+          <p>
+            A shape body can call another shape. The nested call's arguments can use the calling shape's parameters, and
+            every plot from the called shape is emitted in place:
+          </p>
+          <pre class="docs-code"><code><span class="tok-k">shape</span> mark(px, py, tone) {
+  <span class="tok-k">plot</span> (px, py) <span class="tok-k">with</span> color = tone
+  <span class="tok-k">plot</span> (px + 0.2, py) <span class="tok-k">with</span> color = tone
+}
+
+<span class="tok-k">shape</span> pair(cx, cy, tone) {
+  mark(cx, cy, tone)
+  mark(cx + 2, cy, tone)
+}
+
+<span class="tok-k">let</span> blue = rgb(40, 90, 220)
+pair(0, 0, blue)</code></pre>
+          <p>
+            Calling <code>pair</code> emits the two plots from the first <code>mark</code> call, then the two plots from the
+            second <code>mark</code> call. The inner shape's body sees only its own parameters and top-level names, not the
+            outer shape's parameters.
+          </p>
           <ul class="docs-list">
-            <li>The syntax is <code>shape name(parameters) { ... }</code>. Its body contains zero or more <code>plot</code> statements; other statements are not allowed inside a shape.</li>
+            <li>The syntax is <code>shape name(parameters) { ... }</code>. Its body contains zero or more <code>plot</code> statements and calls to other shapes; other statements are not allowed inside a shape.</li>
             <li>Shapes can take zero or more parameters. Parameters can be numbers, lists, points, or colors, and they can be used in plot expressions, <code>where</code> conditions, <code>for</code> loops, and plot styles.</li>
-            <li>Arguments are positional and the count is checked. Call a shape at the top level as <code>name(arguments)</code>.</li>
-            <li>Define the shape before the first call. Shape names are unique and cannot reuse a variable, function, action, update block, or built-in name.</li>
+            <li>Arguments are positional and the count is checked. Call a shape at the top level as <code>name(arguments)</code>, or inside another shape body as <code>name(arguments)</code>.</li>
+            <li>Define the shape before the first call that uses it, including calls inside another shape body. Shape names are unique and cannot reuse a variable, function, action, update block, or built-in name.</li>
             <li>A zero-parameter shape is called as <code>name()</code>. A shape and an update block cannot share a name, so the call is never ambiguous.</li>
-            <li>Shape parameters may shadow top-level variables and the graph axes inside the body, like function parameters. Use names such as <code>cx</code> and <code>cy</code> to keep <code>x</code> and <code>y</code> as graph axes in plots.</li>
+            <li>Shape parameters may shadow top-level variables and the graph axes inside the body, like function parameters. Use names such as <code>cx</code> and <code>cy</code> to keep <code>x</code> and <code>y</code> as graph axes in plots. A nested shape body uses only its own parameters; pass outer values as arguments.</li>
             <li>Plot colors may come from a parameter, including a color that changes in a tick loop. Plot opacity, width, and point size must be fixed numbers, so a parameter used there must be a constant at the call.</li>
-            <li>A shape cannot be called from a tick loop or action, and a shape body cannot call another shape. Use ordinary <code>fn</code> functions for reusable math inside plots.</li>
+            <li>A shape cannot be called from a tick loop or action. A shape body can call other shapes, but shapes cannot call themselves in a loop, directly or through other shapes; a cycle reports <code>E_RECURSION</code>.</li>
             <li>A comment directly above <code>shape</code> is a docstring, like a <code>fn</code> docstring. Autocomplete and the function doc popup show the shape signature and summary.</li>
           </ul>
         </section>
@@ -1333,7 +1357,7 @@ A[1, 2] = 10
                 <tr><td><code>E_UNDEFINED</code></td><td>Unknown variable or function, with “Did you mean …?” suggestions.</td></tr>
                 <tr><td><code>E_ARITY</code></td><td>Wrong number of arguments, zero-parameter function, bad <code>sum</code>/<code>prod</code> shape, or wrong shape call argument count.</td></tr>
                 <tr><td><code>E_CALL</code></td><td>Calling a non-function, or using a function without calling it.</td></tr>
-                <tr><td><code>E_RECURSION</code></td><td>A function calls itself.</td></tr>
+                <tr><td><code>E_RECURSION</code></td><td>A function calls itself, or shapes call themselves directly or through other shapes.</td></tr>
                 <tr><td><code>E_ARG</code></td><td>Invalid argument, e.g. <code>sum</code>'s index is not a variable name.</td></tr>
                 <tr><td><code>E_NUMBER</code></td><td>Number too large for Desmos.</td></tr>
                 <tr><td><code>E_RANGE</code></td><td>Range with a zero step.</td></tr>
@@ -1371,7 +1395,7 @@ A[1, 2] = 10
                 <li><strong>Forward references or redefining top-level names</strong> — define things before use, and once. Use a <code>tick</code> loop or click <code>action</code> to change numeric variables over time, a bare assignment to edit a color variable, or whole/element assignments to edit matrix and vector variables (same size).</li>
                 <li><strong>Click actions outside the playground</strong> — actions compile to native Desmos click rules and run in the playground's live graph. Copied LaTeX expressions do not carry click rules. Actions cannot update colors or grid settings directly or use <code>dt</code>.</li>
                 <li><strong>Update blocks are not functions</strong> — an <code>update</code> block has no parameters and no return value, cannot call another update block, and cannot update colors or grid settings directly. Define it before calling it. Call it at the top level to run it once, or from a tick loop or an action; use <code>if condition then name()</code> inside a tick loop or action to run it under a condition. A top-level call cannot use <code>dt</code> or a guard.</li>
-                <li><strong>Shapes are compile-time templates</strong> — a <code>shape</code> body contains only <code>plot</code> statements. Shapes cannot be called from a tick loop or action, and cannot call other shapes. Each call adds its plots at the call site; the definition adds no rows.</li>
+                <li><strong>Shapes are compile-time templates</strong> — a <code>shape</code> body contains <code>plot</code> statements and calls to other shapes. Shapes cannot be called from a tick loop or action, and cannot call themselves in a cycle. Each call adds its plots at the call site; the definition adds no rows.</li>
                 <li><strong>Animated opacity and sizes</strong> — plot opacities, widths, and point sizes are fixed when the program compiles. Plot colors can be dynamic through changing variables, tick loops, and click actions. Color definitions are real Desmos color variables included in copied LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not; choose the color variable in Desmos's color menu.</li>
                 <li><strong>Multiple grid blocks or invalid grid bounds</strong> — one <code>grid</code> block is allowed, bounds need both sides, and <code>zoom</code>/numeric <code>aspect</code> must be positive. <code>aspect = actual</code> uses the live graph canvas aspect, makes <code>grid.aspect</code> read-only, and uses <code>1</code> as the initial value in the CLI.</li>
                 <li><strong>Zero-argument functions</strong> — every function needs at least one parameter.</li>
@@ -1389,7 +1413,7 @@ A[1, 2] = 10
                 <li><strong>Canonical LaTeX</strong> — <code>\left(...\right)</code>, <code>\cdot</code>, <code>\operatorname{...}</code>, and exact spacing that Desmos accepts.</li>
                 <li><strong>Piecewise logic</strong> — <code>if</code>/<code>else</code>, <code>!=</code>, and <code>not</code> are normalized into Desmos-compatible conditions.</li>
                 <li><strong>Block functions</strong> — locals are inlined or lifted into helper functions automatically.</li>
-                <li><strong>Shape blocks</strong> — reusable groups of plots expand in place with their parameters substituted, keeping their styles and colors.</li>
+                <li><strong>Shape blocks</strong> — reusable groups of plots expand in place with their parameters substituted, keeping their styles and colors; shapes can call other shapes.</li>
                 <li><strong><code>where</code> restrictions</strong> — native Desmos domain windows when possible, with a reliable indicator fallback otherwise.</li>
                 <li><strong>Lists and loops</strong> — ranges, slices, filters, comprehensions, <code>\sum</code>, and <code>\prod</code>.</li>
                 <li><strong>Ticker loops</strong> — live variable updates with automatic start, per-loop intervals, and delayed starts, including live grid settings and plot colors.</li>
@@ -1415,7 +1439,9 @@ A[1, 2] = 10
           <h2>Playground &amp; live graph tips</h2>
           <p>
             The <a href="./">playground</a> compiles as you type and shows three panes: the editor, the generated
-            LaTeX rows, and a real embedded Desmos graph. Editing shortcuts: <strong>Ctrl/⌘ + Enter</strong> compiles
+            LaTeX rows, and a real embedded Desmos graph. For long programs, switch <strong>Auto compile</strong> off in the
+            editor footer; then the program compiles only when you press <strong>Reset &amp; run</strong> or
+            <strong>Ctrl/⌘ + Enter</strong>. Editing shortcuts: <strong>Ctrl/⌘ + Enter</strong> compiles
             immediately, <strong>Tab</strong> inserts a tab character, <strong>Shift + Tab</strong> outdents, and <strong>Enter</strong>
             keeps the current indentation. Keywords, variables, style parameters such as <code>fill</code> and
             <code>outline</code>, built-in functions, custom functions, shape names, and constants each have their own highlight
@@ -1466,7 +1492,7 @@ A[1, 2] = 10
         </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.17 · MIT License</span>
+          <span>Desmoscript v1.18 · MIT License</span>
           <span><a href="./">← Back to the playground</a> · <a href="./docs/index.html">All version docs</a></span>
         </footer>
       </main>

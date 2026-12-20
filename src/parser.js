@@ -452,15 +452,21 @@ export class Parser {
       if (this.at('EOF')) {
         this.error(startTok, `Unclosed block for shape '${nameTok.value}'. Expected '}'.`);
       }
-      if (!this.at('PLOT')) {
-        this.error(this.peek(), "Inside a shape block, use plot statements like 'plot y = ...'.");
+      if (this.at('PLOT')) {
+        const plotTok = this.consume();
+        body.push(this.parsePlot(plotTok));
+      } else if (this.at('IDENT') && this.peek(1).type === 'LPAREN') {
+        body.push(this.parseCallStatement(null, this.peek(), true));
+      } else {
+        this.error(
+          this.peek(),
+          "Inside a shape block, use plot statements or shape calls like 'plot y = ...' or 'otherShape(...)'.",
+        );
       }
-      const plotTok = this.consume();
-      body.push(this.parsePlot(plotTok));
       if (!this.at('NEWLINE') && !this.at('SEMI') && !this.at('RBRACE') && !this.at('EOF')) {
         this.error(
           this.peek(),
-          `Expected a newline, ';', or '}' after the plot in shape '${nameTok.value}'.`,
+          `Expected a newline, ';', or '}' after the plot or shape call in shape '${nameTok.value}'.`,
         );
       }
       this.skipSeparators();

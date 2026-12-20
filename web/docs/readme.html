@@ -59,6 +59,7 @@
             <a href="v1.15.html">v1.15</a>
             <a href="v1.16.html">v1.16</a>
             <a href="v1.17.html">v1.17</a>
+            <a href="v1.18.html">v1.18</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
@@ -74,9 +75,9 @@
             <a href="#license">License</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.17</span>
+            <span>Desmoscript v1.18</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.17)</a>
+            <a href="../docs.html">Current reference (v1.18)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -89,13 +90,13 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.17)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.18)</a>
           </div>
         </header>
 
         <section class="docs-section">
-<p><strong>Desmoscript v1.17 · Write math, get Desmos equations.</strong></p>
-<p>Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the <a href="https://www.desmos.com/calculator">Desmos Graphing Calculator</a>. Write readable programs with named variables, functions, reusable shape blocks, pieces, lists, matrices, vectors, loops, ticker-driven live variables, update blocks, and click actions — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.</p>
+<p><strong>Desmoscript v1.18 · Write math, get Desmos equations.</strong></p>
+<p>Desmoscript is a small, friendly programming language that compiles directly to plain LaTeX expressions for the <a href="https://www.desmos.com/calculator">Desmos Graphing Calculator</a>. Write readable programs with named variables, functions, reusable shape blocks that can contain other shapes, pieces, lists, matrices, vectors, loops, ticker-driven live variables, update blocks, and click actions — watch them graph live in the web playground, or copy the generated expressions into Desmos and they run as-is.</p>
 <p>No runtime, no libraries, no dependencies. The compiler is plain JavaScript (ES modules) and runs in Node.js and in the browser.</p>
 <p><img src="../../docs/playground.png" alt="Desmoscript playground" /></p>
 </section>
@@ -105,7 +106,7 @@
 <pre class="docs-code is-output"><code>cd desmos-lang
 npm start
 # → Desmoscript playground running at http://localhost:5173/web/</code></pre>
-<p>Open <a href="http://localhost:5173/web/">http://localhost:5173/web/</a>, open the <strong>Load example</strong> bar at the top of the editor to pick an example, and edit. Use <strong>Import</strong> and <strong>Export</strong> in the editor header to load a <code>.desmo</code> file or save the current program. Give a program a name at the top with <code># name: Heart Curve</code> and <strong>Export</strong> saves it as <code>Heart Curve.desmo</code>. The program compiles as you type (or press <strong>Ctrl/⌘ + Enter</strong>): generated LaTeX appears in the middle pane, the <strong>Debug console</strong> shows any <code>log</code> values, and the <strong>Live graph</strong> on the right draws your <code>plot</code> statements in an embedded Desmos calculator. Recompiling or pressing <strong>Reset</strong> resets Desmos variables and ticker values to their original source values. Use the <strong>−</strong> button in any pane header to minimize that pane. To use the full calculator, click <strong>Copy all equations</strong> and paste into <a href="https://www.desmos.com/calculator">desmos.com/calculator</a>. Use <strong>Output tab</strong> in the header to open the equations and live graph in a separate tab; edits in the editor tab appear there live. (The playground is served by a tiny local static server because browsers won't load ES modules from <code>file://</code>.)</p>
+<p>Open <a href="http://localhost:5173/web/">http://localhost:5173/web/</a>, open the <strong>Load example</strong> bar at the top of the editor to pick an example, and edit. Use <strong>Import</strong> and <strong>Export</strong> in the editor header to load a <code>.desmo</code> file or save the current program. Give a program a name at the top with <code># name: Heart Curve</code> and <strong>Export</strong> saves it as <code>Heart Curve.desmo</code>. The program compiles as you type (or press <strong>Ctrl/⌘ + Enter</strong>). For long programs, switch <strong>Auto compile</strong> off in the editor footer and compile with <strong>Reset &amp; run</strong> or <strong>Ctrl/⌘ + Enter</strong> when ready: generated LaTeX appears in the middle pane, the <strong>Debug console</strong> shows any <code>log</code> values, and the <strong>Live graph</strong> on the right draws your <code>plot</code> statements in an embedded Desmos calculator. Recompiling or pressing <strong>Reset</strong> resets Desmos variables and ticker values to their original source values. Use the <strong>−</strong> button in any pane header to minimize that pane. To use the full calculator, click <strong>Copy all equations</strong> and paste into <a href="https://www.desmos.com/calculator">desmos.com/calculator</a>. Use <strong>Output tab</strong> in the header to open the equations and live graph in a separate tab; edits in the editor tab appear there live. (The playground is served by a tiny local static server because browsers won't load ES modules from <code>file://</code>.)</p>
 <h3 id="the-live-graph-and-your-desmos-api-key">The live graph and your Desmos API key</h3>
 <p>The playground loads the <a href="https://www.desmos.com/api">Desmos API</a> in the browser to draw the graph. Configuration lives in <code>web/config.js</code>:</p>
 <ul class="docs-list">
@@ -138,7 +139,7 @@ y=a_{amplitude}\cdot \cos\left(f_{frequency}\cdot x\right)\left\{0\le x\le 4\cdo
 <tr><th>Option</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--lang-version &lt;v&gt;</code></td><td>Compile with a specific language version (<code>1.0</code>, <code>1.1</code>, <code>1.2</code>, <code>1.3</code>, <code>1.4</code>, <code>1.5</code>, <code>1.6</code>, <code>1.7</code>, <code>1.8</code>, <code>1.9</code>, <code>1.10</code>, <code>1.11</code>, <code>1.12</code>, <code>1.13</code>, <code>1.14</code>, <code>1.15</code>, <code>1.16</code>, or <code>1.17</code>).</td></tr>
+<tr><td><code>--lang-version &lt;v&gt;</code></td><td>Compile with a specific language version (<code>1.0</code>, <code>1.1</code>, <code>1.2</code>, <code>1.3</code>, <code>1.4</code>, <code>1.5</code>, <code>1.6</code>, <code>1.7</code>, <code>1.8</code>, <code>1.9</code>, <code>1.10</code>, <code>1.11</code>, <code>1.12</code>, <code>1.13</code>, <code>1.14</code>, <code>1.15</code>, <code>1.16</code>, <code>1.17</code>, or <code>1.18</code>).</td></tr>
 <tr><td><code>--json</code></td><td>Print a JSON object with <code>lines</code>, <code>symbols</code>, <code>logs</code>, version metadata, and errors, useful for tools.</td></tr>
 <tr><td><code>--check</code></td><td>Compile only; print errors and exit with a status code.</td></tr>
 <tr><td><code>--no-color</code></td><td>Disable ANSI colors in error output.</td></tr>
@@ -151,7 +152,7 @@ y=a_{amplitude}\cdot \cos\left(f_{frequency}\cdot x\right)\left\{0\le x\le 4\cdo
 </section>
 <section class="docs-section" id="versions-and-older-programs">
 <h2>Versions and older programs</h2>
-<p>The current language version is <strong>Desmoscript v1.17</strong>. Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code> so old programs keep working.</p>
+<p>The current language version is <strong>Desmoscript v1.18</strong>. Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code> so old programs keep working.</p>
 <div class="docs-table-wrap">
 <table class="docs-table">
 <thead>
@@ -176,6 +177,7 @@ y=a_{amplitude}\cdot \cos\left(f_{frequency}\cdot x\right)\left\{0\le x\le 4\cdo
 <tr><td>v1.15</td><td><a href="v1.15.html">v1.15 reference</a></td><td>Direct top-level <code>name()</code> update calls that run an update block once, and saved v1.14 compiler.</td></tr>
 <tr><td>v1.16</td><td><a href="v1.16.html">v1.16 reference</a></td><td>Shorthand <code>+=</code>/<code>-=</code>/<code>*=</code>/<code>/=</code> updates, multiline plot clauses, empty blocks, richer editor highlighting, function docstrings, and saved v1.15 compiler.</td></tr>
 <tr><td>v1.17</td><td><a href="v1.17.html">v1.17 reference</a></td><td>Shape blocks (<code>shape name(params) { plot ... }</code>) for reusable groups of plots, shape docstrings, and saved v1.16 compiler.</td></tr>
+<tr><td>v1.18</td><td><a href="v1.18.html">v1.18 reference</a></td><td>Nested <code>shape</code> calls inside shape bodies, <code>E_RECURSION</code> errors for shape cycles, and saved v1.17 compiler.</td></tr>
 </tbody>
 </table>
 </div>
@@ -187,7 +189,7 @@ plot y = sin(x) with color = ocean</code></pre>
 <p>The comment is ignored by the old compilers, so the same file also works in older tools. You can also choose a version by hand:</p>
 <pre class="docs-code is-output"><code>node src/cli.js old-program.desmo --lang-version 1.2</code></pre>
 <pre class="docs-code is-output"><code>const result = compile(source, { version: '1.2' });</code></pre>
-<p>In the playground, the <strong>Version</strong> menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.17) is used. Unknown versions report an <code>E_VERSION</code> error. See <a href="changelog.html">the changelog</a> and <a href="compilers.html">the saved compiler guide</a>.</p>
+<p>In the playground, the <strong>Version</strong> menu selects a compiler, and a version comment switches the menu automatically. Without a comment or option, the current version (v1.18) is used. Unknown versions report an <code>E_VERSION</code> error. See <a href="changelog.html">the changelog</a> and <a href="compilers.html">the saved compiler guide</a>.</p>
 </section>
 <section class="docs-section" id="a-taste-of-the-language">
 <h2>A taste of the language</h2>
@@ -328,7 +330,7 @@ plot (1.2 * cos(pulse), 1.2 * sin(pulse))</code></pre>
 │   ├── versioning.js   version list, version comments, old compiler lookup
 │   ├── index.js        compile() / compileOrThrow() library API
 │   └── cli.js          command-line interface
-├── versions/           saved old compilers (v1.0 through v1.16)
+├── versions/           saved old compilers (v1.0 through v1.17)
 │   ├── README.md       how to load old programs and add a version
 │   ├── v1.0/           complete v1.0 compiler snapshot
 │   ├── v1.1/           complete v1.1 compiler snapshot
@@ -346,7 +348,8 @@ plot (1.2 * cos(pulse), 1.2 * sin(pulse))</code></pre>
 │   ├── v1.13/          complete v1.13 compiler snapshot
 │   ├── v1.14/          complete v1.14 compiler snapshot
 │   ├── v1.15/          complete v1.15 compiler snapshot
-│   └── v1.16/          complete v1.16 compiler snapshot
+│   ├── v1.16/          complete v1.16 compiler snapshot
+│   └── v1.17/          complete v1.17 compiler snapshot
 ├── CHANGELOG.md        language version history
 ├── web/                browser playground and docs
 │   ├── config.js       Desmos API key + API version
@@ -354,16 +357,16 @@ plot (1.2 * cos(pulse), 1.2 * sin(pulse))</code></pre>
 │   ├── output.html     opens the output-only tab view
 │   ├── highlight.js    syntax highlighting for the editor and code blocks
 │   ├── app.js          editing, compiling, copy buttons, live graph sync
-│   ├── docs.html       current (v1.17) language reference page
+│   ├── docs.html       current (v1.18) language reference page
 │   ├── docs.css        documentation page styles
 │   ├── docs.js         docs table of contents and highlighting
 │   ├── docs/           built HTML reference pages and built-in reference
 │   └── style.css       responsive three-pane layout
 ├── examples/           sample programs + manifest.json
 ├── docs/
-│   ├── language.md     complete language reference (v1.17)
+│   ├── language.md     complete language reference (v1.18)
 │   ├── builtins.md     summaries and signatures for every built-in
-│   └── versions/       separate reference for each version (v1.0–v1.17)
+│   └── versions/       separate reference for each version (v1.0–v1.18)
 ├── scripts/
 │   ├── serve.mjs       tiny static server for the playground
 │   ├── build-docs.mjs  builds the per-version HTML reference pages
@@ -384,7 +387,7 @@ if (result.ok) {
   console.log(result.logs);          // [{ name, kind, latex, value, sourceLine, ... }, ...]
   console.log(result.actions);       // [{ name, sourceLine, updates, latex }, ...]
   console.log(result.name);          // 'Heart Curve' from a # name: comment, or null
-  console.log(result.version);       // '1.17'
+  console.log(result.version);       // '1.18'
   console.log(result.sourceVersion); // null, or '1.2' from a version comment
 } else {
   console.error(result.error);       // formatted, with source line and caret
@@ -397,7 +400,7 @@ const old = compile(oldProgramSource, { version: '1.2' });</code></pre>
 </section>
 <section class="docs-section" id="testing">
 <h2>Testing</h2>
-<pre class="docs-code is-output"><code>npm test               # 163 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions, highlighting)
+<pre class="docs-code is-output"><code>npm test               # 167 unit/integration tests (lexer, parser, compiler, builtins, CLI, examples, versions, highlighting)
 npm run check:examples # compile every example and summarize generated expressions</code></pre>
 <p>The test suite runs on Node's built-in test runner, so there are still no dependencies to install.</p>
 </section>
@@ -413,7 +416,7 @@ npm run check:examples # compile every example and summarize generated expressio
 <li><code>tick</code> loops become Desmos ticker update rules (<code>a\to a+1</code>), with generated timer variables for longer intervals or delayed starts. The combined handler is also an output row with <code>kind: 'ticker'</code> so it can be copied. The compiled <code>ticker</code> object carries <code>handlerLatex</code>, <code>minStepLatex</code>, and <code>playing</code>.</li>
 <li><code>action</code> blocks compile to native Desmos click update rules (<code>a\to a+1</code>). Plots with <code>action</code> and <code>clickable</code> carry the rule in <code>line.style</code>; the playground attaches it to the live Desmos expression as its click action. The compiled <code>actions</code> array lists each action's <code>name</code>, <code>sourceLine</code>, updated variables, and <code>latex</code>.</li>
 <li><code>update</code> blocks are inlined at each <code>name()</code> call inside tick loops and actions, so they add no Desmos rows of their own. A guarded call with <code>if condition then name()</code> wraps each assignment in a conditional update rule such as <code>a\to \left\{condition: value, a\right\}</code>, so every variable in the block keeps its value when the condition is false.</li>
-<li><code>shape</code> blocks are compile-time templates. A shape definition adds no Desmos rows; each call emits all of its plots in order with the arguments substituted into plot expressions, <code>where</code>/<code>for</code> clauses, styles, and colors.</li>
+<li><code>shape</code> blocks are compile-time templates. A shape definition adds no Desmos rows; each call emits all of its plots and any shape calls in order with the arguments substituted into plot expressions, <code>where</code>/<code>for</code> clauses, styles, and colors. Shapes can call other shapes, but a cycle reports <code>E_RECURSION</code>.</li>
 <li>Saved compilers in <code>versions/</code> keep old programs working. A leading <code># desmoscript vX.Y</code> comment or <code>{ version: 'X.Y' }</code> option chooses the matching compiler.</li>
 <li>A leading <code># name:</code> comment names the program without adding a Desmos row. <code>compile()</code> returns it as <code>result.name</code>, and the playground uses it for the exported <code>.desmo</code> file name.</li>
 <li>In the browser playground, each compiled row is synchronised into an embedded Desmos calculator through the Desmos API, the Desmos ticker is configured from the <code>ticker</code> object, and clickable plots receive their click rules from the <code>actions</code> metadata. The same rows are what the copy buttons put on your clipboard. <code>log</code> statements become <code>result.logs</code> instead of Desmos rows, and the playground reads live numeric values from the graph for the debug console.</li>
@@ -426,7 +429,7 @@ npm run check:examples # compile every example and summarize generated expressio
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.17 · MIT License</span>
+          <span>Desmoscript v1.18 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

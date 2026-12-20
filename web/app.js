@@ -15,6 +15,7 @@ const els = {
   autocompleteList: $('autocompleteList'),
   autocompleteDoc: $('autocompleteDoc'),
   functionDoc: $('functionDoc'),
+  autoCompileToggle: $('autoCompileToggle'),
   wrapToggle: $('wrapToggle'),
   cursorPos: $('cursorPos'),
   loadExampleBtn: $('loadExampleBtn'),
@@ -100,6 +101,10 @@ let currentFileName = 'program.desmo';
 let lastResult = null;
 let lastValidResult = null;
 let compileTimer = null;
+let saveTimer = null;
+let autoCompile = true;
+let compileDirty = false;
+let lastCompiledSource = null;
 let copyAllTimer = null;
 let lastFocused = null;
 let syncChannel = null;
@@ -347,7 +352,7 @@ async function copyText(text) {
   }
 }
 
-function saveState() {
+function saveState(compiled = false) {
   // The output tab is a viewer; only the editor tab owns the saved source.
   if (OUTPUT_MODE) return;
   try {
@@ -359,6 +364,8 @@ function saveState() {
         source: els.editor.value,
         version: selectedVersion,
         manualVersion,
+        autoCompile,
+        compiled: Boolean(compiled),
       }),
     );
   } catch {
@@ -445,7 +452,7 @@ function setupSync() {
     if (!OUTPUT_MODE || event.key !== STORAGE_KEY || !event.newValue) return;
     try {
       const parsed = JSON.parse(event.newValue);
-      if (parsed && typeof parsed.source === 'string') {
+      if (parsed && typeof parsed.source === 'string' && parsed.compiled === true) {
         applyRemoteSource(parsed.source, parsed.version, parsed.manualVersion);
       }
     } catch {
@@ -624,19 +631,41 @@ function onVersionChange() {
   showToast(`Compiling with Desmoscript ${versionLabel(value)}`);
 }
 
+function scheduleDraftSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveState();
+  }, 300);
+}
+
 function scheduleCompile() {
   clearTimeout(compileTimer);
-  compileTimer = setTimeout(runCompile, 90);
+  compileTimer = null;
+  if (!autoCompile) {
+    if (els.editor.value !== lastCompiledSource) compileDirty = true;
+    scheduleDraftSave();
+    return;
+  }
+  compileTimer = setTimeout(() => {
+    compileTimer = null;
+    runCompile();
+  }, 90);
 }
 
 function runCompile() {
   clearTimeout(compileTimer);
+  clearTimeout(saveTimer);
+  compileTimer = null;
+  saveTimer = null;
   // Every compile starts the program again from its original values, even
   // when the generated equations did not change. This resets ticker variables
   // and Desmos values instead of keeping their latest runtime state.
   lastPlottedText = null;
   lastGridSignature = null;
   const source = els.editor.value;
+  lastCompiledSource = source;
+  compileDirty = false;
   const directive = syncVersionFromSource(source);
   const options = !manualVersion && directive.explicit ? undefined : { version: selectedVersion };
   const result = compile(source, options);
@@ -644,7 +673,7 @@ function runCompile() {
   if (result.ok) lastValidResult = result;
   updateDocumentTitle(result.name);
   renderResult(result, source);
-  saveState();
+  saveState(true);
   broadcastSource(source);
 }
 
@@ -2198,6 +2227,24 @@ function getFunctionDocInfo(name) {
   return null;
 }
 
+function setAutoCompile(next) {
+  autoCompile = Boolean(next);
+  if (els.autoCompileToggle) {
+    els.autoCompileToggle.setAttribute('aria-pressed', String(autoCompile));
+    els.autoCompileToggle.textContent = autoCompile ? 'Auto compile: on' : 'Auto compile: off';
+    els.autoCompileToggle.title = autoCompile
+      ? 'Auto compile is on. Turn off to compile only with Reset & run or Ctrl/⌘ + Enter.'
+      : 'Auto compile is off. Press Reset & run or Ctrl/⌘ + Enter to compile your changes.';
+  }
+  if (!autoCompile) {
+    clearTimeout(compileTimer);
+    compileTimer = null;
+    if (els.editor.value !== lastCompiledSource) compileDirty = true;
+  } else if (compileDirty) {
+    runCompile();
+  }
+}
+
 function setEditorWrap(next) {
   editorWrap = Boolean(next);
   els.editor.setAttribute('wrap', editorWrap ? 'soft' : 'off');
@@ -2834,6 +2881,14 @@ function wireEvents() {
   if (els.wrapToggle) {
     els.wrapToggle.addEventListener('click', () => setEditorWrap(!editorWrap));
   }
+  if (els.autoCompileToggle) {
+    els.autoCompileToggle.addEventListener('click', () => {
+      const willCompile = !autoCompile && compileDirty;
+      setAutoCompile(!autoCompile);
+      if (!willCompile) saveState();
+      showToast(autoCompile ? 'Auto compile on' : 'Auto compile off');
+    });
+  }
 
   if (els.loadExampleBtn) {
     els.loadExampleBtn.addEventListener('click', () => {
@@ -2948,6 +3003,7 @@ async function init() {
   const saved = loadState();
   let restored = false;
   if (saved && typeof saved.source === 'string') {
+    if (typeof saved.autoCompile === 'boolean') setAutoCompile(saved.autoCompile);
     if (saved.manualVersion && typeof saved.version === 'string') {
       if (setSelectedVersion(saved.version)) manualVersion = true;
     }

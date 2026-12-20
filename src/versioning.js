@@ -16,6 +16,7 @@ import { compile as compileV113 } from '../versions/v1.13/index.js';
 import { compile as compileV114 } from '../versions/v1.14/index.js';
 import { compile as compileV115 } from '../versions/v1.15/index.js';
 import { compile as compileV116 } from '../versions/v1.16/index.js';
+import { compile as compileV117 } from '../versions/v1.17/index.js';
 
 /**
  * Every feature addition bumps the language version and saves a snapshot of
@@ -225,9 +226,20 @@ export const VERSIONS = [
       'Saved the v1.16 compiler snapshot.',
     ],
   },
+  {
+    version: '1.18',
+    label: 'v1.18',
+    title: 'Nested shapes',
+    summary: 'Call other shapes inside a shape to build complex drawings from smaller shapes.',
+    changes: [
+      'Added shape calls inside shape bodies, so one shape can draw other shapes with its parameters.',
+      'Added E_RECURSION errors when shapes call themselves directly or through other shapes.',
+      'Saved the v1.17 compiler snapshot.',
+    ],
+  },
 ];
 
-export const CURRENT_VERSION = '1.17';
+export const CURRENT_VERSION = '1.18';
 export const SUPPORTED_VERSION_NUMBERS = VERSIONS.map((entry) => entry.version);
 const SUPPORTED_VERSION_SET = new Set(SUPPORTED_VERSION_NUMBERS);
 
@@ -369,6 +381,7 @@ export const LEGACY_COMPILERS = new Map([
   ['1.14', compileV114],
   ['1.15', compileV115],
   ['1.16', compileV116],
+  ['1.17', compileV117],
 ]);
 
 export function getLegacyCompiler(version) {

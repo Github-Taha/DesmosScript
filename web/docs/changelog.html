@@ -59,9 +59,11 @@
             <a href="v1.15.html">v1.15</a>
             <a href="v1.16.html">v1.16</a>
             <a href="v1.17.html">v1.17</a>
+            <a href="v1.18.html">v1.18</a>
           </nav>
           <span class="docs-side-title docs-side-title-sep">On this page</span>
           <nav class="docs-toc" id="docsToc" aria-label="Documentation sections">
+            <a href="#v1-18-nested-shapes">v1.18 — Nested shapes</a>
             <a href="#v1-17-shape-blocks">v1.17 — Shape blocks</a>
             <a href="#v1-16-shorthand-updates-and-better-editor">v1.16 — Shorthand updates and better editor</a>
             <a href="#v1-15-direct-update-calls">v1.15 — Direct update calls</a>
@@ -82,9 +84,9 @@
             <a href="#v1-0-core-language">v1.0 — Core language</a>
           </nav>
           <div class="docs-side-foot">
-            <span>Desmoscript v1.17</span>
+            <span>Desmoscript v1.18</span>
             <a href="index.html">All version docs</a>
-            <a href="../docs.html">Current reference (v1.17)</a>
+            <a href="../docs.html">Current reference (v1.18)</a>
             <a href="../index.html">Playground</a>
           </div>
         </div>
@@ -97,12 +99,22 @@
           <div class="docs-hero-actions">
             <a class="btn btn-primary" href="../index.html">Open the playground</a>
             <a class="btn btn-outline" href="index.html">All version docs</a>
-            <a class="btn btn-outline" href="../docs.html">Current reference (v1.17)</a>
+            <a class="btn btn-outline" href="../docs.html">Current reference (v1.18)</a>
           </div>
         </header>
 
         <section class="docs-section">
 <p>Desmoscript uses a language version (<code>vX.Y</code>). Every new language addition gets a new version, and the previous compiler is saved in <code>versions/</code>.</p>
+</section>
+<section class="docs-section" id="v1-18-nested-shapes">
+<h2>v1.18 — Nested shapes</h2>
+<ul class="docs-list">
+<li>Added shape calls inside <code>shape</code> bodies, so one shape can draw other shapes with its own parameters. A shape body can mix <code>plot</code> statements and calls to shapes defined before the call, and a nested call's arguments can use the calling shape's parameters.</li>
+<li>Nested shape calls keep plot order, styles, <code>where</code>/<code>for</code> clauses, and live color links. The inner shape's body sees only its own parameters and top-level names, not the outer shape's parameters.</li>
+<li>Added <code>E_RECURSION</code> errors when shapes call themselves directly or through other shapes. A nested call with the wrong argument count reports <code>E_ARITY</code>, and an unknown shape or update block inside a shape reports <code>E_UPDATE</code>.</li>
+<li>Playground: added an <strong>Auto compile</strong> toggle in the editor footer. Turn it off to stop compiling while typing; <strong>Reset &amp; run</strong> or <strong>Ctrl/⌘ + Enter</strong> compiles when you are ready, and the choice is saved in the browser.</li>
+<li>Saved the v1.17 compiler snapshot in <code>versions/v1.17/</code>.</li>
+</ul>
 </section>
 <section class="docs-section" id="v1-17-shape-blocks">
 <h2>v1.17 — Shape blocks</h2>
@@ -284,7 +296,7 @@
 </section>
 
         <footer class="docs-footer">
-          <span>Desmoscript v1.17 · MIT License</span>
+          <span>Desmoscript v1.18 · MIT License</span>
           <span><a href="../index.html">← Back to the playground</a> · <a href="index.html">All version docs</a></span>
         </footer>
       </main>

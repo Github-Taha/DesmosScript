@@ -1,8 +1,8 @@
 # Desmoscript Language Reference
 
-This is the complete reference for Desmoscript v1.17. For a quick tour and setup instructions, see the [README](../README.md).
+This is the complete reference for Desmoscript v1.18. For a quick tour and setup instructions, see the [README](../README.md).
 
-Desmoscript v1.17 adds `shape` blocks: reusable groups of plots that take parameters and can be drawn many times in different places without copying their plots. It keeps shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, function and shape docstrings, direct top-level update calls, update blocks (`update name { ... }`), guarded calls with `if condition then name()`, program names, click actions, plot visibility and dragging, debug logging, real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.16; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
+Desmoscript v1.18 adds nested shape calls: a `shape` body can call other shapes, so complex drawings can be built from smaller shapes and drawn many times in different places. It keeps `shape` blocks with parameters, shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, function and shape docstrings, direct top-level update calls, update blocks (`update name { ... }`), guarded calls with `if condition then name()`, program names, click actions, plot visibility and dragging, debug logging, real Desmos color variables, live canvas aspect control, matrices, and vectors. It includes saved compilers for v1.0 through v1.17; see [Versions](#versions) and [CHANGELOG.md](../CHANGELOG.md). Each version also has its own reference in [docs/versions/](versions/README.md).
 
 ## 1. Programs
 
@@ -10,7 +10,7 @@ A Desmoscript program is a sequence of top-level statements:
 
 - **Variables**: `let name = expression`, or the shorthand `name = expression`.
 - **Functions**: `fn name(parameters) = expression` or a block-bodied form with `let` and `return`.
-- **Shapes**: `shape name(parameters) { plot ...; plot ... }` blocks that group reusable plots; call the shape as `name(arguments)` to draw them.
+- **Shapes**: `shape name(parameters) { plot ...; otherShape(...) }` blocks that group reusable plots; call the shape as `name(arguments)` to draw them. A shape body can also call other shapes.
 - **Plots**: `plot ...` statements that become Desmos expressions.
 - **Grid**: a `grid { ... }` block that sets viewport bounds, zoom, aspect ratio, grid lines, axes, and arrows.
 - **Tickers**: `tick ... { ... }` event loops that reassign variables on each tick.
@@ -71,7 +71,7 @@ In the playground, **Export** saves a named program as `<name>.desmo`. Character
 
 ### Versions
 
-The current language version is **v1.17**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
+The current language version is **v1.18**. Every new language addition bumps the version, and the previous compiler is saved in `versions/` so old programs keep working. Put a version comment before the first statement:
 
 ```desmos
 # desmoscript v1.2
@@ -109,6 +109,7 @@ You can also choose a version by hand:
 | v1.15 | [v1.15.md](versions/v1.15.md) | Direct top-level `name()` update calls that run an update block once, plus saved v1.14 compiler. |
 | v1.16 | [v1.16.md](versions/v1.16.md) | `+=`/`-=`/`*=`/`/=` shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, and function docstrings, plus saved v1.15 compiler. |
 | v1.17 | [v1.17.md](versions/v1.17.md) | `shape` blocks for reusable groups of plots with parameters, shape docstrings, and saved v1.16 compiler. |
+| v1.18 | [v1.18.md](versions/v1.18.md) | Nested `shape` calls inside shape bodies, `E_RECURSION` errors for shape cycles, and saved v1.17 compiler. |
 
 ### Identifiers and keywords
 
@@ -250,7 +251,7 @@ Parameters may shadow top-level names; when that would collide in Desmos, the lo
 
 ### Shape functions
 
-Use a `shape` block to draw the same group of plots many times in different places. A shape takes zero or more parameters and contains one or more `plot` statements. Calling the shape emits every plot in the block at that point, with the arguments filled in.
+Use a `shape` block to draw the same group of plots many times in different places. A shape takes zero or more parameters and contains one or more `plot` statements or calls to other shapes. Calling the shape emits every plot in the block at that point, with the arguments filled in.
 
 ```desmos
 # A ring with a center point.
@@ -266,16 +267,35 @@ ring(4, 1, 1, red)
 
 The shape definition adds no Desmos rows. Each call adds the shape's plots in order, keeping their styles, `where` restrictions, and `for` clauses. This example draws two rings and two center points.
 
+A shape body can call another shape. The nested call's arguments can use the calling shape's parameters, and every plot from the called shape is emitted in place:
+
+```desmos
+shape mark(px, py, tone) {
+  plot (px, py) with color = tone
+  plot (px + 0.2, py) with color = tone
+}
+
+shape pair(cx, cy, tone) {
+  mark(cx, cy, tone)
+  mark(cx + 2, cy, tone)
+}
+
+let blue = rgb(40, 90, 220)
+pair(0, 0, blue)
+```
+
+Calling `pair` emits the two plots from the first `mark` call, then the two plots from the second `mark` call. The inner shape's body sees only its own parameters and top-level names, not the outer shape's parameters.
+
 Rules for a shape:
 
-- The syntax is `shape name(parameters) { ... }`. Its body contains zero or more `plot` statements; other statements are not allowed inside a shape.
+- The syntax is `shape name(parameters) { ... }`. Its body contains zero or more `plot` statements and calls to other shapes; other statements are not allowed inside a shape.
 - Shapes can take zero or more parameters. Parameters can be numbers, lists, points, or colors, and they can be used in plot expressions, `where` conditions, `for` loops, and plot styles.
-- Arguments are positional and the count is checked. Call a shape at the top level as `name(arguments)`.
-- Define the shape before the first call. Shape names are unique and cannot reuse a variable, function, action, update block, or built-in name.
+- Arguments are positional and the count is checked. Call a shape at the top level as `name(arguments)`, or inside another shape body as `name(arguments)`.
+- Define the shape before the first call that uses it, including calls inside another shape body. Shape names are unique and cannot reuse a variable, function, action, update block, or built-in name.
 - A zero-parameter shape is called as `name()`. A shape and an update block cannot share a name, so the call is never ambiguous.
-- Shape parameters may shadow top-level variables and the graph axes inside the body, like function parameters. Use names such as `cx` and `cy` to keep `x` and `y` as graph axes in plots.
+- Shape parameters may shadow top-level variables and the graph axes inside the body, like function parameters. Use names such as `cx` and `cy` to keep `x` and `y` as graph axes in plots. A nested shape body uses only its own parameters; pass outer values as arguments.
 - Plot colors may come from a parameter, including a color that changes in a tick loop. Plot opacity, width, and point size must be fixed numbers, so a parameter used there must be a constant at the call.
-- A shape cannot be called from a tick loop or action, and a shape body cannot call another shape. Use ordinary `fn` functions for reusable math inside plots.
+- A shape cannot be called from a tick loop or action. A shape body can call other shapes, but shapes cannot call themselves in a loop, directly or through other shapes; a cycle reports `E_RECURSION`.
 - A comment directly above `shape` is a docstring, like a `fn` docstring. Autocomplete and the function doc popup show the shape signature and summary.
 
 ## 5. Operators
@@ -1198,7 +1218,7 @@ Error codes include:
 | `E_UNDEFINED` | Unknown variable or function; includes "Did you mean …?" suggestions. |
 | `E_ARITY` | Wrong number of arguments, zero-parameter function, bad `sum`/`prod` shape, or wrong shape call argument count. |
 | `E_CALL` | Calling a non-function, or using a function without calling it. |
-| `E_RECURSION` | A function calls itself. |
+| `E_RECURSION` | A function calls itself, or shapes call themselves directly or through other shapes. |
 | `E_ARG` | Invalid argument (for example, `sum`'s index is not a variable name). |
 | `E_NUMBER` | Number too large for Desmos. |
 | `E_RANGE` | Range with a zero step. |
@@ -1228,7 +1248,7 @@ Desmoscript intentionally targets **2D Desmos** and stays within what Desmos exp
 - **`x` and `y` are reserved** for graph axes at top level. Inside functions and blocks, use them as parameter/local names if you like; inside plots they refer to the graph axes unless a shape parameter with that name shadows them. `t` is not reserved.
 - **No forward references.** Define variables, functions, and shapes before using them.
 - **Top-level names are unique.** You cannot redefine `a` on a later line, and a shape, function, action, or update block cannot reuse another top-level name. Update numeric variables inside a `tick` loop, click `action`, or `update` block, or edit a color variable with a bare assignment (`accent = darken(accent, 0.2)`). Matrix and vector variables are the exception: edit them with `A = ...` or `A[row, col] = value` (same size), at the top level, in a tick loop, or in an action.
-- **Shapes are compile-time templates.** Each call expands to the shape's plots with its arguments substituted. Shapes add no Desmos functions or rows of their own, cannot be called from a tick loop or action, and cannot contain statements other than `plot`.
+- **Shapes are compile-time templates.** Each call expands to the shape's plots and any shape calls with its arguments substituted. Shapes add no Desmos functions or rows of their own, cannot be called from a tick loop or action, cannot contain statements other than `plot` and calls to other shapes, and cannot call themselves in a cycle.
 - **Opacity, width, and point size are compile-time values.** Changing a tick-loop or action variable does not change a plot's opacity or size. Plot colors can be dynamic: a color built from changing variables updates its plot color through the playground. Color definitions are real Desmos color variables and are included when you copy LaTeX, but plot styles (which color a plot uses, opacity, width, and point size) are not. Choose the color variable in Desmos's color menu for each plot.
 - **One `grid` block.** A grid block must appear before the code that reads or updates it. Bounds need both sides, `zoom` and numeric `aspect` must be positive, and each grid setting can be updated by only one tick loop. `aspect = actual` uses the live graph canvas aspect and makes `grid.aspect` read-only. The CLI uses `1` as the initial actual aspect because it has no canvas. Expressions cannot set the viewport in the full Desmos calculator; the playground applies `grid` to the live graph.
 - **List filters** cannot use `!=` or `not`; rewrite them with equivalent comparisons.

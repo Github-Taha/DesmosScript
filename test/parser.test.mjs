@@ -484,6 +484,21 @@ test('parse: shape blocks take parameters and multiple plots', () => {
   assert.equal(empty.body.length, 0);
 });
 
+test('parse: shape blocks can call other shapes and mix calls with plots', () => {
+  const shape = firstStmt(
+    'shape pair(cx, cy) {\n  mark(cx, cy)\n  plot (cx, cy)\n  mark(cx + 1, cy); mark()\n}',
+  );
+  assert.equal(shape.type, 'ShapeStmt');
+  assert.equal(shape.body.length, 4);
+  assert.deepEqual(shape.body.map((stmt) => stmt.type), ['CallStmt', 'PlotStmt', 'CallStmt', 'CallStmt']);
+  assert.equal(shape.body[0].name, 'mark');
+  assert.equal(shape.body[0].args.length, 2);
+  assert.equal(shape.body[0].guard, null);
+  assert.equal(shape.body[2].args.length, 2);
+  assert.equal(shape.body[3].name, 'mark');
+  assert.equal(shape.body[3].args.length, 0);
+});
+
 test('parse: shape syntax errors', () => {
   const cases = [
     ['shape { plot y = x }', /Expected a shape name after 'shape'/],

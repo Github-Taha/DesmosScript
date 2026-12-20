@@ -764,7 +764,7 @@ plot y = x with action = bump
 plot y = cos(x) with visible = count > 0
 `);
   assert.equal(r.ok, true, r.error);
-  assert.equal(r.version, '1.17');
+  assert.equal(r.version, '1.18');
   assert.deepEqual(r.actions, [
     {
       name: 'bump',
@@ -928,6 +928,91 @@ waveAt(2, 1, 0.5)
   assert.ok(r.lines[4].latex.includes(String.raw`\left\{2\le x\le 2+2\right\}`));
 });
 
+test('shapes: shape bodies can call other shapes and pass outer parameters', () => {
+  const r = program(String.raw`
+shape mark(px, py) {
+  plot (px, py)
+}
+shape pair(cx, cy, d) {
+  mark(cx, cy)
+  mark(cx + d, cy)
+}
+pair(1, 2, 3)
+`);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.lines.map((line) => line.latex), [
+    String.raw`\left(1,2\right)`,
+    String.raw`\left(1+3,2\right)`,
+  ]);
+  assert.deepEqual(r.lines.map((line) => line.sourceLine), [3, 3]);
+  assert.deepEqual(r.symbols, {});
+});
+
+test('shapes: nested shapes keep styles, colors, and their own parameter scope', () => {
+  const r = program(String.raw`
+let accent = rgb(255, 0, 0)
+shape mark(px, py, tone) {
+  plot (px, py) with color = tone
+}
+shape row(cx, cy, gap, tone) {
+  mark(cx, cy, tone)
+  mark(cx + gap, cy, tone)
+}
+shape grid2(cx, cy, gap, tone) {
+  row(cx, cy, gap, tone)
+  row(cx, cy + gap, gap + 1, tone)
+}
+grid2(0, 0, 2, accent)
+`);
+  assert.equal(r.ok, true, r.error);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.equal(plots.length, 4);
+  assert.deepEqual(plots.map((line) => line.latex), [
+    String.raw`\left(0,0\right)`,
+    String.raw`\left(0+2,0\right)`,
+    String.raw`\left(0,0+2\right)`,
+    String.raw`\left(0+\left(2+1\right),0+2\right)`,
+  ]);
+  assert.ok(plots.every((line) => line.style.color === '#ff0000'));
+
+  const shadow = program(String.raw`
+shape inner(b) { plot (b, 0) }
+shape outer(b) {
+  inner(10)
+  plot y = b * x
+}
+outer(3)
+`);
+  assert.equal(shadow.ok, true, shadow.error);
+  assert.deepEqual(shadow.lines.map((line) => line.latex), [
+    String.raw`\left(10,0\right)`,
+    String.raw`y=3\cdot x`,
+  ]);
+});
+
+test('shapes: nested color parameters stay linked to ticker colors', () => {
+  const r = program(String.raw`
+let hue = 0
+let accent = rgb(255, 0, 0)
+shape mark(px, tone) {
+  plot (px, 0) with color = tone
+}
+shape pair(cx, tone) {
+  mark(cx, tone)
+  mark(cx + 1, tone)
+}
+pair(1, accent)
+tick spin auto {
+  hue = hue + 1
+  accent = hsv(hue, 80, 90)
+}
+`);
+  assert.equal(r.ok, true, r.error);
+  const plots = r.lines.filter((line) => line.kind === 'plot');
+  assert.equal(plots.length, 2);
+  assert.ok(plots.every((line) => line.style.colorDynamic.op === 'hsv'));
+});
+
 test('errors: shapes', () => {
   const cases = [
     ['shape ring(x) { plot y = x }\nshape ring(x) { plot y = x }', 'E_NAME', /already defined on line/],
@@ -942,6 +1027,11 @@ test('errors: shapes', () => {
     ['shape sin(x) { plot y = x }', 'E_NAME', /built-in/],
     ['let a = sin(1)\nshape s(opacity) { plot y = x with fill = opacity }\ns(a)', 'E_STYLE', /fixed number/],
     ['let c = rgb(1, 2, 3)\nshape s(opacity) { plot y = x with fill = opacity }\ns(c)', 'E_STYLE', /not a number/],
+    ['shape s() { s() }\ns()', 'E_RECURSION', /cannot call itself/],
+    ['shape a() { b() }\nshape b() { a() }\na()', 'E_RECURSION', /a -> b -> a/],
+    ['shape a() { nope(1) }\na()', 'E_UPDATE', /don't know a shape called 'nope'/],
+    ['let value = 0\nupdate reset { value = 1 }\nshape a() { reset() }\na()', 'E_UPDATE', /Update block 'reset' cannot be called inside a shape/],
+    ['shape mark(a) { plot (a, 0) }\nshape a(b) { mark(b, b) }\na(1)', 'E_ARITY', /expects 1 parameter/],
   ];
   for (const [source, code, pattern] of cases) {
     const err = compileError(source);

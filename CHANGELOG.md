@@ -3,6 +3,23 @@
 Desmoscript uses a language version (`vX.Y`). Every new language addition gets
 a new version, and the previous compiler is saved in `versions/`.
 
+## v1.18 — Nested shapes
+
+- Added shape calls inside `shape` bodies, so one shape can draw other shapes
+  with its own parameters. A shape body can mix `plot` statements and calls to
+  shapes defined before the call, and a nested call's arguments can use the
+  calling shape's parameters.
+- Nested shape calls keep plot order, styles, `where`/`for` clauses, and live
+  color links. The inner shape's body sees only its own parameters and top-level
+  names, not the outer shape's parameters.
+- Added `E_RECURSION` errors when shapes call themselves directly or through
+  other shapes. A nested call with the wrong argument count reports `E_ARITY`,
+  and an unknown shape or update block inside a shape reports `E_UPDATE`.
+- Playground: added an **Auto compile** toggle in the editor footer. Turn it off
+  to stop compiling while typing; **Reset & run** or **Ctrl/⌘ + Enter** compiles
+  when you are ready, and the choice is saved in the browser.
+- Saved the v1.17 compiler snapshot in `versions/v1.17/`.
+
 ## v1.17 — Shape blocks
 
 - Added top-level `shape name(parameters) { ... }` blocks that group several

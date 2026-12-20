@@ -21,10 +21,11 @@ Each folder here is a complete, self-contained snapshot of an old compiler:
 | `v1.14/` | v1.14 | [v1.14 reference](../docs/versions/v1.14.md) | Adds `update` blocks and `name()` calls in tick loops and actions; rejects direct top-level `name()` calls |
 | `v1.15/` | v1.15 | [v1.15 reference](../docs/versions/v1.15.md) | Adds direct top-level `name()` update calls that run a block once |
 | `v1.16/` | v1.16 | [v1.16 reference](../docs/versions/v1.16.md) | Adds shorthand updates, multiline plot clauses, empty blocks, richer editor highlighting, and function docstrings; rejects `shape` blocks |
+| `v1.17/` | v1.17 | [v1.17 reference](../docs/versions/v1.17.md) | Adds `shape` blocks with parameters, styles, colors, and docstrings; rejects shape calls inside shape bodies |
 
-The current version (v1.17) reference is [v1.17 reference](../docs/versions/v1.17.md).
+The current version (v1.18) reference is [v1.18 reference](../docs/versions/v1.18.md).
 
-The current compiler (v1.17) lives in `../src/`. Do not edit the saved snapshots;
+The current compiler (v1.18) lives in `../src/`. Do not edit the saved snapshots;
 they must keep compiling old programs the same way forever.
 
 ## Loading an old program
@@ -37,7 +38,9 @@ let ocean = rgb(45, 112, 179)
 plot y = sin(x) with color = ocean
 ```
 
-The compiler reads the comment and uses the matching saved compiler. v1.17 adds
+The compiler reads the comment and uses the matching saved compiler. v1.18 adds
+shape calls inside shape bodies, so shapes can contain other shapes; v1.17 and
+older reject shape calls inside shape bodies. v1.17 adds
 `shape` blocks for reusable groups of plots with parameters; v1.16 and older
 reject `shape` blocks. v1.16 adds
 shorthand updates (`+=`, `-=`, `*=`, `/=`), multiline plot clauses, empty blocks,
